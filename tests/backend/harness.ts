@@ -19,6 +19,7 @@ export const IDS = {
   C2: 'aaaaaaaa-0000-4000-8000-000000000005',
   L: 'aaaaaaaa-0000-4000-8000-000000000006',
   Q: 'aaaaaaaa-0000-4000-8000-000000000007',
+  X: 'aaaaaaaa-0000-4000-8000-000000000008',
   D: 'aaaaaaaa-0000-4000-8000-000000000009',
 } as const;
 export type Who = keyof typeof IDS;

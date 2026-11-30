@@ -12,7 +12,7 @@ import { PortfolioItemForm } from '../../new/item-form';
 
 type Link_ = { label?: string; url?: string };
 
-// "Chỉnh sửa nội dung bài đăng" -> "Publish lại": lưu xong bài quay về Chờ duyệt (lần gửi mới)
+// Sửa project/product/paper (chỉ người đăng). Theo schema logic, trạng thái duyệt giữ nguyên; bài bị từ chối/hết hạn thì gửi duyệt lại ở trang chi tiết
 export default function EditPortfolioItemPage(props: PageProps<'/portfolio/[id]/edit'>) {
   return <Suspense fallback={<Loading />}><Edit params={props.params} /></Suspense>;
 }
@@ -25,15 +25,15 @@ async function Edit({ params }: { params: PageProps<'/portfolio/[id]/edit'>['par
   const [post, teams, tags, lecturers] = await Promise.all([
     getPortfolioItem(db, id), loadTeamOptions(db, profile.id), listTags(db), listLecturers(db),
   ]);
-  if (!post || post.post_type === 'business_problem' || !teams.some((t) => t.id === post.item.team_id)) notFound();
+  if (!post || post.post_type === 'business_problem' || post.created_by !== profile.id || post.deleted_at
+      || !teams.some((t) => t.id === post.item.team_id)) notFound();
   const item = post.item;
   const links = (Array.isArray(item.links) ? item.links : []) as Link_[];
   return (
     <>
       <PageTitle>Chỉnh sửa: {post.title}</PageTitle>
-      <p className="mb-3 text-sm text-gray-600">Lưu xong, bài sẽ được gửi duyệt lại và tạm ẩn khỏi danh mục cho tới khi giảng viên duyệt.</p>
       <div className="max-w-2xl">
-        <PortfolioItemForm teams={teams} tags={tags} lecturers={lecturers} submitLabel="Publish lại"
+        <PortfolioItemForm teams={teams} tags={tags} lecturers={lecturers} submitLabel="Lưu thay đổi"
           action={updatePostAction.bind(null, post.id, 'item')}
           defaults={{
             post_type: post.post_type, team_id: item.team_id, parent_id: item.parent_id, title: post.title, summary: post.summary,

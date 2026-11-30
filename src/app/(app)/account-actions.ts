@@ -7,9 +7,9 @@ import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/session';
 import { zodErrorState } from '@/lib/errors';
 import { formToObject } from '@/lib/validation/form';
-import { companySchema, profileSchema, teamInvitationSchema, teamMemberRefSchema, teamSchema } from '@/lib/validation/schemas';
+import { companySchema, joinCodeSchema, profileSchema, teamInvitationSchema, teamMemberRefSchema, teamSchema } from '@/lib/validation/schemas';
 import {
-  createTeam, leaveTeam, respondTeamInvitation, teamMemberOp, updateProfile, updateTeam, upsertCompany,
+  createTeam, joinTeamByCode, leaveTeam, respondTeamInvitation, setTeamJoinCode, teamMemberOp, updateProfile, updateTeam, upsertCompany,
 } from '@/lib/services/accounts';
 import { markNotificationsRead } from '@/lib/services/posts';
 import type { ActionState } from '@/types';
@@ -55,10 +55,10 @@ export async function updateTeamAction(teamId: string, _prev: ActionState, formD
 
 // Mời / xóa (hoặc thu hồi lời mời) / chuyển trưởng nhóm — chung một form ẩn teamId + profileId
 async function memberOp(op: 'invite' | 'remove' | 'transfer', formData: FormData): Promise<ActionState> {
-  await requireRole('student');
+  const profile = await requireRole('student');
   const parsed = teamMemberRefSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await teamMemberOp(await createClient(), op, parsed.data.teamId, parsed.data.profileId);
+  const res = await teamMemberOp(await createClient(), profile.id, op, parsed.data.teamId, parsed.data.profileId);
   if (res?.ok) revalidatePath(`/teams/${parsed.data.teamId}`);
   return res;
 }
@@ -67,20 +67,38 @@ export async function removeTeamMemberAction(_prev: ActionState, formData: FormD
 export async function transferLeaderAction(_prev: ActionState, formData: FormData) { return memberOp('transfer', formData); }
 
 export async function respondInvitationAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireRole('student');
+  const profile = await requireRole('student');
   const parsed = teamInvitationSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await respondTeamInvitation(await createClient(), parsed.data.teamId, parsed.data.decision === 'accept');
+  const res = await respondTeamInvitation(await createClient(), profile.id, parsed.data.teamId, parsed.data.decision === 'accept');
   if (res?.ok) revalidatePath('/teams');
   return res;
 }
 
 export async function leaveTeamAction(teamId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
-  await requireRole('student');
-  const res = await leaveTeam(await createClient(), teamId);
+  const profile = await requireRole('student');
+  const res = await leaveTeam(await createClient(), profile.id, teamId);
   if (!res?.ok) return res;
   revalidatePath('/teams');
   redirect('/teams');
+}
+
+// Tham gia nhóm bằng mã (join_team_by_code) / trưởng nhóm bật-tắt mã
+export async function joinTeamByCodeAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole('student');
+  const parsed = joinCodeSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrorState(parsed.error);
+  const res = await joinTeamByCode(await createClient(), parsed.data.code);
+  if (!res?.ok) return res;
+  revalidatePath('/teams');
+  redirect(`/teams/${res.id}`);
+}
+
+export async function setTeamJoinCodeAction(teamId: string, enable: boolean, _prev: ActionState, _fd: FormData): Promise<ActionState> {
+  await requireRole('student');
+  const res = await setTeamJoinCode(await createClient(), teamId, enable);
+  if (res?.ok) revalidatePath(`/teams/${teamId}`);
+  return res;
 }
 
 // ---------------------------------------------------------------- Thông báo

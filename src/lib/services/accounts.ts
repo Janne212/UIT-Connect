@@ -80,27 +80,70 @@ export async function updateTeam(db: DB, teamId: string, input: z.infer<typeof t
 }
 
 type TeamOp = 'invite' | 'remove' | 'transfer';
-const TEAM_OK: Record<TeamOp, string> = {
-  invite: 'Đã gửi lời mời', remove: 'Đã cập nhật thành viên', transfer: 'Đã chuyển quyền trưởng nhóm',
-};
 
-export async function teamMemberOp(db: DB, op: TeamOp, teamId: string, profileId: string): Promise<ActionState> {
-  const { error } =
-    op === 'invite' ? await db.rpc('rpc_invite_team_member', { p_team: teamId, p_profile: profileId })
-    : op === 'remove' ? await db.rpc('rpc_remove_team_member', { p_team: teamId, p_profile: profileId })
-    : await db.rpc('rpc_transfer_team_leader', { p_team: teamId, p_new_leader: profileId });
+// Mời / thu hồi / xóa thành viên / chuyển nhóm trưởng — ghi thẳng "TeamMember"; trigger tg_teammember_before
+// của logic kiểm tra quyền (chỉ trưởng nhóm), vai trò sinh viên, máy trạng thái và hạn lời mời.
+export async function teamMemberOp(db: DB, userId: string, op: TeamOp, teamId: string, profileId: string): Promise<ActionState> {
+  if (op === 'transfer') {
+    const { error } = await db.rpc('transfer_team_leadership', { p_team: teamId, p_new_leader: profileId });
+    if (error) return { error: mapDbError(error) };
+    return { ok: true, message: 'Đã chuyển quyền trưởng nhóm' };
+  }
+  const { data: row, error: readErr } = await db.from('TeamMember')
+    .select('membership_status').eq('team_id', teamId).eq('profile_id', profileId).maybeSingle();
+  if (readErr) return { error: mapDbError(readErr) };
+
+  if (op === 'invite') {
+    if (row?.membership_status === 'active') return { error: 'Sinh viên đã là thành viên của nhóm' };
+    if (row?.membership_status === 'invited') return { error: 'Đã gửi lời mời, đang chờ sinh viên phản hồi' };
+    const res = row
+      // mời lại người đã từ chối / bị thu hồi / hết hạn / đã rời: logic cho phép chuyển về 'invited'
+      ? await db.from('TeamMember').update({ membership_status: 'invited' }).eq('team_id', teamId).eq('profile_id', profileId).select('profile_id')
+      : await db.from('TeamMember').insert({ team_id: teamId, profile_id: profileId, membership_status: 'invited', invited_by: userId }).select('profile_id');
+    if (res.error) return { error: mapDbError(res.error) };
+    if (!res.data?.length) return { error: 'Chỉ trưởng nhóm được mời thành viên' };
+    return { ok: true, message: 'Đã gửi lời mời' };
+  }
+
+  // remove: lời mời đang chờ -> thu hồi; thành viên đang hoạt động -> rời nhóm
+  if (!row || !['invited', 'active'].includes(row.membership_status)) return { error: 'Sinh viên không còn trong nhóm' };
+  const next = row.membership_status === 'invited' ? 'revoked' : 'left';
+  const { data, error } = await db.from('TeamMember').update({ membership_status: next })
+    .eq('team_id', teamId).eq('profile_id', profileId).select('profile_id');
   if (error) return { error: mapDbError(error) };
-  return { ok: true, message: TEAM_OK[op] };
+  if (!data?.length) return { error: 'Chỉ trưởng nhóm được thu hồi lời mời hoặc xóa thành viên' };
+  return { ok: true, message: next === 'revoked' ? 'Đã thu hồi lời mời' : 'Đã xóa thành viên khỏi nhóm' };
 }
 
-export async function respondTeamInvitation(db: DB, teamId: string, accept: boolean): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_respond_team_invitation', { p_team: teamId, p_accept: accept });
+export async function respondTeamInvitation(db: DB, userId: string, teamId: string, accept: boolean): Promise<ActionState> {
+  const { data, error } = await db.from('TeamMember')
+    .update({ membership_status: accept ? 'active' : 'declined' })
+    .eq('team_id', teamId).eq('profile_id', userId).eq('membership_status', 'invited').select('profile_id');
   if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: 'Lời mời không còn hiệu lực' };
   return { ok: true, message: accept ? 'Đã vào nhóm' : 'Đã từ chối lời mời' };
 }
 
-export async function leaveTeam(db: DB, teamId: string): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_leave_team', { p_team: teamId });
+export async function leaveTeam(db: DB, userId: string, teamId: string): Promise<ActionState> {
+  const { data, error } = await db.from('TeamMember').update({ membership_status: 'left' })
+    .eq('team_id', teamId).eq('profile_id', userId).eq('membership_status', 'active').select('profile_id');
   if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: 'Bạn không còn là thành viên của nhóm' };
   return { ok: true, message: 'Đã rời nhóm' };
+}
+
+// ---------------------------------------------------------------- Mã tham gia nhóm (join_code)
+export async function joinTeamByCode(db: DB, code: string): Promise<ActionState> {
+  const { data, error } = await db.rpc('join_team_by_code', { p_code: code });
+  if (error) return { error: mapDbError(error) };
+  return { ok: true, id: data, message: 'Đã tham gia nhóm' };
+}
+
+// Trưởng nhóm bật (tạo mã mới) hoặc tắt (NULL) mã tham gia
+export async function setTeamJoinCode(db: DB, teamId: string, enable: boolean): Promise<ActionState> {
+  const code = enable ? `UIT-${crypto.randomUUID().replace(/-/g, '').slice(0, 8).toUpperCase()}` : null;
+  const { data, error } = await db.from('StudentTeam').update({ join_code: code }).eq('id', teamId).select('id');
+  if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: 'Chỉ trưởng nhóm được đổi mã tham gia' };
+  return { ok: true, id: teamId, message: enable ? 'Đã tạo mã tham gia mới' : 'Đã tắt mã tham gia' };
 }

@@ -38,7 +38,7 @@ async function ProfileForm() {
           <Field label="GitHub" name="github_url" type="url" defaultValue={profile.github_url} />
           <Field label="Portfolio" name="portfolio_url" type="url" defaultValue={profile.portfolio_url} />
           <fieldset className="space-y-3 rounded border p-3">
-            <legend className="px-1 text-sm font-medium">Liên hệ công khai (người dùng đã đăng nhập đều thấy — để trống nếu không muốn chia sẻ)</legend>
+            <legend className="px-1 text-sm font-medium">Liên hệ (người dùng đã đăng nhập đều thấy; mặc định là email đăng ký — xóa nếu không muốn chia sẻ)</legend>
             <Field label="Email liên hệ" name="contact_email" type="email" defaultValue={profile.contact_email} />
             <Field label="Số điện thoại" name="phone" defaultValue={profile.phone} />
           </fieldset>

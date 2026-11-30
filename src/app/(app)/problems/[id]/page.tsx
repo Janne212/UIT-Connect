@@ -8,6 +8,7 @@ import { getProblem } from '@/lib/queries/posts';
 import { getAttachmentLimits, getConnectionTtlOptions } from '@/lib/queries/catalog';
 import { listMyTeams, listTeamItems } from '@/lib/queries/teams';
 import { COLLABORATION_TYPE_LABEL, REVIEW_STATUS_LABEL, SOLVE_STATUS_LABEL } from '@/lib/constants';
+import { recordPostView } from '@/lib/services/posts';
 import { daysLeft, formatDate, formatDateTime, formatVnd } from '@/lib/utils';
 import { ActionForm } from '@/components/forms/action-form';
 import { AttachmentUploader } from '@/components/connections/attachment-uploader';
@@ -18,7 +19,7 @@ import { deletePostAction, resubmitPostAction, setPostHiddenAction } from '../..
 const CONTENT_TITLE = { requirement: 'Yêu cầu', deliverable: 'Sản phẩm bàn giao', benefit: 'Quyền lợi' } as const;
 
 // Chức năng 8 — Trang chi tiết bài toán (luôn kèm doanh nghiệp đăng và người đại diện).
-// Sinh viên có "Tạo kết nối" (cá nhân hoặc theo nhóm mình làm trưởng); chủ bài thấy trạng thái duyệt, sửa, đăng lại, ẩn, xóa.
+// Sinh viên có "Tạo kết nối" (cá nhân hoặc theo nhóm); chủ bài thấy trạng thái duyệt, sửa, gửi duyệt lại, ẩn, xóa.
 export default function ProblemPage(props: PageProps<'/problems/[id]'>) {
   return <Suspense fallback={<Loading />}><ProblemDetail params={props.params} /></Suspense>;
 }
@@ -37,6 +38,7 @@ async function ProblemDetail({ params }: { params: PageProps<'/problems/[id]'>['
   const review = post.latestReview;
   const left = daysLeft(problem.deadline_on);
   const limits = await getAttachmentLimits(db);
+  if (!isOwner) await recordPostView(db, post.id);
 
   let connect = null;
   if (profile.role === 'student' && post.review_status === 'approved' && problem.solve_status === 'open' && !post.deleted_at && left >= 0) {
@@ -47,7 +49,7 @@ async function ProblemDetail({ params }: { params: PageProps<'/problems/[id]'>['
     ]);
     connect = (
       <ConnectionRequestForm mode="student" problemId={post.id}
-        teamOptions={teams.filter((t) => t.my_role === 'leader').map((t) => ({ value: t.id, label: t.name }))}
+        teamOptions={teams.map((t) => ({ value: t.id, label: t.name }))}
         itemOptions={itemLists.flat().map((i) => ({ value: i.id, label: `${i.title} (${i.team})` }))}
         ttlOptions={ttl.options} defaultTtl={ttl.defaultDays} maxMb={limits.connectionMaxMb} allowedMime={limits.allowedMime}
         targetLabel={`Gửi yêu cầu thực hiện bài toán “${post.title}” tới ${company?.name}.`} />
@@ -134,14 +136,12 @@ async function ProblemDetail({ params }: { params: PageProps<'/problems/[id]'>['
 
       {isOwner && !post.deleted_at && (
         <section className="flex flex-wrap items-start gap-4">
-          {problem.solve_status === 'open' && (review?.status !== 'rejected' || review.allow_resubmit) && (
-            <Link href={`/problems/${post.id}/edit`} className="rounded border px-4 py-2 text-sm">Chỉnh sửa (Publish lại)</Link>
-          )}
+          <Link href={`/problems/${post.id}/edit`} className="rounded border px-4 py-2 text-sm">Chỉnh sửa</Link>
           {(post.review_status === 'expired' || (post.review_status === 'rejected' && review?.allow_resubmit)) && (
-            <ActionForm action={resubmitPostAction} submitLabel="Đăng lại"><input type="hidden" name="id" value={post.id} /></ActionForm>
+            <ActionForm action={resubmitPostAction} submitLabel="Gửi duyệt lại"><input type="hidden" name="id" value={post.id} /></ActionForm>
           )}
           <ActionForm action={setPostHiddenAction.bind(null, post.id, !post.hidden_at)} submitLabel={post.hidden_at ? 'Hiện lại' : 'Ẩn bài'} />
-          {problem.solve_status !== 'in_progress' && <ActionForm action={deletePostAction.bind(null, post.id)} submitLabel="Xóa bài toán" danger />}
+          <ActionForm action={deletePostAction.bind(null, post.id)} submitLabel="Xóa bài toán" danger />
         </section>
       )}
     </div>

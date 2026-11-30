@@ -4,7 +4,7 @@ import { Suspense } from 'react';
 import { z } from 'zod';
 import { requireRole } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
-import { getTeam, getTeamEngagements, listTeamItems, searchStudents } from '@/lib/queries/teams';
+import { getTeam, getTeamEngagements, getTeamJoinCode, listTeamItems, searchStudents } from '@/lib/queries/teams';
 import { getMyCompany } from '@/lib/queries/companies';
 import { listOpenCompanyProblems } from '@/lib/queries/posts';
 import { getAttachmentLimits, getConnectionTtlOptions } from '@/lib/queries/catalog';
@@ -13,10 +13,13 @@ import { formatDate } from '@/lib/utils';
 import { ActionForm } from '@/components/forms/action-form';
 import { ConnectionRequestForm } from '@/components/connections/connection-request-form';
 import { Card, Empty, Loading, PageTitle, StatusBadge } from '@/components/ui';
-import { inviteTeamMemberAction, leaveTeamAction, removeTeamMemberAction, transferLeaderAction } from '../../account-actions';
+import {
+  inviteTeamMemberAction, leaveTeamAction, removeTeamMemberAction, setTeamJoinCodeAction, transferLeaderAction,
+} from '../../account-actions';
 
 // Trang nhóm: thành viên, sản phẩm, lịch sử hợp tác.
-// Nhóm trưởng mời thành viên (tìm theo tên hoặc MSSV), thu hồi lời mời, xóa thành viên, chuyển nhóm trưởng; thành viên rời nhóm.
+// Nhóm trưởng mời thành viên (tìm theo tên hoặc MSSV) hoặc bật mã tham gia, thu hồi lời mời, xóa thành viên,
+// chuyển nhóm trưởng; thành viên rời nhóm.
 // Doanh nghiệp có "Tạo kết nối" để mời nhóm giải bài toán của mình.
 export default function TeamPage(props: PageProps<'/teams/[id]'>) {
   return <Suspense fallback={<Loading />}><TeamDetail params={props.params} searchParams={props.searchParams} /></Suspense>;
@@ -40,7 +43,9 @@ async function TeamDetail({ params, searchParams }: {
   const isLeader = me?.member_role === 'leader';
   const [items, engagements] = await Promise.all([listTeamItems(db, id, !me), getTeamEngagements(db, id)]);
   const q = typeof sp.q === 'string' ? sp.q : '';
-  const candidates = isLeader && q ? await searchStudents(db, q, rows.map((m) => m.Profile!.id)) : [];
+  const [candidates, joinCode] = isLeader
+    ? await Promise.all([q ? searchStudents(db, q, rows.map((m) => m.Profile!.id)) : Promise.resolve([]), getTeamJoinCode(db, id)])
+    : [[], null];
 
   let invite = null;
   if (profile.role === 'company') {
@@ -90,6 +95,11 @@ async function TeamDetail({ params, searchParams }: {
       {isLeader && (
         <section>
           <h2 className="mb-2 font-semibold">Mời thành viên</h2>
+          <div className="mb-3 flex flex-wrap items-center gap-3 text-sm">
+            <span>Mã tham gia: {joinCode ? <code className="rounded bg-gray-100 px-2 py-1 font-semibold">{joinCode}</code> : <span className="text-gray-600">đang tắt</span>}</span>
+            <ActionForm action={setTeamJoinCodeAction.bind(null, team.id, true)} submitLabel={joinCode ? 'Tạo mã mới' : 'Bật mã tham gia'} className="inline" />
+            {joinCode && <ActionForm action={setTeamJoinCodeAction.bind(null, team.id, false)} submitLabel="Tắt mã" className="inline" danger />}
+          </div>
           {invited.length > 0 && (
             <ul className="mb-3 space-y-1 text-sm">
               {invited.map((m) => (

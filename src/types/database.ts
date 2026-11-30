@@ -1677,75 +1677,12 @@ export type Database = {
       }
     }
     Functions: {
-      rpc_admin_set_active: {
-        Args: { p_active: boolean; p_user: string }
-        Returns: undefined
-      }
-      rpc_admin_set_role: {
-        Args: {
-          p_role: Database["public"]["Enums"]["UserRole"]
-          p_user: string
-        }
-        Returns: undefined
-      }
-      rpc_complete_milestone: {
-        Args: { p_disbursement_vnd: number; p_milestone: string }
-        Returns: undefined
-      }
-      rpc_create_business_problem: { Args: { p: Json }; Returns: string }
-      rpc_create_connection_request: { Args: { p: Json }; Returns: string }
-      rpc_create_portfolio_item: { Args: { p: Json }; Returns: string }
-      rpc_delete_post: { Args: { p_post: string }; Returns: undefined }
-      rpc_end_connection: {
-        Args: {
-          p_deliverable_name: string
-          p_id: string
-          p_outcome: string
-          p_outcome_summary: string
-          p_reason_note: string
-          p_reason_option_id: number
-        }
-        Returns: undefined
-      }
-      rpc_extend_connection: {
-        Args: { p_id: string; p_new_end: string }
-        Returns: undefined
-      }
-      rpc_increment_post_view: { Args: { p_post: string }; Returns: undefined }
-      rpc_invite_team_member: {
-        Args: { p_profile: string; p_team: string }
-        Returns: undefined
-      }
-      rpc_leave_team: { Args: { p_team: string }; Returns: undefined }
-      rpc_remove_team_member: {
-        Args: { p_profile: string; p_team: string }
-        Returns: undefined
-      }
-      rpc_respond_connection: {
-        Args: {
-          p_accept: boolean
-          p_id: string
-          p_reason_note: string
-          p_reason_option_id: number
-        }
-        Returns: undefined
-      }
-      rpc_respond_team_invitation: {
-        Args: { p_accept: boolean; p_team: string }
-        Returns: undefined
-      }
-      rpc_resubmit_post: { Args: { p_post: string }; Returns: undefined }
-      rpc_review_post: {
-        Args: {
-          p_allow_resubmit: boolean
-          p_approve: boolean
-          p_post: string
-          p_reason_note: string
-          p_reason_option_id: number
-        }
-        Returns: undefined
-      }
-      rpc_search_students: {
+      create_business_problem: { Args: { p: Json }; Returns: string }
+      create_portfolio_item: { Args: { p: Json }; Returns: string }
+      get_team_join_code: { Args: { p_team: string }; Returns: string }
+      increment_post_view: { Args: { p_post: string }; Returns: undefined }
+      join_team_by_code: { Args: { p_code: string }; Returns: string }
+      search_students: {
         Args: { p_limit?: number; p_query: string }
         Returns: {
           avatar_url: string
@@ -1756,16 +1693,11 @@ export type Database = {
           student_code: string
         }[]
       }
-      rpc_set_post_hidden: {
-        Args: { p_hidden: boolean; p_post: string }
-        Returns: undefined
-      }
-      rpc_transfer_team_leader: {
+      transfer_team_leadership: {
         Args: { p_new_leader: string; p_team: string }
         Returns: undefined
       }
-      rpc_update_post: { Args: { p: Json; p_post: string }; Returns: undefined }
-      rpc_withdraw_connection: { Args: { p_id: string }; Returns: undefined }
+      update_post: { Args: { p: Json; p_post: string }; Returns: undefined }
     }
     Enums: {
       ApplicantType: "team" | "individual"

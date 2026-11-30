@@ -8,6 +8,7 @@ import { getPortfolioItem, listOpenCompanyProblems } from '@/lib/queries/posts';
 import { getMyCompany } from '@/lib/queries/companies';
 import { getAttachmentLimits, getConnectionTtlOptions } from '@/lib/queries/catalog';
 import { POST_TYPE_LABEL, PROJECT_FORM_LABEL, REVIEW_STATUS_LABEL } from '@/lib/constants';
+import { recordPostView } from '@/lib/services/posts';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { ActionForm } from '@/components/forms/action-form';
 import { AttachmentUploader } from '@/components/connections/attachment-uploader';
@@ -18,7 +19,7 @@ import { deletePostAction, resubmitPostAction, setPostHiddenAction } from '../..
 type Link_ = { type?: string; label?: string; url?: string };
 
 // Chức năng 7 — Trang chi tiết project/product/paper (kèm nhóm, thành viên, tác giả, GVHD, kết quả nổi bật, tệp).
-// Doanh nghiệp có "Tạo kết nối"; nhóm sở hữu thấy trạng thái duyệt, sửa, đăng lại, ẩn, xóa, tải tệp minh chứng.
+// Doanh nghiệp có "Tạo kết nối"; người đăng thấy trạng thái duyệt, sửa, gửi duyệt lại, ẩn, xóa, tải tệp minh chứng.
 export default function PortfolioItemPage(props: PageProps<'/portfolio/[id]'>) {
   return <Suspense fallback={<Loading />}><ItemDetail params={props.params} /></Suspense>;
 }
@@ -33,11 +34,13 @@ async function ItemDetail({ params }: { params: PageProps<'/portfolio/[id]'>['pa
   const item = post.item;
   const members = (item.StudentTeam?.TeamMember ?? []).filter((m) => m.membership_status === 'active' && m.Profile);
   const isMember = members.some((m) => m.Profile?.id === profile.id);
+  const isOwner = post.created_by === profile.id; // theo logic: người đăng là chủ bài
   const authors = new Set(item.ItemMember.map((m) => m.profile_id));
   const highlights = post.PostContentItem.filter((c) => c.content_kind === 'highlight').sort((a, b) => a.sort_order - b.sort_order);
   const links = (Array.isArray(item.links) ? item.links : []) as Link_[];
   const review = post.latestReview;
   const limits = await getAttachmentLimits(db);
+  if (!isOwner) await recordPostView(db, post.id);
 
   let connect = null;
   if (profile.role === 'company' && post.review_status === 'approved') {
@@ -57,11 +60,11 @@ async function ItemDetail({ params }: { params: PageProps<'/portfolio/[id]'>['pa
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="text-gray-600">{post.post_code}</span>
         <StatusBadge status="open" label={POST_TYPE_LABEL[post.post_type]} />
-        {isMember && <StatusBadge status={post.review_status} label={REVIEW_STATUS_LABEL[post.review_status]} />}
-        {isMember && post.hidden_at && <StatusBadge status="expired" label="Đã ẩn" />}
+        {(isOwner || isMember) && <StatusBadge status={post.review_status} label={REVIEW_STATUS_LABEL[post.review_status]} />}
+        {isOwner && post.hidden_at && <StatusBadge status="expired" label="Đã ẩn" />}
         <TagList tags={post.PostTag} />
       </div>
-      {isMember && review && review.status === 'rejected' && (
+      {isOwner && review && review.status === 'rejected' && (
         <p className="rounded bg-red-50 p-3 text-sm">
           Lần gửi {String(review.submission_no).padStart(2, '0')} bị từ chối: {review.ReasonOption?.label} — {review.reason_note}
           {!review.allow_resubmit && ' (không được gửi duyệt lại)'}
@@ -133,18 +136,16 @@ async function ItemDetail({ params }: { params: PageProps<'/portfolio/[id]'>['pa
             </li>
           ))}
         </ul>
-        {isMember && !post.deleted_at && (
+        {isOwner && !post.deleted_at && (
           <AttachmentUploader target="post" targetId={post.id} kind="post_file" label="Thêm tệp minh chứng" maxMb={limits.postMaxMb} allowedMime={limits.allowedMime} />
         )}
       </section>
 
-      {isMember && !post.deleted_at && (
+      {isOwner && !post.deleted_at && (
         <section className="flex flex-wrap items-start gap-4">
-          {(review?.status !== 'rejected' || review.allow_resubmit) && (
-            <Link href={`/portfolio/${post.id}/edit`} className="rounded border px-4 py-2 text-sm">Chỉnh sửa (Publish lại)</Link>
-          )}
+          <Link href={`/portfolio/${post.id}/edit`} className="rounded border px-4 py-2 text-sm">Chỉnh sửa</Link>
           {(post.review_status === 'expired' || (post.review_status === 'rejected' && review?.allow_resubmit)) && (
-            <ActionForm action={resubmitPostAction} submitLabel="Đăng lại"><input type="hidden" name="id" value={post.id} /></ActionForm>
+            <ActionForm action={resubmitPostAction} submitLabel="Gửi duyệt lại"><input type="hidden" name="id" value={post.id} /></ActionForm>
           )}
           <ActionForm action={setPostHiddenAction.bind(null, post.id, !post.hidden_at)} submitLabel={post.hidden_at ? 'Hiện lại' : 'Ẩn bài'} />
           <ActionForm action={deletePostAction.bind(null, post.id)} submitLabel="Xóa bài đăng" danger />

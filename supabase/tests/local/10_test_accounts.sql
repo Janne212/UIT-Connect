@@ -46,6 +46,10 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', v, 'role', 'authenticated')::text, false);
 end $$;
 
+-- Về lại "hệ thống" (auth.uid() IS NULL) cho các bước dựng dữ liệu bằng quyền postgres
+create or replace function test.logout() returns void
+language sql as $$ select set_config('request.jwt.claims', '', false) $$;
+
 create or replace function test.id(p_name text) returns uuid
 language sql stable as $$ select id from test.ids where name = p_name $$;
 

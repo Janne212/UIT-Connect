@@ -9,7 +9,7 @@ import { Loading, PageTitle } from '@/components/ui';
 import { updatePostAction } from '../../../post-actions';
 import { ProblemForm } from '../../new/problem-form';
 
-// Sửa bài toán (chỉ khi còn "Đang mở") -> "Publish lại": bài quay về Chờ duyệt
+// Sửa bài toán (chủ bài). Theo schema logic, trạng thái duyệt giữ nguyên; bài bị từ chối/hết hạn thì gửi duyệt lại ở trang chi tiết
 export default function EditProblemPage(props: PageProps<'/problems/[id]/edit'>) {
   return <Suspense fallback={<Loading />}><Edit params={props.params} /></Suspense>;
 }
@@ -20,7 +20,7 @@ async function Edit({ params }: { params: PageProps<'/problems/[id]/edit'>['para
   if (!z.uuid().safeParse(id).success) notFound();
   const db = await createClient();
   const [post, tags] = await Promise.all([getProblem(db, id), listTags(db)]);
-  if (!post || post.problem.Company?.owner_id !== profile.id) notFound();
+  if (!post || post.created_by !== profile.id || post.deleted_at) notFound();
   const p = post.problem;
   const extra = (p.extra ?? {}) as { background?: string; constraints?: string };
   const lines = (kind: string) => post.PostContentItem.filter((c) => c.content_kind === kind).sort((a, b) => a.sort_order - b.sort_order)
@@ -28,9 +28,8 @@ async function Edit({ params }: { params: PageProps<'/problems/[id]/edit'>['para
   return (
     <>
       <PageTitle>Chỉnh sửa: {post.title}</PageTitle>
-      <p className="mb-3 text-sm text-gray-600">Lưu xong, bài toán được gửi duyệt lại và tạm ẩn khỏi danh mục cho tới khi giảng viên duyệt.</p>
       <div className="max-w-2xl">
-        <ProblemForm tags={tags} submitLabel="Publish lại" action={updatePostAction.bind(null, post.id, 'problem')}
+        <ProblemForm tags={tags} submitLabel="Lưu thay đổi" action={updatePostAction.bind(null, post.id, 'problem')}
           defaults={{
             title: post.title, summary: post.summary, description: post.description, collaboration_type: p.collaboration_type,
             deadline_on: p.deadline_on, team_size_min: p.team_size_min, team_size_max: p.team_size_max,

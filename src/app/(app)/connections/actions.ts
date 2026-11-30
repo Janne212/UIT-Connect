@@ -3,14 +3,15 @@
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
+import { getConnectionTtlOptions } from '@/lib/queries/catalog';
 import { requireRole } from '@/lib/auth/session';
 import { zodErrorState } from '@/lib/errors';
 import { formToObject } from '@/lib/validation/form';
 import {
-  attachmentRecordSchema, createConnectionSchema, endConnectionSchema, extendConnectionSchema, milestoneSchema, respondConnectionSchema,
+  attachmentRecordSchema, createConnectionSchema, endConnectionSchema, milestoneSchema, respondConnectionSchema,
 } from '@/lib/validation/schemas';
 import {
-  completeMilestone, createConnectionRequest, endConnection, extendConnection, recordAttachment, respondConnection, withdrawConnection,
+  completeMilestone, createConnectionRequest, endConnection, recordAttachment, respondConnection, withdrawConnection,
 } from '@/lib/services/connections';
 import type { ActionState } from '@/types';
 
@@ -26,7 +27,9 @@ export async function createConnectionRequestAction(_prev: ActionState, formData
   const profile = await requireRole('student', 'company');
   const parsed = createConnectionSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await createConnectionRequest(await createClient(), profile.id, parsed.data);
+  const db = await createClient();
+  const ttl = await getConnectionTtlOptions(db);
+  const res = await createConnectionRequest(db, { id: profile.id, role: profile.role }, parsed.data, ttl.options);
   if (res?.ok) refresh();
   return res;
 }
@@ -69,21 +72,12 @@ export async function completeMilestoneAction(_prev: ActionState, formData: Form
   return res;
 }
 
-// Doanh nghiệp: hoàn thành (tên sản phẩm bàn giao, kết quả) hoặc dừng (lý do + ghi chú)
+// Hoàn thành (doanh nghiệp: tên sản phẩm bàn giao, kết quả) hoặc hủy (doanh nghiệp / phía sinh viên: lý do + ghi chú)
 export async function endConnectionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  const profile = await requireRole('company');
+  const profile = await requireRole('student', 'company');
   const parsed = endConnectionSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
   const res = await endConnection(await createClient(), profile.id, parsed.data);
-  if (res?.ok) refresh(parsed.data.id);
-  return res;
-}
-
-export async function extendConnectionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireRole('company');
-  const parsed = extendConnectionSchema.safeParse(formToObject(formData));
-  if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await extendConnection(await createClient(), parsed.data);
   if (res?.ok) refresh(parsed.data.id);
   return res;
 }

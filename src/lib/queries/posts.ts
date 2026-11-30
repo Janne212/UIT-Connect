@@ -137,22 +137,18 @@ export function latest<T extends { submission_no: number }>(reviews: T[] | null 
   return (reviews ?? []).reduce<T | null>((a, r) => (!a || r.submission_no > a.submission_no ? r : a), null);
 }
 
-// Bảng theo dõi trạng thái publish: bài của mình (sản phẩm của các nhóm mình / bài toán của doanh nghiệp mình)
-export async function listMyPosts(db: DB, filter: { teamIds?: string[]; companyId?: string }) {
-  const cols = `id, post_type, post_code, title, review_status, published_at, hidden_at, created_at, ${REVIEWS}`;
-  if (filter.companyId) {
-    const { data, error } = await db.from('Post')
-      .select(`${cols}, BusinessProblem!inner(company_id, solve_status, deadline_on)`)
-      .eq('BusinessProblem.company_id', filter.companyId).is('deleted_at', null).order('created_at', { ascending: false });
-    if (error) throw error;
-    return data.map((p) => ({ ...p, owner: null as string | null, solve_status: one(p.BusinessProblem)?.solve_status ?? null, latestReview: latest(p.PostReview) }));
-  }
-  if (!filter.teamIds?.length) return [];
+// Bảng theo dõi trạng thái publish: bài do chính người dùng đăng (theo logic, người đăng là chủ bài —
+// chỉ họ thấy bài chưa duyệt, lịch sử duyệt và được gửi duyệt lại)
+export async function listMyPosts(db: DB, userId: string) {
   const { data, error } = await db.from('Post')
-    .select(`${cols}, PortfolioItem!inner(team_id, StudentTeam(name))`)
-    .in('PortfolioItem.team_id', filter.teamIds).is('deleted_at', null).order('created_at', { ascending: false });
+    .select(`id, post_type, post_code, title, review_status, published_at, hidden_at, created_at, ${REVIEWS},
+             PortfolioItem(team_id, StudentTeam(name)), BusinessProblem(solve_status, deadline_on)`)
+    .eq('created_by', userId).is('deleted_at', null).order('created_at', { ascending: false });
   if (error) throw error;
-  return data.map((p) => ({ ...p, owner: one(p.PortfolioItem)?.StudentTeam?.name ?? null, solve_status: null, latestReview: latest(p.PostReview) }));
+  return data.map((p) => ({
+    ...p, owner: one(p.PortfolioItem)?.StudentTeam?.name ?? null,
+    solve_status: one(p.BusinessProblem)?.solve_status ?? null, latestReview: latest(p.PostReview),
+  }));
 }
 
 // Bài toán đang mở của doanh nghiệp (chọn bài toán khi mời nhóm/sinh viên)

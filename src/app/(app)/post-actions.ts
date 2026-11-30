@@ -35,7 +35,7 @@ export async function createProblemAction(_prev: ActionState, formData: FormData
   redirect(`/my-posts?status=pending_review&created=${res.id}`);
 }
 
-// "Chỉnh sửa nội dung bài đăng" -> "Publish lại"
+// Chỉnh sửa nội dung bài đăng (trạng thái duyệt giữ nguyên theo schema logic)
 export async function updatePostAction(id: string, kind: 'item' | 'problem', _prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireRole('student', 'company');
   const parsed = (kind === 'item' ? portfolioItemSchema : problemSchema).safeParse(formToObject(formData, ARRAYS));
@@ -43,15 +43,15 @@ export async function updatePostAction(id: string, kind: 'item' | 'problem', _pr
   const res = await updatePost(await createClient(), id, parsed.data, kind);
   if (!res?.ok) return res;
   revalidatePath('/my-posts');
-  redirect(`/my-posts?status=pending_review&created=${id}`);
+  redirect(kind === 'item' ? `/portfolio/${id}` : `/problems/${id}`);
 }
 
-// Đăng lại bài hết hạn duyệt / bị từ chối (khi được phép)
+// Gửi duyệt lại bài hết hạn duyệt / bị từ chối (khi giảng viên cho phép)
 export async function resubmitPostAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireRole('student', 'company');
+  const profile = await requireRole('student', 'company');
   const parsed = postRefSchema.safeParse(formToObject(formData));
   if (!parsed.success) return { error: 'Yêu cầu không hợp lệ' };
-  const res = await resubmitPost(await createClient(), parsed.data.id);
+  const res = await resubmitPost(await createClient(), profile.id, parsed.data.id);
   if (res?.ok) revalidatePath('/my-posts');
   return res;
 }

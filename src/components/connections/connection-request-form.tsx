@@ -11,7 +11,7 @@ import type { ActionState } from '@/types';
 type Option = { value: string; label: string };
 
 // Cửa sổ xác nhận "Tạo kết nối" + ô đính kèm đề xuất (proposal).
-//  - Sinh viên ở trang bài toán: chọn "Kết nối cá nhân" hoặc "Theo nhóm" (nhóm mình làm trưởng nhóm)
+//  - Sinh viên ở trang bài toán: chọn "Kết nối cá nhân" hoặc "Theo nhóm" (thành viên nào của nhóm cũng gửi được)
 //  - Doanh nghiệp ở trang sản phẩm / nhóm / hồ sơ sinh viên: chọn bài toán của mình, thư ngỏ >= 10 ký tự
 // Luồng: Submit -> RPC tạo yêu cầu (chờ phản hồi) -> có tệp thì tải thẳng lên Storage {id}/…
 //        -> ghi "Attachment" -> chuyển tới trang kết nối. Hủy -> không tạo gì.
@@ -91,12 +91,12 @@ export function ConnectionRequestForm(props: {
               <label><input type="radio" checked={applicantType === 'individual'} onChange={() => setApplicantType('individual')} /> Cá nhân</label>
               <label className={canTeam ? '' : 'text-gray-400'}>
                 <input type="radio" disabled={!canTeam} checked={applicantType === 'team'} onChange={() => setApplicantType('team')} /> Theo nhóm
-                {!canTeam && ' (bạn chưa làm trưởng nhóm nào)'}
+                {!canTeam && ' (bạn chưa thuộc nhóm nào)'}
               </label>
             </fieldset>
           )}
           {props.mode === 'student' && applicantType === 'team' && (
-            <><Select name="teamId" label="Nhóm của bạn (bạn là trưởng nhóm)" options={props.teamOptions ?? []} required />{err('teamId')}</>
+            <><Select name="teamId" label="Nhóm của bạn (gửi thay mặt nhóm)" options={props.teamOptions ?? []} required />{err('teamId')}</>
           )}
           {props.mode === 'student' && (
             <Select name="itemId" label="Sản phẩm giới thiệu (không bắt buộc)" options={props.itemOptions ?? []} />

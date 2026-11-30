@@ -1,50 +1,61 @@
-# Hợp đồng các hàm RPC (schema v1.1)
+# Hợp đồng ghi dữ liệu (schema v1.1 — theo `schema_logic.sql`)
 
-Mọi RPC là `SECURITY DEFINER`, `search_path = ''`, chỉ cấp `execute` cho `authenticated`. Tài khoản bị khóa (`is_active = false`) bị từ chối. Lỗi nghiệp vụ trả mã `P0001` (hoặc `23514` từ trigger) kèm **câu tiếng Việt** hiển thị thẳng cho người dùng qua `src/lib/errors.ts`; thiếu quyền trả `42501`; không tìm thấy trả `P0002`.
+Theo thiết kế của `schema_logic.sql`, client **ghi thẳng vào bảng** bằng quyền người dùng; trigger + RLS kiểm tra mọi quy tắc. Lỗi trả về:
 
-## Bài đăng — `20261130000005_rpc_posts.sql`
-
-| RPC | Ai gọi | Ghi chú |
+| Mã | Nguồn | Hiển thị (`src/lib/errors.ts`) |
 |---|---|---|
-| `rpc_create_portfolio_item(p jsonb) → uuid` | sinh viên, thành viên đang hoạt động của `team_id` | khóa `p`: `post_type` (project/product/paper), `team_id`, `parent_id`, `title`, `summary`, `description`, `project_form`, `cover_image_url`, `started_on`, `finished_on`, `paper_application`, `advisor_id`, `links[]`, `tag_ids[]`, `member_ids[]`, `highlights[]{metric_value,title,description}`. Tạo PostReview lần 01 (chờ duyệt) |
-| `rpc_create_business_problem(p jsonb) → uuid` | doanh nghiệp có `"Company"` | khóa: `title`, `summary`, `description`, `collaboration_type`, `deadline_on` (≥ hôm nay giờ VN), `team_size_min/max`, `funding_amount_vnd`, `estimated_duration_days`, `extra{background,constraints}`, `tag_ids[]`, `requirements[]`, `deliverables[]`, `benefits[]` (`{title,description}`) |
-| `rpc_update_post(p_post, p jsonb)` | người quản lý bài | thay nội dung + gửi duyệt lại; chặn khi bị từ chối mà không cho gửi lại, hoặc bài toán không còn mở |
-| `rpc_resubmit_post(p_post)` | người quản lý bài | khi bài hết hạn duyệt hoặc bị từ chối có cho gửi lại |
-| `rpc_review_post(p_post, p_approve, p_reason_option_id, p_reason_note, p_allow_resubmit)` | giảng viên, admin | từ chối bắt buộc lý do `post_rejection` + ghi chú; báo cho tác giả và thành viên nhóm |
-| `rpc_set_post_hidden(p_post, p_hidden)` | người quản lý bài | ẩn/hiện khỏi danh mục |
-| `rpc_delete_post(p_post)` | người quản lý bài | xóa mềm; chặn khi bài toán đang thực hiện; đóng các yêu cầu đang chờ |
-| `rpc_increment_post_view(p_post)` | ai cũng được (bài công khai) | |
+| `23514` check_violation | trigger (câu tiếng Việt) hoặc CHECK của bảng | câu của trigger; CHECK quen thuộc (`ck_cr_message`, `ck_cr_reason`, `ck_cr_completed`, `ck_review_reject`…) đổi thành câu tiếng Việt |
+| `42501` insufficient_privilege | trigger (câu tiếng Việt) hoặc RLS | câu của trigger; RLS -> "Bạn không có quyền…" |
+| `23505` unique_violation | UNIQUE của bảng | theo tên ràng buộc, vd `uq_cr_one_active_per_problem` -> "Bài toán đã có kết nối đang thực hiện" |
+| `P0001` / `P0002` | hàm | câu tiếng Việt của hàm |
 
-## Nhóm — `20261130000006_rpc_teams_connections.sql`
+UPDATE bị RLS lọc mất (0 dòng) không báo lỗi, nên service luôn `.select('id')` và báo "không có quyền" khi không dòng nào được sửa.
 
-| RPC | Ai gọi |
-|---|---|
-| `rpc_invite_team_member(p_team, p_profile)` | nhóm trưởng; lời mời hết hạn sau `team_invite_ttl_days` |
-| `rpc_respond_team_invitation(p_team, p_accept)` | người được mời |
-| `rpc_remove_team_member(p_team, p_profile)` | nhóm trưởng (đang mời → thu hồi, đang hoạt động → rời) |
-| `rpc_transfer_team_leader(p_team, p_new_leader)` | nhóm trưởng |
-| `rpc_leave_team(p_team)` | thành viên (nhóm trưởng phải chuyển quyền trước) |
-| `rpc_search_students(p_query, p_limit) → table(id, full_name, student_code, major, cohort, avatar_url)` | tìm theo tên có/không dấu hoặc đúng MSSV (SECURITY INVOKER) |
+## Bài đăng
 
-## Kết nối — `20261130000006_rpc_teams_connections.sql`
-
-| RPC | Ai gọi | Ghi chú |
+| Thao tác | Lệnh | Ai |
 |---|---|---|
-| `rpc_create_connection_request(p jsonb) → uuid` | sinh viên (cá nhân / nhóm trưởng) hoặc doanh nghiệp sở hữu bài toán | khóa: `problem_id`, `applicant_type` (team/individual), `team_id`, `applicant_id`, `item_id`, `message`, `context_goal`, `technical_proposal`, `resources_support`, `ttl_days` (∈ `connection_ttl_options_days`). Trùng yêu cầu đang chờ → lỗi |
-| `rpc_respond_connection(p_id, p_accept, p_reason_option_id, p_reason_note)` | bên nhận | đồng ý → `in_progress`, bài toán → đang thực hiện, sinh mốc tiến độ, tự từ chối yêu cầu khác; từ chối bắt buộc lý do `connection_rejection` + ghi chú |
-| `rpc_withdraw_connection(p_id)` | bên gửi, khi đang chờ | |
-| `rpc_complete_milestone(p_milestone, p_disbursement_vnd)` | doanh nghiệp sở hữu bài toán | xác nhận lần lượt theo `seq`; tổng giải ngân ≤ kinh phí |
-| `rpc_end_connection(p_id, p_outcome, p_reason_option_id, p_reason_note, p_deliverable_name, p_outcome_summary)` | doanh nghiệp | `completed` cần đủ mốc + tên sản phẩm bàn giao (bài toán → đã giải quyết); `cancelled` cần lý do `connection_cancellation` + ghi chú (bài toán → mở lại) |
-| `rpc_extend_connection(p_id, p_new_end)` | doanh nghiệp | hạn mới phải sau hạn hiện tại |
+| Tạo project/product/paper | `rpc('create_portfolio_item', { p })` — khóa `p`: `post_type`, `team_id`, `parent_id`, `title`, `summary`, `description`, `project_form`, `cover_image_url`, `started_on`, `finished_on`, `paper_application`, `advisor_id`, `links[]`, `tag_ids[]`, `member_ids[]`, `highlights[]{metric_value,title,description}` | sinh viên là thành viên đang hoạt động của nhóm |
+| Tạo bài toán | `rpc('create_business_problem', { p })` — `title`, `summary`, `description`, `collaboration_type`, `deadline_on`, `team_size_min/max`, `funding_amount_vnd`, `estimated_duration_days`, `extra{background,constraints}`, `tag_ids[]`, `requirements[]`, `deliverables[]`, `benefits[]` | doanh nghiệp có `Company` |
+| Sửa nội dung | `rpc('update_post', { p_post, p })` | người đăng (trạng thái duyệt giữ nguyên) |
+| Gửi duyệt lại | INSERT `PostReview (post_id, submitted_by)` | người đăng; chỉ khi bài hết hạn / bị từ chối mà được phép |
+| Duyệt / từ chối | UPDATE `PostReview` set `status`, `reason_option_id`, `reason_note`, `allow_resubmit` where đang chờ | giảng viên, admin; từ chối bắt buộc lý do `post_rejection` + ghi chú |
+| Ẩn / xóa mềm | UPDATE `Post` set `hidden_at` / `deleted_at` | người đăng |
+| Lượt xem | `rpc('increment_post_view', { p_post })` | ai cũng được (bài công khai) |
 
-## Quản trị — `20261130000002_auth_helpers.sql`
+Ba hàm `create_*` / `update_post` là SECURITY INVOKER (migration `..._app_support.sql`): chỉ gom nhiều INSERT/UPDATE vào một giao dịch, RLS + trigger áp dụng như ghi từng bảng.
 
-`rpc_admin_set_role(p_user, p_role)`, `rpc_admin_set_active(p_user, p_active)` (khóa → đặt `banned_until`). Chỉ admin.
+## Nhóm
+
+| Thao tác | Lệnh | Ai |
+|---|---|---|
+| Tạo nhóm | INSERT `StudentTeam (name, description, created_by)` | sinh viên (trigger thêm người tạo làm trưởng nhóm) |
+| Mời | INSERT `TeamMember (team_id, profile_id, membership_status='invited', invited_by)`; mời lại người đã từ chối/hết hạn/rời: UPDATE `membership_status='invited'` | trưởng nhóm; chỉ mời sinh viên |
+| Nhận / từ chối lời mời | UPDATE `membership_status` = `active` / `declined` | người được mời |
+| Thu hồi / xóa thành viên | UPDATE `membership_status` = `revoked` / `left` | trưởng nhóm |
+| Rời nhóm | UPDATE `membership_status='left'` | thành viên (trưởng nhóm phải chuyển quyền trước) |
+| Chuyển trưởng nhóm | `rpc('transfer_team_leadership', { p_team, p_new_leader })` | trưởng nhóm |
+| Mã tham gia | bật/tắt: UPDATE `StudentTeam.join_code`; xem: `rpc('get_team_join_code')`; vào nhóm: `rpc('join_team_by_code', { p_code })` | trưởng nhóm / sinh viên |
+| Tìm sinh viên | `rpc('search_students', { p_query, p_limit })` — tên có/không dấu hoặc đúng MSSV | người đã đăng nhập |
+
+## Kết nối
+
+| Thao tác | Lệnh | Ai |
+|---|---|---|
+| Gửi / mời | INSERT `ConnectionRequest` (`id` sinh sẵn, `problem_id`, `applicant_type`, `team_id` hoặc `applicant_id`, `item_id`, `direction`, `requested_by`, `message`, `context_goal`, `technical_proposal`, `resources_support`, `expires_at`) | sinh viên: cá nhân hoặc **thành viên bất kỳ** thay mặt nhóm, tối đa 2 đề xuất chờ; doanh nghiệp: chỉ bài toán của mình, thư ngỏ ≥ 10 ký tự |
+| Chấp nhận / từ chối | UPDATE `status` = `in_progress` / `rejected` (+ `reason_option_id`, `reason_note`) | bên nhận: doanh nghiệp, hoặc sinh viên cá nhân / trưởng nhóm |
+| Rút | UPDATE `status='withdrawn'` | chỉ người gửi, khi đang chờ |
+| Xác nhận mốc | UPDATE `ConnectionMilestone` set `status='completed'`, `disbursement_amount_vnd` | doanh nghiệp; theo thứ tự; tổng giải ngân ≤ kinh phí |
+| Hoàn thành | UPDATE `status='completed'`, `deliverable_name`, `outcome_summary` | doanh nghiệp; đủ mốc |
+| Hủy | UPDATE `status='cancelled'` + lý do `connection_cancellation` + ghi chú | doanh nghiệp hoặc phía sinh viên (cá nhân / trưởng nhóm) |
+| Tệp đính kèm | tải lên bucket `{connection_id}/…` rồi INSERT `Attachment` | các bên của kết nối |
+
+Không có gia hạn: các mốc thời gian (`expected_end_at`…) do hệ thống quản lý.
 
 ## Views (security_invoker — tuân theo RLS của người xem)
 
-`"ModerationQueue"` (bài đang chờ duyệt + hạn), `"ConnectionDashboard"` (kết nối + tiến độ, số ngày phản hồi/thực hiện, quá hạn), `"FieldInterest"` (lĩnh vực được quan tâm).
+`"ModerationQueue"`, `"ConnectionDashboard"`, `"FieldInterest"` (migration app_support) và `"ConnectionProgress"` (schema tables).
 
-## Hàm cron (không gọi từ client)
+## Hàm định kỳ (pg_cron, trong schema logic)
 
-`app.fn_expire_overdue()` mỗi 10 phút: hết hạn duyệt bài, hết hạn yêu cầu kết nối, hết hạn lời mời nhóm, nhắc kết nối quá hạn, báo bài toán sắp hết hạn nhận hồ sơ.
+`app.expire_overdue()` mỗi 15 phút: hết hạn duyệt bài, hết hạn yêu cầu kết nối, hết hạn lời mời nhóm. `app.send_reminders()` mỗi ngày 01:00 UTC: nhắc kết nối quá hạn dự kiến (mỗi `reminder_interval_days`), nhắc doanh nghiệp khi bài toán còn `problem_deadline_reminder_days` (7) ngày.

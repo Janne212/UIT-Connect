@@ -90,25 +90,29 @@ export const companySchema = z.object({
     ctx.addIssue({ code: 'custom', path: ['representative_name'], message: 'Nhập tên người đại diện' });
 });
 
+// Đăng ký: metadata gửi cho trigger handle_new_user của schema logic
+const registerBase = {
+  full_name: z.string().trim().min(1, 'Họ tên không được trống').max(120, 'Họ tên tối đa 120 ký tự'),
+  email: emailField('Email'),
+  password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
+  phone: z.preprocess(blank, z.string().trim().regex(/^\+?[0-9 .()-]{8,20}$/, 'Số điện thoại 8–20 ký tự số').optional()),
+  accepted_terms: z.preprocess((v) => v === 'on' || v === 'true' || v === true,
+    z.literal(true, 'Bạn cần đồng ý điều khoản sử dụng và chính sách bảo mật')),
+};
 export const registerSchema = z.discriminatedUnion('role', [
   z.object({
     role: z.literal('student'),
-    full_name: z.string().trim().min(1, 'Họ tên không được trống').max(120, 'Họ tên tối đa 120 ký tự'),
-    email: emailField('Email'),
-    password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
-    faculty_id: optionalInt(1, 1000, 'Khoa'),
+    ...registerBase,
+    faculty_code: optionalText(20, 'Khoa'),
     major: optionalText(120, 'Chuyên ngành'),
     cohort: optionalText(20, 'Khóa'),
   }),
   z.object({
     role: z.literal('company'),
-    full_name: z.string().trim().min(1, 'Họ tên người đại diện không được trống').max(120, 'Họ tên tối đa 120 ký tự'),
-    email: emailField('Email'),
-    password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
-    // Hồ sơ doanh nghiệp có thể điền ngay khi đăng ký hoặc sau ở trang Hồ sơ doanh nghiệp
-    company: z.preprocess(
-      (v) => (v && typeof v === 'object' && Object.values(v).some((x) => blank(x) !== undefined) ? v : undefined),
-      companySchema.optional()),
+    ...registerBase,
+    // có tên doanh nghiệp thì trigger tạo luôn hồ sơ "Company"; để trống thì điền sau ở trang Hồ sơ doanh nghiệp
+    company_name: z.preprocess(blank, z.string().trim().min(2, 'Tên doanh nghiệp từ 2 đến 200 ký tự').max(200).optional()),
+    website: optionalHttpUrl('Website'),
   }),
 ], { error: 'Hãy chọn loại tài khoản Sinh viên hoặc Doanh nghiệp' });
 
@@ -138,6 +142,9 @@ export const teamSchema = z.object({
   description: optionalText(3000, 'Mô tả nhóm'),
 });
 export const teamMemberRefSchema = z.object({ teamId: z.uuid(), profileId: z.uuid('Hãy chọn sinh viên') });
+export const joinCodeSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,40}$/, 'Mã tham gia gồm 6–40 ký tự chữ, số hoặc dấu gạch ngang'),
+});
 export const teamInvitationSchema = z.object({ teamId: z.uuid(), decision: z.enum(['accept', 'decline']) });
 
 // ---------------------------------------------------------------- Bài đăng (chung)
@@ -274,7 +281,6 @@ export const milestoneSchema = z.object({
   disbursementVnd: z.preprocess(blank, z.coerce.number('Số tiền phải là số').int().min(0).optional()),
 });
 
-export const extendConnectionSchema = z.object({ id: z.uuid('Kết nối không hợp lệ'), newEnd: z.iso.date('Hãy chọn hạn mới') });
 
 export const attachmentRecordSchema = z.object({
   target: z.enum(['post', 'connection']),

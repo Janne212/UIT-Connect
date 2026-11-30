@@ -2,26 +2,42 @@ import type { z } from 'zod';
 import type { DB } from '@/lib/db';
 import { CONNECTION_BUCKET, POST_BUCKET } from '@/lib/constants';
 import { mapDbError } from '@/lib/errors';
-import { sqlNull } from '@/lib/utils';
+import type { Database } from '@/types/database';
 import type {
-  attachmentRecordSchema, createConnectionSchema, endConnectionSchema, extendConnectionSchema, milestoneSchema, respondConnectionSchema,
+  attachmentRecordSchema, createConnectionSchema, endConnectionSchema, milestoneSchema, respondConnectionSchema,
 } from '@/lib/validation/schemas';
-import type { ActionState } from '@/types';
+import type { ActionState, Role } from '@/types';
 
-// Chức năng 4 — gửi yêu cầu kết nối (theo nhóm hoặc cá nhân; chiều do RPC xác định theo vai trò).
+// Chức năng 4 — gửi yêu cầu kết nối: ghi thẳng "ConnectionRequest". Trigger tg_cr_before_insert của logic kiểm tra
+// bài toán còn mở + còn hạn, người gửi (thành viên nhóm / chính sinh viên / doanh nghiệp đăng bài), tối đa
+// max_pending_applications đề xuất đang chờ, sản phẩm giới thiệu thuộc nhóm. Chiều theo vai trò người gửi.
 // Đề xuất dạng LIÊN KẾT ghi ngay; dạng TỆP do trình duyệt tải thẳng lên Storage {id}/… rồi gọi recordAttachment.
-export async function createConnectionRequest(db: DB, userId: string, input: z.infer<typeof createConnectionSchema>): Promise<ActionState> {
-  const { data: id, error } = await db.rpc('rpc_create_connection_request', {
-    p: JSON.parse(JSON.stringify({
-      problem_id: input.problemId, applicant_type: input.applicantType, team_id: input.teamId, applicant_id: input.applicantId,
-      item_id: input.itemId, message: input.message, context_goal: input.contextGoal,
-      technical_proposal: input.technicalProposal, resources_support: input.resourcesSupport, ttl_days: input.ttlDays,
-    })),
+export async function createConnectionRequest(
+  db: DB, user: { id: string; role: Role }, input: z.infer<typeof createConnectionSchema>, ttlOptions: number[],
+): Promise<ActionState> {
+  if (!ttlOptions.includes(input.ttlDays)) return { error: 'Thời hạn phản hồi không hợp lệ' };
+  // id sinh sẵn: chính sách đọc kết nối gọi hàm tra bảng nên không dùng RETURNING ngay trong lệnh INSERT
+  const id = crypto.randomUUID();
+  const team = input.applicantType === 'team';
+  const { error } = await db.from('ConnectionRequest').insert({
+    id,
+    problem_id: input.problemId,
+    applicant_type: input.applicantType,
+    team_id: team ? input.teamId ?? null : null,
+    applicant_id: team ? null : (user.role === 'student' ? user.id : input.applicantId ?? null),
+    item_id: input.itemId ?? null,
+    direction: user.role === 'company' ? 'company_to_team' : 'team_to_company',
+    requested_by: user.id,
+    message: input.message ?? null,
+    context_goal: input.contextGoal ?? null,
+    technical_proposal: input.technicalProposal ?? null,
+    resources_support: input.resourcesSupport ?? null,
+    expires_at: new Date(Date.now() + input.ttlDays * 86_400_000).toISOString(),
   });
   if (error) return { error: mapDbError(error) };
   if (input.attachmentUrl) {
     const att = await db.from('Attachment').insert({
-      connection_id: id, attachment_kind: 'proposal', label: 'Đề xuất', external_url: input.attachmentUrl, uploaded_by: userId,
+      connection_id: id, attachment_kind: 'proposal', label: 'Đề xuất', external_url: input.attachmentUrl, uploaded_by: user.id,
     });
     if (att.error) return { ok: true, id, error: `Đã gửi yêu cầu nhưng chưa lưu được liên kết đề xuất: ${mapDbError(att.error)}` };
   }
@@ -55,42 +71,47 @@ export async function recordAttachment(db: DB, userId: string, input: z.infer<ty
   return { ok: true, id: data.id, message: 'Đã đính kèm tệp' };
 }
 
+// Đổi trạng thái kết nối = UPDATE "ConnectionRequest".status; trigger tg_cr_before_update kiểm tra ai được chuyển,
+// đặt mốc thời gian; tg_cr_after_update tạo người tham gia, mốc tiến độ, đồng bộ solve_status, gửi thông báo.
+async function setStatus(db: DB, id: string, patch: Database['public']['Tables']['ConnectionRequest']['Update'], fallback: string): Promise<NonNullable<ActionState>> {
+  const { data, error } = await db.from('ConnectionRequest').update(patch).eq('id', id).select('id');
+  if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: fallback };
+  return { ok: true, id };
+}
+
 export async function respondConnection(db: DB, input: z.infer<typeof respondConnectionSchema>): Promise<ActionState> {
   const accept = input.decision === 'accept';
-  const { error } = await db.rpc('rpc_respond_connection', {
-    p_id: input.id, p_accept: accept,
-    p_reason_option_id: sqlNull(accept ? undefined : input.reasonOptionId),
-    p_reason_note: sqlNull(accept ? undefined : input.reasonNote),
-  });
-  if (error) return { error: mapDbError(error) };
-  return { ok: true, id: input.id, message: accept ? 'Đã đồng ý kết nối' : 'Đã từ chối yêu cầu' };
+  const res = await setStatus(db, input.id, accept
+    ? { status: 'in_progress' }
+    : { status: 'rejected', reason_option_id: input.reasonOptionId ?? null, reason_note: input.reasonNote ?? null },
+  'Bạn không có quyền phản hồi yêu cầu này');
+  return res.ok ? { ...res, message: accept ? 'Đã đồng ý kết nối' : 'Đã từ chối yêu cầu' } : res;
 }
 
 export async function withdrawConnection(db: DB, id: string): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_withdraw_connection', { p_id: id });
-  if (error) return { error: mapDbError(error) };
-  return { ok: true, id, message: 'Đã rút yêu cầu' };
+  const res = await setStatus(db, id, { status: 'withdrawn' }, 'Chỉ người gửi mới được rút yêu cầu');
+  return res.ok ? { ...res, message: 'Đã rút yêu cầu' } : res;
 }
 
-// Doanh nghiệp xác nhận mốc tiến độ (50/75/100%)
+// Doanh nghiệp xác nhận mốc tiến độ (50/75/100%) theo thứ tự; tổng giải ngân <= kinh phí (trigger)
 export async function completeMilestone(db: DB, input: z.infer<typeof milestoneSchema>): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_complete_milestone', {
-    p_milestone: input.milestoneId, p_disbursement_vnd: sqlNull(input.disbursementVnd),
-  });
+  const { data, error } = await db.from('ConnectionMilestone')
+    .update({ status: 'completed', disbursement_amount_vnd: input.disbursementVnd ?? null })
+    .eq('id', input.milestoneId).eq('connection_id', input.connectionId).select('id');
   if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: 'Chỉ doanh nghiệp được xác nhận hoàn tất mốc tiến độ' };
   return { ok: true, id: input.connectionId, message: 'Đã xác nhận mốc tiến độ' };
 }
 
+// Hoàn thành (doanh nghiệp, đủ mốc, có tên bàn giao) hoặc hủy (doanh nghiệp hoặc phía sinh viên, có lý do)
 export async function endConnection(db: DB, userId: string, input: z.infer<typeof endConnectionSchema>): Promise<ActionState> {
   const done = input.outcome === 'completed';
-  const { error } = await db.rpc('rpc_end_connection', {
-    p_id: input.id, p_outcome: input.outcome,
-    p_reason_option_id: sqlNull(done ? undefined : input.reasonOptionId),
-    p_reason_note: sqlNull(done ? undefined : input.reasonNote),
-    p_deliverable_name: sqlNull(done ? input.deliverableName : undefined),
-    p_outcome_summary: sqlNull(done ? input.outcomeSummary : undefined),
-  });
-  if (error) return { error: mapDbError(error) };
+  const res = await setStatus(db, input.id, done
+    ? { status: 'completed', deliverable_name: input.deliverableName ?? null, outcome_summary: input.outcomeSummary ?? null }
+    : { status: 'cancelled', reason_option_id: input.reasonOptionId ?? null, reason_note: input.reasonNote ?? null },
+  'Bạn không có quyền kết thúc kết nối này');
+  if (!res.ok) return res;
   if (done && input.deliverableUrl) {
     const att = await db.from('Attachment').insert({
       connection_id: input.id, attachment_kind: 'deliverable', label: input.deliverableName ?? 'Sản phẩm bàn giao',
@@ -98,12 +119,5 @@ export async function endConnection(db: DB, userId: string, input: z.infer<typeo
     });
     if (att.error) return { ok: true, id: input.id, error: `Đã hoàn thành nhưng chưa lưu được liên kết bàn giao: ${mapDbError(att.error)}` };
   }
-  return { ok: true, id: input.id, message: done ? 'Đã hoàn thành kết nối' : 'Đã dừng kết nối' };
-}
-
-export async function extendConnection(db: DB, input: z.infer<typeof extendConnectionSchema>): Promise<ActionState> {
-  const newEnd = new Date(`${input.newEnd}T23:59:59+07:00`).toISOString(); // cuối ngày giờ Việt Nam
-  const { error } = await db.rpc('rpc_extend_connection', { p_id: input.id, p_new_end: newEnd });
-  if (error) return { error: mapDbError(error) };
-  return { ok: true, id: input.id, message: 'Đã gia hạn thời gian thực hiện' };
+  return { ok: true, id: input.id, message: done ? 'Đã hoàn thành kết nối' : 'Đã hủy kết nối' };
 }

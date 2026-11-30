@@ -1,7 +1,6 @@
 import type { DB } from '@/lib/db';
 import { CONNECTION_STATUS_LABEL, POST_TYPE_LABEL, REVIEW_STATUS_LABEL } from '@/lib/constants';
 import { listConnections } from '@/lib/queries/connections';
-import { getMyCompany } from '@/lib/queries/companies';
 import { listMyPosts } from '@/lib/queries/posts';
 import { listMyTeams } from '@/lib/queries/teams';
 import type { ConnectionStatus, ReviewStatus, Role } from '@/types';
@@ -18,14 +17,7 @@ export type PublishRow = {
 };
 
 export async function getPublishBoard(db: DB, user: { id: string; role: Role }, filter?: ReviewStatus): Promise<PublishRow[]> {
-  let posts: Awaited<ReturnType<typeof listMyPosts>> = [];
-  if (user.role === 'student') {
-    const teams = await listMyTeams(db, user.id);
-    posts = await listMyPosts(db, { teamIds: teams.map((t) => t.id) });
-  } else if (user.role === 'company') {
-    const company = await getMyCompany(db, user.id);
-    if (company) posts = await listMyPosts(db, { companyId: company.id });
-  }
+  const posts = user.role === 'student' || user.role === 'company' ? await listMyPosts(db, user.id) : [];
   const rows = posts.map((p): PublishRow => {
     const r = p.latestReview;
     return {

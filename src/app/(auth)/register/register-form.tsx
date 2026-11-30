@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ActionForm, Field } from '@/components/forms/action-form';
+import { ActionForm, Field, FieldError, SelectField } from '@/components/forms/action-form';
 import { signUp } from '../actions';
 
-export function RegisterForm() {
+// Mỗi ô là một khóa metadata mà trigger handle_new_user (schema logic) đọc khi tạo "Profile" / "Company"
+export function RegisterForm({ faculties }: { faculties: Array<{ code: string; name: string }> }) {
   const [role, setRole] = useState<'student' | 'company'>('student');
   return (
     <ActionForm action={signUp} submitLabel="Đăng ký" pendingLabel="Đang tạo tài khoản…">
@@ -16,23 +17,26 @@ export function RegisterForm() {
         </div>
       </fieldset>
       <Field label={role === 'company' ? 'Họ tên người đại diện' : 'Họ và tên'} name="full_name" required />
-      <Field label="Email" name="email" type="email" required />
+      <Field label={role === 'student' ? 'Email (sinh viên UIT dùng email @gm.uit.edu.vn để tự nhận MSSV)' : 'Email'} name="email" type="email" required />
       <Field label="Mật khẩu (tối thiểu 6 ký tự)" name="password" type="password" required />
+      <Field label="Số điện thoại" name="phone" />
       {role === 'student' ? (
         <>
-          <Field label="Chuyên ngành" name="major" />
-          <Field label="Khóa (vd K19)" name="cohort" />
+          <SelectField label="Khoa" name="faculty_code" options={faculties.map((f) => ({ value: f.code, label: f.name }))} />
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Chuyên ngành" name="major" />
+            <Field label="Khóa (vd K19)" name="cohort" />
+          </div>
         </>
       ) : (
         <fieldset className="space-y-3 rounded border p-3">
-          <legend className="px-1 text-sm font-medium">Thông tin doanh nghiệp (có thể bổ sung sau)</legend>
-          <Field label="Tên doanh nghiệp (2–200 ký tự)" name="company.name" />
-          <Field label="Mô tả ngắn (tối đa 200 ký tự)" name="company.short_description" />
-          <Field label="Email liên hệ công khai" name="company.contact_email" type="email" />
-          <Field label="Số điện thoại" name="company.phone" />
-          <Field label="Website" name="company.website" type="url" placeholder="https://" />
+          <legend className="px-1 text-sm font-medium">Doanh nghiệp (có thể bổ sung sau ở Hồ sơ doanh nghiệp)</legend>
+          <Field label="Tên doanh nghiệp (2–200 ký tự)" name="company_name" />
+          <Field label="Website" name="website" type="url" placeholder="https://" />
         </fieldset>
       )}
+      <label className="block text-sm"><input type="checkbox" name="accepted_terms" /> Tôi đồng ý điều khoản sử dụng và chính sách bảo mật</label>
+      <FieldError name="accepted_terms" />
     </ActionForm>
   );
 }

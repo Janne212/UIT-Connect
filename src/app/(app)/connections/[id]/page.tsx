@@ -12,16 +12,15 @@ import { formatDate, formatDateTime, formatVnd } from '@/lib/utils';
 import { ActionForm, Field, SelectField } from '@/components/forms/action-form';
 import { AttachmentUploader } from '@/components/connections/attachment-uploader';
 import { Card, KeyValue, Loading, PageTitle, StatusBadge } from '@/components/ui';
-import {
-  completeMilestoneAction, endConnectionAction, extendConnectionAction, respondConnectionAction, withdrawConnectionAction,
-} from '../actions';
+import { completeMilestoneAction, endConnectionAction, respondConnectionAction, withdrawConnectionAction } from '../actions';
 
 const ATTACHMENT_KIND_LABEL: Record<string, string> = {
   proposal: 'Đề xuất', deliverable: 'Bàn giao', termination_agreement: 'Biên bản dừng', handover_photo: 'Ảnh bàn giao', post_file: 'Tệp',
 };
 
-// Chi tiết một kết nối (cá nhân hoặc theo nhóm): hai bên, đề xuất, phản hồi (đồng ý / từ chối kèm lý do), rút yêu cầu,
-// mốc tiến độ (doanh nghiệp xác nhận lần lượt), kết thúc (hoàn thành / dừng kèm lý do), gia hạn, tệp đính kèm, liên hệ.
+// Chi tiết một kết nối (cá nhân hoặc theo nhóm): hai bên, đề xuất, phản hồi (đồng ý / từ chối kèm lý do), rút yêu cầu
+// (chỉ người gửi), mốc tiến độ (doanh nghiệp xác nhận lần lượt), hoàn thành (doanh nghiệp), hủy (doanh nghiệp hoặc
+// phía sinh viên: cá nhân / trưởng nhóm, kèm lý do), tệp đính kèm, liên hệ. Quyền khớp trigger tg_cr_before_update.
 // Nút chỉ hiện đúng vai trò + trạng thái; RPC vẫn kiểm tra lại quyền và hiển thị lỗi tiếng Việt.
 export default function ConnectionPage(props: PageProps<'/connections/[id]'>) {
   return <Suspense fallback={<Loading />}><ConnectionDetail params={props.params} /></Suspense>;
@@ -45,14 +44,15 @@ async function ConnectionDetail({ params }: { params: PageProps<'/connections/[i
   const isApplicant = c.applicant_id === profile.id;
   const studentSideLead = c.applicant_type === 'individual' ? isApplicant : isTeamLeader;
   const isRecipient = c.status === 'pending' && (c.direction === 'team_to_company' ? isCompanyOwner : studentSideLead);
-  const isSender = c.status === 'pending' && (c.requested_by === profile.id || (c.direction === 'team_to_company' ? studentSideLead : isCompanyOwner));
+  const isSender = c.status === 'pending' && c.requested_by === profile.id;
+  const canCancel = c.status === 'in_progress' && (isCompanyOwner || studentSideLead);
   const isParty = isCompanyOwner || !!myMembership || isApplicant;
   const open = c.status === 'pending' || c.status === 'in_progress';
 
   const [limits, rejectReasons, cancelReasons] = await Promise.all([
     getAttachmentLimits(db),
     isRecipient ? listReasonOptions(db, 'connection_rejection') : Promise.resolve([]),
-    isCompanyOwner && c.status === 'in_progress' ? listReasonOptions(db, 'connection_cancellation') : Promise.resolve([]),
+    canCancel ? listReasonOptions(db, 'connection_cancellation') : Promise.resolve([]),
   ]);
   const nextMilestone = c.milestones.find((m) => m.status === 'pending');
   const partnerName = c.applicant_type === 'individual' ? c.applicant?.full_name : c.StudentTeam?.name;
@@ -184,34 +184,30 @@ async function ConnectionDetail({ params }: { params: PageProps<'/connections/[i
         <ActionForm action={withdrawConnectionAction.bind(null, c.id)} submitLabel="Rút yêu cầu" danger />
       )}
 
-      {isCompanyOwner && c.status === 'in_progress' && (
-        <div className="grid gap-4 md:grid-cols-3">
-          <Card>
-            <h2 className="mb-2 font-semibold">Hoàn thành kết nối</h2>
-            <p className="mb-2 text-xs text-gray-600">Cần xác nhận đủ các mốc tiến độ trước.</p>
-            <ActionForm action={endConnectionAction} submitLabel="Hoàn thành">
-              <input type="hidden" name="id" value={c.id} /><input type="hidden" name="outcome" value="completed" />
-              <Field label="Tên sản phẩm bàn giao" name="deliverableName" required />
-              <Field label="Kết quả đạt được" name="outcomeSummary" textarea />
-              <Field label="Liên kết sản phẩm bàn giao" name="deliverableUrl" type="url" placeholder="https://" />
-            </ActionForm>
-          </Card>
-          <Card>
-            <h2 className="mb-2 font-semibold">Dừng kết nối</h2>
-            <ActionForm action={endConnectionAction} submitLabel="Dừng kết nối" danger>
-              <input type="hidden" name="id" value={c.id} /><input type="hidden" name="outcome" value="cancelled" />
-              <SelectField label="Lý do dừng" name="reasonOptionId" required options={cancelReasons.map((r) => ({ value: r.id, label: r.label }))} />
-              <Field label="Ghi chú lý do" name="reasonNote" textarea required />
-            </ActionForm>
-          </Card>
-          <Card>
-            <h2 className="mb-2 font-semibold">Gia hạn thời gian thực hiện</h2>
-            <p className="mb-2 text-sm text-gray-600">Hạn hiện tại: {formatDate(c.expected_end_at)}</p>
-            <ActionForm action={extendConnectionAction} submitLabel="Gia hạn">
-              <input type="hidden" name="id" value={c.id} />
-              <Field label="Hạn mới" name="newEnd" type="date" required />
-            </ActionForm>
-          </Card>
+      {(isCompanyOwner || canCancel) && c.status === 'in_progress' && (
+        <div className="grid gap-4 md:grid-cols-2">
+          {isCompanyOwner && (
+            <Card>
+              <h2 className="mb-2 font-semibold">Hoàn thành kết nối</h2>
+              <p className="mb-2 text-xs text-gray-600">Cần xác nhận đủ các mốc tiến độ trước.</p>
+              <ActionForm action={endConnectionAction} submitLabel="Hoàn thành">
+                <input type="hidden" name="id" value={c.id} /><input type="hidden" name="outcome" value="completed" />
+                <Field label="Tên sản phẩm bàn giao" name="deliverableName" required />
+                <Field label="Kết quả đạt được" name="outcomeSummary" textarea />
+                <Field label="Liên kết sản phẩm bàn giao" name="deliverableUrl" type="url" placeholder="https://" />
+              </ActionForm>
+            </Card>
+          )}
+          {canCancel && (
+            <Card>
+              <h2 className="mb-2 font-semibold">Hủy kết nối</h2>
+              <ActionForm action={endConnectionAction} submitLabel="Hủy kết nối" danger>
+                <input type="hidden" name="id" value={c.id} /><input type="hidden" name="outcome" value="cancelled" />
+                <SelectField label="Lý do hủy" name="reasonOptionId" required options={cancelReasons.map((r) => ({ value: r.id, label: r.label }))} />
+                <Field label="Ghi chú lý do" name="reasonNote" textarea required />
+              </ActionForm>
+            </Card>
+          )}
         </div>
       )}
     </div>

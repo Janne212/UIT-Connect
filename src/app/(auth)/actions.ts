@@ -3,7 +3,6 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { getCurrentProfile } from '@/lib/auth/session';
-import { upsertCompany } from '@/lib/services/accounts';
 import { zodErrorState } from '@/lib/errors';
 import { formToObject } from '@/lib/validation/form';
 import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from '@/lib/validation/schemas';
@@ -47,8 +46,13 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
     email: input.email,
     password: input.password,
     options: {
-      // trigger handle_new_user chỉ nhận role student|company; giá trị khác thành student
-      data: { full_name: input.full_name, role: input.role },
+      // trigger handle_new_user (schema logic) đọc metadata: role chỉ nhận student|company; khoa/ngành/khóa;
+      // điện thoại; đồng ý điều khoản; doanh nghiệp có company_name thì tạo luôn "Company"
+      data: input.role === 'student'
+        ? { role: 'student', full_name: input.full_name, faculty_code: input.faculty_code, major: input.major,
+            cohort: input.cohort, phone: input.phone, accepted_terms: input.accepted_terms }
+        : { role: 'company', full_name: input.full_name, company_name: input.company_name, phone: input.phone,
+            website: input.website, accepted_terms: input.accepted_terms },
       emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`,
     },
   });
@@ -62,23 +66,9 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
     return { error: 'Email đã được sử dụng', fieldErrors: { email: 'Email đã được sử dụng' } };
   }
 
-  // Nếu Supabase tắt xác nhận email thì đã có phiên: lưu luôn phần hồ sơ còn lại của form đăng ký.
-  // Nếu bật xác nhận email thì người dùng điền sau trong trang Hồ sơ / Hồ sơ doanh nghiệp.
-  let note = '';
-  if (data.session && data.user) {
-    if (input.role === 'student' && (input.major || input.cohort || input.faculty_id)) {
-      await supabase.from('Profile')
-        .update({ faculty_id: input.faculty_id ?? null, major: input.major ?? null, cohort: input.cohort ?? null })
-        .eq('id', data.user.id);
-    }
-    if (input.role === 'company' && input.company) {
-      const res = await upsertCompany(supabase, data.user.id, input.company);
-      if (res?.error) note = '&company=failed';
-    }
-    // Acceptance criteria: đăng ký xong chuyển sang mục Đăng nhập
-    await supabase.auth.signOut();
-  }
-  redirect(`/login?registered=${data.session ? '1' : 'confirm'}${note}`);
+  // Acceptance criteria: đăng ký xong chuyển sang mục Đăng nhập (kể cả khi Supabase tắt xác nhận email)
+  if (data.session) await supabase.auth.signOut();
+  redirect(`/login?registered=${data.session ? '1' : 'confirm'}`);
 }
 
 // ---------------------------------------------------------------- Quên / đặt lại mật khẩu

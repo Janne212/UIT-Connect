@@ -74,7 +74,7 @@ export async function getTeamEngagements(db: DB, teamId: string) {
 export async function searchStudents(db: DB, keyword: string, excludeIds: string[] = []) {
   const q = keyword.trim();
   if (q.length < 2) return [];
-  const { data, error } = await db.rpc('rpc_search_students', { p_query: q.slice(0, 100), p_limit: 20 });
+  const { data, error } = await db.rpc('search_students', { p_query: q.slice(0, 100), p_limit: 20 });
   if (error) throw error;
   const excluded = new Set(excludeIds);
   return data.filter((p) => !excluded.has(p.id));
@@ -89,6 +89,13 @@ export async function listTeams(db: DB, page = 1, pageSize = 24) {
     .range((page - 1) * pageSize, page * pageSize - 1);
   if (error) throw error;
   return { rows: data, total: count ?? 0 };
+}
+
+// Mã tham gia nhóm: cột join_code không cấp quyền đọc cho client, chỉ trưởng nhóm lấy qua RPC
+export async function getTeamJoinCode(db: DB, teamId: string) {
+  const { data, error } = await db.rpc('get_team_join_code', { p_team: teamId });
+  if (error) return null;
+  return data;
 }
 
 // Nhóm của sinh viên kèm thành viên đang hoạt động và các project (form đăng/sửa sản phẩm)

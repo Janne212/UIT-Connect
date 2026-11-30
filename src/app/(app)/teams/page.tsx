@@ -6,9 +6,9 @@ import { listMyInvitations, listMyTeams } from '@/lib/queries/teams';
 import { formatDate } from '@/lib/utils';
 import { ActionForm, Field } from '@/components/forms/action-form';
 import { Card, Empty, Loading, PageTitle } from '@/components/ui';
-import { createTeamAction, respondInvitationAction } from '../account-actions';
+import { createTeamAction, joinTeamByCodeAction, respondInvitationAction } from '../account-actions';
 
-// Nhóm của tôi + lời mời vào nhóm (chấp nhận / từ chối) + tạo nhóm (người tạo tự động là nhóm trưởng)
+// Nhóm của tôi + lời mời vào nhóm (chấp nhận / từ chối) + tham gia bằng mã + tạo nhóm (người tạo tự động là nhóm trưởng)
 export default function TeamsPage() {
   return <Suspense fallback={<Loading />}><Teams /></Suspense>;
 }
@@ -51,12 +51,20 @@ async function Teams() {
           </div>
         )}
       </section>
-      <section>
+      <section className="space-y-6">
+        <div>
+          <h2 className="mb-3 font-semibold">Tham gia nhóm bằng mã</h2>
+          <ActionForm action={joinTeamByCodeAction} submitLabel="Tham gia">
+            <Field label="Mã tham gia (trưởng nhóm cung cấp, vd UIT-1A2B3C4D)" name="code" required />
+          </ActionForm>
+        </div>
+        <div>
         <h2 className="mb-3 font-semibold">Tạo nhóm mới</h2>
         <ActionForm action={createTeamAction} submitLabel="Tạo nhóm">
           <Field label="Tên nhóm (2–100 ký tự)" name="name" required />
           <Field label="Mô tả" name="description" textarea />
         </ActionForm>
+        </div>
       </section>
     </div>
   );

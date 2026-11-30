@@ -32,57 +32,65 @@ function problemPayload(p: ProblemInput) {
   });
 }
 
-// Chức năng 2 — một RPC ghi Post + PortfolioItem + nhãn + tác giả + kết quả nổi bật + lần gửi duyệt 01
+// Chức năng 2 — create_portfolio_item ghi Post + PortfolioItem + nhãn + tác giả + kết quả nổi bật trong một giao dịch,
+// chạy bằng quyền người gọi (SECURITY INVOKER) nên trigger + RLS của schema logic kiểm tra như ghi thẳng bảng.
+// Lượt duyệt số 01 do trigger tg_post_after_insert tạo.
 export async function createPortfolioItem(db: DB, input: PortfolioItemInput): Promise<ActionState> {
-  const { data, error } = await db.rpc('rpc_create_portfolio_item', { p: itemPayload(input) });
+  const { data, error } = await db.rpc('create_portfolio_item', { p: itemPayload(input) });
   if (error) return { error: mapDbError(error) };
   return { ok: true, id: data, message: 'Đã gửi bài, vui lòng chờ giảng viên duyệt' };
 }
 
-// Chức năng 3 — một RPC ghi Post + BusinessProblem + nhãn + yêu cầu/bàn giao/quyền lợi + lần gửi duyệt 01
+// Chức năng 3 — bài toán gắn với công ty của người đăng (trigger tg_problem_before kiểm tra)
 export async function createProblem(db: DB, input: ProblemInput): Promise<ActionState> {
-  const { data, error } = await db.rpc('rpc_create_business_problem', { p: problemPayload(input) });
+  const { data, error } = await db.rpc('create_business_problem', { p: problemPayload(input) });
   if (error) return { error: mapDbError(error) };
   return { ok: true, id: data, message: 'Đã gửi bài toán, vui lòng chờ giảng viên duyệt' };
 }
 
-// "Chỉnh sửa nội dung bài đăng" -> "Publish lại" (bài đã đăng / bị từ chối / hết hạn được gửi duyệt lại)
+// Sửa nội dung bài. Theo logic: trạng thái duyệt giữ nguyên (bài đã đăng vẫn đã đăng);
+// bài bị từ chối / hết hạn thì sửa xong bấm "Gửi duyệt lại" (resubmitPost).
 export async function updatePost(db: DB, id: string, input: PortfolioItemInput | ProblemInput, kind: 'item' | 'problem'): Promise<ActionState> {
   const p = kind === 'item' ? itemPayload(input as PortfolioItemInput) : problemPayload(input as ProblemInput);
-  const { error } = await db.rpc('rpc_update_post', { p_post: id, p });
+  const { error } = await db.rpc('update_post', { p_post: id, p });
   if (error) return { error: mapDbError(error) };
-  return { ok: true, id, message: 'Đã lưu và gửi duyệt lại' };
+  return { ok: true, id, message: 'Đã lưu thay đổi' };
 }
 
-export async function resubmitPost(db: DB, id: string): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_resubmit_post', { p_post: id });
+// Gửi duyệt lại = thêm một dòng "PostReview"; trigger tg_review_before đánh số lần gửi và chặn khi
+// bài đang chờ / đã duyệt / bị từ chối mà giảng viên không cho gửi lại.
+export async function resubmitPost(db: DB, userId: string, id: string): Promise<ActionState> {
+  const { error } = await db.from('PostReview').insert({ post_id: id, submitted_by: userId, submission_no: 1 });
   if (error) return { error: mapDbError(error) };
-  return { ok: true, id, message: 'Đã đăng lại, vui lòng chờ duyệt' };
+  return { ok: true, id, message: 'Đã gửi duyệt lại, vui lòng chờ giảng viên duyệt' };
 }
 
 export async function setPostHidden(db: DB, id: string, hidden: boolean): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_set_post_hidden', { p_post: id, p_hidden: hidden });
+  const { data, error } = await db.from('Post').update({ hidden_at: hidden ? new Date().toISOString() : null })
+    .eq('id', id).is('deleted_at', null).select('id');
   if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: 'Chỉ người đăng bài được ẩn/hiện bài' };
   return { ok: true, id, message: hidden ? 'Đã ẩn bài' : 'Đã hiện lại bài' };
 }
 
 export async function deletePost(db: DB, id: string): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_delete_post', { p_post: id });
+  const { data, error } = await db.from('Post').update({ deleted_at: new Date().toISOString() })
+    .eq('id', id).is('deleted_at', null).select('id');
   if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: 'Chỉ người đăng bài được xóa bài' };
   return { ok: true, message: 'Đã xóa bài' };
 }
 
-// Giảng viên/điều phối duyệt hoặc từ chối (lý do + ghi chú + có cho gửi lại)
+// Giảng viên/điều phối chốt lượt duyệt đang chờ; trigger đồng bộ Post.review_status và gửi thông báo
 export async function reviewPost(db: DB, input: z.infer<typeof reviewSchema>): Promise<ActionState> {
   const approve = input.decision === 'approve';
-  const { error } = await db.rpc('rpc_review_post', {
-    p_post: input.postId,
-    p_approve: approve,
-    p_reason_option_id: (approve ? null : input.reasonOptionId ?? null) as number,
-    p_reason_note: (input.reasonNote ?? null) as string,
-    p_allow_resubmit: input.allowResubmit,
-  });
+  const { data, error } = await db.from('PostReview')
+    .update(approve
+      ? { status: 'approved' }
+      : { status: 'rejected', reason_option_id: input.reasonOptionId ?? null, reason_note: input.reasonNote ?? null, allow_resubmit: input.allowResubmit })
+    .eq('post_id', input.postId).eq('status', 'pending_review').select('id');
   if (error) return { error: mapDbError(error) };
+  if (!data?.length) return { error: 'Bài không còn ở trạng thái chờ duyệt' };
   return { ok: true, id: input.postId, message: approve ? 'Đã duyệt bài' : 'Đã từ chối bài' };
 }
 
@@ -92,4 +100,9 @@ export async function markNotificationsRead(db: DB, ids: string[] | 'all'): Prom
   const { error } = await query;
   if (error) return { error: mapDbError(error) };
   return { ok: true };
+}
+
+// Tăng lượt xem khi người khác mở trang chi tiết (hàm logic chỉ tăng với bài đã duyệt, đang hiện)
+export async function recordPostView(db: DB, id: string) {
+  await db.rpc('increment_post_view', { p_post: id });
 }

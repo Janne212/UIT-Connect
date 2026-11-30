@@ -11,7 +11,7 @@ import type { ReviewStatus } from '@/types';
 import { resubmitPostAction } from '../post-actions';
 
 // Chức năng 5a — Bảng theo dõi trạng thái publish: chờ duyệt (hạn duyệt), hết hạn (đăng lại),
-// bị từ chối (lý do, gửi lại nếu được phép), đã đăng. Sinh viên thấy bài của các nhóm mình; doanh nghiệp thấy bài toán của công ty.
+// bị từ chối (lý do, gửi lại nếu được phép), đã đăng. Mỗi người thấy bài do chính mình đăng (chủ bài theo schema logic).
 export default function MyPostsPage(props: PageProps<'/my-posts'>) {
   return <Suspense fallback={<Loading />}><Board searchParams={props.searchParams} /></Suspense>;
 }
@@ -56,7 +56,7 @@ async function Board({ searchParams }: { searchParams: PageProps<'/my-posts'>['s
                   <td>{formatDateTime(r.decidedAt)}</td>
                   <td>
                     {r.canResubmit && (
-                      <ActionForm action={resubmitPostAction} submitLabel="Đăng lại" className="inline"><input type="hidden" name="id" value={r.id} /></ActionForm>
+                      <ActionForm action={resubmitPostAction} submitLabel="Gửi duyệt lại" className="inline"><input type="hidden" name="id" value={r.id} /></ActionForm>
                     )}
                   </td>
                 </tr>
