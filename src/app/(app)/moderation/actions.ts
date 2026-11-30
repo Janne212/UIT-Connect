@@ -6,16 +6,15 @@ import { requireRole } from '@/lib/auth/session';
 import { zodErrorState } from '@/lib/errors';
 import { formToObject } from '@/lib/validation/form';
 import { reviewSchema } from '@/lib/validation/schemas';
-import { submitReview } from '@/lib/services/moderation';
+import { reviewPost } from '@/lib/services/posts';
 import type { ActionState } from '@/types';
 
-// Giảng viên/điều phối duyệt hoặc từ chối (bắt buộc lý do) bài đăng đang chờ
-export async function submitReviewAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+// Giảng viên/điều phối duyệt hoặc từ chối (lý do + ghi chú + cho phép gửi lại) bài đang chờ
+export async function reviewPostAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireRole('lecturer', 'admin');
   const parsed = reviewSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
-  const db = await createClient();
-  const res = await submitReview(db, parsed.data);
+  const res = await reviewPost(await createClient(), parsed.data);
   if (res?.ok) { revalidatePath('/moderation'); revalidatePath('/dashboard'); }
   return res;
 }

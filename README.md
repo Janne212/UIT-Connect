@@ -19,16 +19,16 @@ Next.js 16 (App Router, `src/proxy.ts`, Cache Components) · React 19 · TypeScr
 
 ### 1. Supabase
 1. Database → Extensions: bật **pg_cron** (trước khi chạy migration để lịch quét hết hạn tự đăng ký).
-2. Chạy 6 migration **theo thứ tự** trong `supabase/migrations/`:
+2. Chạy 7 migration **theo thứ tự** trong `supabase/migrations/` trên database **trống** (schema v1.1 thay toàn bộ bảng cũ — project đã chạy bản cũ cần *Settings → Database → Reset* hoặc tạo project mới):
    ```bash
    npx supabase login
    npx supabase link --project-ref <PROJECT_REF>
    npx supabase db push
    ```
-   hoặc dán lần lượt từng tệp vào SQL Editor. `..._schema.sql` không chạy lại được trên database đã có schema.
-3. Kiểm tra: 19 bảng trong `public`; `select jobname from cron.job` có `uitconnect_expire_overdue`; Storage có bucket private `connection-attachments`.
+   hoặc dán lần lượt từng tệp vào SQL Editor.
+3. Kiểm tra: 25 bảng trong `public`; `select jobname from cron.job` có `uitconnect_expire_overdue`; Storage có 2 bucket private `post-attachments`, `connection-attachments`.
 4. Authentication: bật Email, mật khẩu tối thiểu 6; URL Configuration: Site URL + Redirect URLs `http://localhost:3000/**` (và URL Vercel). Nếu bật Confirm email: mẫu email trỏ `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`; mẫu Reset password: `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery&next=/reset-password`.
-5. Admin đầu tiên (SQL Editor): `update public.profiles set role = 'admin' where id = '<uuid>';` Giảng viên: `set role = 'lecturer'`.
+5. Admin đầu tiên (SQL Editor): `update public."Profile" set role = 'admin' where id = '<uuid>';` Sau đó admin đổi vai trò người khác (giảng viên) bằng `rpc_admin_set_role`.
 
 ### 2. Ứng dụng
 ```bash
@@ -43,24 +43,24 @@ npm run dev
 | Lệnh | Kiểm gì | Cần |
 |---|---|---|
 | `npm run typecheck`, `npx eslint .`, `npm run build` | Kiểu, lint, build | — |
-| `PGURL=postgres://postgres:<mk>@localhost:5432/postgres npm run test:db` | 104 phép thử migration + RLS + RPC (T02–T20 của tài liệu hướng dẫn) | PostgreSQL 15+ cục bộ (có `unaccent`) |
-| `PGURL=… POSTGREST_BIN=<đường dẫn postgrest> npm run test:backend` | 36 phép thử 9 chức năng qua supabase-js → PostgREST | thêm [PostgREST v12](https://github.com/PostgREST/postgrest/releases) |
+| `PGURL=postgres://postgres:<mk>@localhost:5432/postgres npm run test:db` | 141 phép thử migration + trigger + RLS + RPC | PostgreSQL 15+ cục bộ (có `unaccent`) |
+| `PGURL=… POSTGREST_BIN=<đường dẫn postgrest> npm run test:backend` | 27 phép thử 9 chức năng qua supabase-js → PostgREST | thêm [PostgREST v12](https://github.com/PostgREST/postgrest/releases) |
 
 Hai bộ test tạo database tạm (`uitc_test`, `uitc_backend_test`) với bản giả lập phần Supabase (`supabase/tests/local/00_supabase_stub.sql`), **không** chạm vào project Supabase thật.
 
 ## Cấu trúc chính
 
 ```
-supabase/migrations/      6 migration (schema + auth của nhóm chép nguyên văn, RPC, storage, bổ sung gđ1)
-supabase/tests/local/     stub Supabase + tài khoản thử + 104 phép thử SQL
+supabase/migrations/      7 migration (schema_tables.sql v1.1 chép nguyên văn + quyền, trigger, RLS, RPC, storage/cron)
+supabase/tests/local/     stub Supabase + tài khoản thử + 141 phép thử SQL
 src/proxy.ts              làm mới phiên, chặn trang khi chưa đăng nhập
 src/lib/supabase/         client trình duyệt / server / proxy / admin
 src/lib/auth/session.ts   getCurrentProfile, requireRole
 src/lib/validation/       Zod phản chiếu CHECK của schema; formToObject
 src/lib/queries/          đọc dữ liệu (danh mục, chi tiết, tìm kiếm, bảng theo dõi, dashboard)
-src/lib/services/         ghi dữ liệu (tạo bài, bài toán, kết nối, duyệt…)
+src/lib/services/         ghi dữ liệu (bài đăng, nhóm, kết nối…) qua RPC
 src/app/(auth)/           đăng nhập, đăng ký, quên mật khẩu + actions
-src/app/(app)/            trang sau đăng nhập + actions.ts của từng tính năng
+src/app/(app)/            trang sau đăng nhập; post-actions.ts, account-actions.ts, connections/actions.ts, moderation/actions.ts
 tests/backend/            test end-to-end backend
 docs/                     bản đồ chức năng, hợp đồng RPC, kết quả test
 ```

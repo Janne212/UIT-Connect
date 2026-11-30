@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ActionForm, Field, SelectField } from '@/components/forms/action-form';
-import { COMPANY_SIZE_RANGES } from '@/lib/constants';
+import { ActionForm, Field } from '@/components/forms/action-form';
 import { signUp } from '../actions';
 
 export function RegisterForm() {
@@ -21,19 +20,17 @@ export function RegisterForm() {
       <Field label="Mật khẩu (tối thiểu 6 ký tự)" name="password" type="password" required />
       {role === 'student' ? (
         <>
-          <Field label="Khoa / chuyên ngành" name="major" />
+          <Field label="Chuyên ngành" name="major" />
           <Field label="Khóa (vd K19)" name="cohort" />
         </>
       ) : (
         <fieldset className="space-y-3 rounded border p-3">
           <legend className="px-1 text-sm font-medium">Thông tin doanh nghiệp (có thể bổ sung sau)</legend>
-          <Field label="Tên doanh nghiệp (5–200 ký tự)" name="company.name" />
+          <Field label="Tên doanh nghiệp (2–200 ký tự)" name="company.name" />
+          <Field label="Mô tả ngắn (tối đa 200 ký tự)" name="company.short_description" />
           <Field label="Email liên hệ công khai" name="company.contact_email" type="email" />
-          <Field label="Lĩnh vực hoạt động (tối thiểu 10 ký tự)" name="company.industry" />
-          <Field label="Số điện thoại (10–11 chữ số)" name="company.phone" />
-          <SelectField label="Quy mô" name="company.size_range" options={COMPANY_SIZE_RANGES.map((s) => ({ value: s, label: s }))} />
+          <Field label="Số điện thoại" name="company.phone" />
           <Field label="Website" name="company.website" type="url" placeholder="https://" />
-          <Field label="Địa chỉ trụ sở" name="company.address" />
         </fieldset>
       )}
     </ActionForm>

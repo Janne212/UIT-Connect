@@ -4,68 +4,63 @@ import { mapDbError } from '@/lib/errors';
 import type { companySchema, profileSchema, teamSchema } from '@/lib/validation/schemas';
 import type { ActionState } from '@/types';
 
-// ---------------------------------------------------------------- Hồ sơ doanh nghiệp (1 tài khoản = 1 công ty)
+const orNull = <T>(v: T | undefined) => (v === undefined ? null : v);
+
+// ---------------------------------------------------------------- Hồ sơ doanh nghiệp (1 tài khoản = 1 doanh nghiệp)
 export async function upsertCompany(db: DB, userId: string, input: z.infer<typeof companySchema>): Promise<ActionState> {
   const row = {
     name: input.name,
+    short_description: orNull(input.short_description),
     contact_email: input.contact_email,
-    industry: input.industry,
-    phone: input.phone,
-    size_range: input.size_range ?? null,
-    website: input.website ?? null,
-    description: input.description ?? null,
-    logo_url: input.logo_url ?? null,
-    address: input.address ?? null,
+    phone: orNull(input.phone),
+    website: orNull(input.website),
+    description: orNull(input.description),
+    logo_url: orNull(input.logo_url),
+    partner_since_year: orNull(input.partner_since_year),
+    representative_name: orNull(input.representative_name),
+    representative_title: orNull(input.representative_title),
+    representative_email: orNull(input.representative_email),
+    representative_phone: orNull(input.representative_phone),
+    representative_website: orNull(input.representative_website),
   };
-  const { data: existing, error: readErr } = await db.from('companies').select('id').eq('owner_id', userId).maybeSingle();
+  const { data: existing, error: readErr } = await db.from('Company').select('id').eq('owner_id', userId).maybeSingle();
   if (readErr) return { error: mapDbError(readErr) };
-
   const res = existing
-    ? await db.from('companies').update(row).eq('id', existing.id).select('id').single()
-    : await db.from('companies').insert({ ...row, owner_id: userId }).select('id').single();
-  if (res.error) {
-    if (res.error.code === '23505') return { error: 'Tài khoản này đã có hồ sơ doanh nghiệp' };
-    return { error: mapDbError(res.error) };
-  }
+    ? await db.from('Company').update(row).eq('id', existing.id).select('id').single()
+    : await db.from('Company').insert({ ...row, owner_id: userId }).select('id').single();
+  if (res.error) return { error: res.error.code === '23505' ? 'Tài khoản này đã có hồ sơ doanh nghiệp' : mapDbError(res.error) };
   return { ok: true, id: res.data.id, message: 'Đã lưu hồ sơ doanh nghiệp' };
 }
 
-// ---------------------------------------------------------------- Hồ sơ cá nhân + kênh liên hệ ngoài
+// ---------------------------------------------------------------- Hồ sơ cá nhân (chỉ cột được cấp quyền UPDATE)
 export async function updateProfile(db: DB, userId: string, input: z.infer<typeof profileSchema>): Promise<ActionState> {
-  // Chỉ gửi các cột được cấp quyền update; không gửi role, is_active, email
   const { error } = await db
-    .from('profiles')
+    .from('Profile')
     .update({
       full_name: input.full_name,
-      avatar_url: input.avatar_url ?? null,
-      headline: input.headline ?? null,
-      bio: input.bio ?? null,
-      major: input.major ?? null,
-      cohort: input.cohort ?? null,
+      avatar_url: orNull(input.avatar_url),
+      headline: orNull(input.headline),
+      bio: orNull(input.bio),
+      faculty_id: orNull(input.faculty_id),
+      major: orNull(input.major),
+      cohort: orNull(input.cohort),
+      academic_title: orNull(input.academic_title),
+      contact_email: orNull(input.contact_email),
+      phone: orNull(input.phone),
+      github_url: orNull(input.github_url),
+      portfolio_url: orNull(input.portfolio_url),
     })
     .eq('id', userId);
   if (error) return { error: mapDbError(error) };
-
-  const contacts = {
-    email: input.contact_email ?? null,
-    phone: input.contact_phone ?? null,
-    zalo: input.contact_zalo ?? null,
-    other_url: input.contact_other_url ?? null,
-  };
-  const hasAny = Object.values(contacts).some(Boolean);
-  const res = hasAny
-    ? await db.from('profile_contacts').upsert({ profile_id: userId, ...contacts })
-    : await db.from('profile_contacts').delete().eq('profile_id', userId); // ck_contact_not_empty: không lưu dòng rỗng
-  if (res.error) return { error: mapDbError(res.error) };
   return { ok: true, message: 'Đã lưu hồ sơ' };
 }
 
 // ---------------------------------------------------------------- Nhóm sinh viên
 export async function createTeam(db: DB, userId: string, input: z.infer<typeof teamSchema>): Promise<ActionState> {
-  // created_by bắt buộc = người dùng hiện tại (policy teams_insert); trigger tự thêm người tạo làm nhóm trưởng
+  // trigger tự thêm người tạo làm trưởng nhóm đang hoạt động
   const { data, error } = await db
-    .from('student_teams')
-    .insert({ name: input.name, description: input.description ?? null, created_by: userId })
+    .from('StudentTeam')
+    .insert({ name: input.name, description: orNull(input.description), created_by: userId })
     .select('id')
     .single();
   if (error) return { error: mapDbError(error) };
@@ -74,36 +69,38 @@ export async function createTeam(db: DB, userId: string, input: z.infer<typeof t
 
 export async function updateTeam(db: DB, teamId: string, input: z.infer<typeof teamSchema>): Promise<ActionState> {
   const { data, error } = await db
-    .from('student_teams')
-    .update({ name: input.name, description: input.description ?? null })
+    .from('StudentTeam')
+    .update({ name: input.name, description: orNull(input.description) })
     .eq('id', teamId)
     .select('id')
     .maybeSingle();
   if (error) return { error: mapDbError(error) };
-  if (!data) return { error: 'Chỉ nhóm trưởng được sửa thông tin nhóm' };
+  if (!data) return { error: 'Chỉ trưởng nhóm được sửa thông tin nhóm' };
   return { ok: true, id: teamId, message: 'Đã lưu thông tin nhóm' };
 }
 
-export async function addTeamMember(db: DB, teamId: string, profileId: string): Promise<ActionState> {
-  const { error } = await db.from('team_members').insert({ team_id: teamId, profile_id: profileId, member_role: 'member' });
-  if (error) {
-    if (error.code === '23505') return { error: 'Sinh viên này đã ở trong nhóm' };
-    if (error.code === '42501') return { error: 'Chỉ nhóm trưởng được thêm thành viên, và chỉ thêm được tài khoản sinh viên' };
-    return { error: mapDbError(error) };
-  }
-  return { ok: true, message: 'Đã thêm thành viên' };
+type TeamOp = 'invite' | 'remove' | 'transfer';
+const TEAM_OK: Record<TeamOp, string> = {
+  invite: 'Đã gửi lời mời', remove: 'Đã cập nhật thành viên', transfer: 'Đã chuyển quyền trưởng nhóm',
+};
+
+export async function teamMemberOp(db: DB, op: TeamOp, teamId: string, profileId: string): Promise<ActionState> {
+  const { error } =
+    op === 'invite' ? await db.rpc('rpc_invite_team_member', { p_team: teamId, p_profile: profileId })
+    : op === 'remove' ? await db.rpc('rpc_remove_team_member', { p_team: teamId, p_profile: profileId })
+    : await db.rpc('rpc_transfer_team_leader', { p_team: teamId, p_new_leader: profileId });
+  if (error) return { error: mapDbError(error) };
+  return { ok: true, message: TEAM_OK[op] };
 }
 
-// Nhóm trưởng xóa thành viên, hoặc thành viên tự rời nhóm (không xóa được nhóm trưởng)
-export async function removeTeamMember(db: DB, teamId: string, profileId: string): Promise<ActionState> {
-  const { data, error } = await db.from('team_members').delete().eq('team_id', teamId).eq('profile_id', profileId).select('profile_id');
+export async function respondTeamInvitation(db: DB, teamId: string, accept: boolean): Promise<ActionState> {
+  const { error } = await db.rpc('rpc_respond_team_invitation', { p_team: teamId, p_accept: accept });
   if (error) return { error: mapDbError(error) };
-  if (!data.length) return { error: 'Không xóa được: nhóm trưởng phải chuyển quyền trước khi rời nhóm' };
-  return { ok: true, message: 'Đã cập nhật thành viên' };
+  return { ok: true, message: accept ? 'Đã vào nhóm' : 'Đã từ chối lời mời' };
 }
 
-export async function transferTeamLeader(db: DB, teamId: string, newLeaderId: string): Promise<ActionState> {
-  const { error } = await db.rpc('rpc_transfer_team_leader', { p_team: teamId, p_new_leader: newLeaderId });
+export async function leaveTeam(db: DB, teamId: string): Promise<ActionState> {
+  const { error } = await db.rpc('rpc_leave_team', { p_team: teamId });
   if (error) return { error: mapDbError(error) };
-  return { ok: true, message: 'Đã chuyển quyền nhóm trưởng' };
+  return { ok: true, message: 'Đã rời nhóm' };
 }

@@ -3,10 +3,10 @@ import { Suspense } from 'react';
 import { requireRole, isStaff } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import { getStaffDashboard } from '@/lib/queries/dashboard';
-import { getTrackingBoard } from '@/lib/queries/tracking';
-import { searchPortfolio } from '@/lib/queries/portfolio';
-import { searchProblems } from '@/lib/queries/problems';
-import { CONNECTION_STATUS_LABEL, CONNECTION_STATUSES } from '@/lib/constants';
+import { getConnectionBoard, getPublishBoard } from '@/lib/queries/tracking';
+import { searchPortfolio, searchProblems } from '@/lib/queries/posts';
+import { listMyInvitations } from '@/lib/queries/teams';
+import { CONNECTION_STATUS_LABEL, CONNECTION_STATUSES, POST_TYPE_LABEL } from '@/lib/constants';
 import { formatDate, formatDateTime } from '@/lib/utils';
 import { Card, Empty, Loading, PageTitle, StatusBadge } from '@/components/ui';
 
@@ -28,7 +28,6 @@ async function StaffDashboard() {
       <PageTitle actions={<Link href="/moderation" className="rounded bg-blue-700 px-3 py-2 text-sm text-white">Duyệt bài đăng</Link>}>
         Dashboard quản lý
       </PageTitle>
-
       <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Bài chờ duyệt" value={d.moderationCount.total} hint={`${d.moderationCount.portfolio} sản phẩm · ${d.moderationCount.problems} bài toán`} />
         <Stat label="Sắp hết hạn duyệt (≤ 1 ngày)" value={d.moderationCount.dueSoon} />
@@ -48,12 +47,12 @@ async function StaffDashboard() {
       <section>
         <h2 className="mb-2 font-semibold">Hàng đợi duyệt</h2>
         {d.moderation.length === 0 ? <Empty>Không có bài cần duyệt</Empty> : (
-          <Table head={['Loại', 'Tiêu đề', 'Người đăng', 'Gửi duyệt', 'Đã chờ', 'Hạn duyệt']}>
+          <Table head={['Mã', 'Loại', 'Tiêu đề', 'Nhóm / Doanh nghiệp', 'Lần gửi', 'Gửi duyệt', 'Đã chờ', 'Hạn duyệt']}>
             {d.moderation.map((m) => (
-              <tr key={m.entity_id} className="border-t">
-                <td>{m.entity_type === 'business_problem' ? 'Bài toán' : m.sub_type}</td>
-                <td>{m.title}</td><td>{m.owner_name}</td><td>{formatDateTime(m.submitted_at)}</td>
-                <td>{m.waiting_days} ngày</td>
+              <tr key={m.post_id} className="border-t">
+                <td>{m.post_code}</td><td>{m.post_type && POST_TYPE_LABEL[m.post_type]}</td><td>{m.title}</td>
+                <td>{m.owner_name ?? m.author_name}</td><td>{String(m.submission_no).padStart(2, '0')}</td>
+                <td>{formatDateTime(m.submitted_at)}</td><td>{m.waiting_days} ngày</td>
                 <td className={m.days_left <= 1 ? 'text-red-700' : ''}>{formatDate(m.expires_at)} ({m.days_left} ngày)</td>
               </tr>
             ))}
@@ -64,12 +63,13 @@ async function StaffDashboard() {
       <section>
         <h2 className="mb-2 font-semibold">Các kết nối</h2>
         {d.connections.length === 0 ? <Empty>Chưa có kết nối nào</Empty> : (
-          <Table head={['Bài toán', 'Nhóm ↔ Doanh nghiệp', 'Trạng thái', 'Khởi tạo', 'Hạn phản hồi', 'Bắt đầu', 'Dự kiến xong', 'Kết thúc']}>
+          <Table head={['Bài toán', 'Sinh viên / nhóm ↔ Doanh nghiệp', 'Trạng thái', 'Tiến độ', 'Khởi tạo', 'Hạn phản hồi', 'Bắt đầu', 'Dự kiến xong', 'Kết thúc']}>
             {d.connections.map((c) => (
               <tr key={c.id} className="border-t">
                 <td><Link href={`/connections/${c.id}`} className="underline">{c.problem_title}</Link></td>
-                <td>{c.team_name} ↔ {c.company_name}</td>
+                <td>{c.applicant_type === 'individual' ? 'Cá nhân: ' : ''}{c.applicant_name} ↔ {c.company_name}</td>
                 <td>{c.status && <StatusBadge status={c.status} label={CONNECTION_STATUS_LABEL[c.status]} />}{c.is_overdue && <span className="ml-1 text-xs text-red-700">quá hạn</span>}</td>
+                <td>{c.progress_percent}%</td>
                 <td>{formatDate(c.created_at)}</td><td>{formatDate(c.expires_at)}</td><td>{formatDate(c.started_at)}</td>
                 <td>{formatDate(c.expected_end_at)}</td><td>{formatDate(c.ended_at)}</td>
               </tr>
@@ -80,10 +80,8 @@ async function StaffDashboard() {
 
       <section>
         <h2 className="mb-2 font-semibold">Lĩnh vực doanh nghiệp quan tâm</h2>
-        <Table head={['Lĩnh vực', 'Bài toán đã duyệt', 'Lời mời từ doanh nghiệp']}>
-          {d.fieldInterest.map((f) => (
-            <tr key={f.tag_id} className="border-t"><td>{f.field_name}</td><td>{f.approved_problems}</td><td>{f.company_initiated_requests}</td></tr>
-          ))}
+        <Table head={['Lĩnh vực', 'Bài toán đã đăng', 'Lời mời từ doanh nghiệp']}>
+          {d.fieldInterest.map((f) => <tr key={f.tag_id} className="border-t"><td>{f.field_name}</td><td>{f.approved_problems}</td><td>{f.company_initiated_requests}</td></tr>)}
         </Table>
       </section>
     </div>
@@ -93,33 +91,35 @@ async function StaffDashboard() {
 // ---------------------------------------------------------------- HomePage sinh viên / doanh nghiệp
 async function HomePage({ role, userId }: { role: 'student' | 'company'; userId: string }) {
   const db = await createClient();
-  const [board, problems, items] = await Promise.all([
-    getTrackingBoard(db, { id: userId, role }),
-    searchProblems(db, { pageSize: 5 }),
-    searchPortfolio(db, { pageSize: 5 }),
+  const user = { id: userId, role };
+  const [conns, posts, problems, items, invites] = await Promise.all([
+    getConnectionBoard(db, user), getPublishBoard(db, user),
+    searchProblems(db, { pageSize: 5 }), searchPortfolio(db, { pageSize: 5 }),
+    role === 'student' ? listMyInvitations(db, userId) : Promise.resolve([]),
   ]);
-  const todo = board.filter((r) => r.needsMyAction);
+  const todo = conns.filter((r) => r.needsMyAction);
+  const postTodo = posts.filter((p) => p.canResubmit);
   return (
     <div className="space-y-6">
-      <PageTitle actions={
-        role === 'student'
-          ? <Link href="/portfolio/new" className="rounded bg-blue-700 px-3 py-2 text-sm text-white">Thêm project/product/paper</Link>
-          : <Link href="/problems/new" className="rounded bg-blue-700 px-3 py-2 text-sm text-white">Thêm bài toán/vấn đề</Link>
-      }>Trang chủ</PageTitle>
-
+      <PageTitle actions={role === 'student'
+        ? <Link href="/portfolio/new" className="rounded bg-blue-700 px-3 py-2 text-sm text-white">Thêm project/product/paper</Link>
+        : <Link href="/problems/new" className="rounded bg-blue-700 px-3 py-2 text-sm text-white">Thêm bài toán/vấn đề</Link>}>
+        Trang chủ
+      </PageTitle>
       <form action="/search" className="flex gap-2">
         <input name="q" aria-label="Tìm bài toán hoặc sản phẩm" placeholder="Tìm bài toán, sản phẩm…" className="flex-1 rounded border px-3 py-2 text-sm" />
         <button className="rounded border px-4 text-sm">Tìm</button>
       </form>
 
       <section>
-        <h2 className="mb-2 font-semibold">Việc cần làm ({todo.length})</h2>
-        {todo.length === 0 ? <Empty>Không có việc cần làm</Empty> : (
+        <h2 className="mb-2 font-semibold">Việc cần làm ({todo.length + postTodo.length + invites.length})</h2>
+        {todo.length + postTodo.length + invites.length === 0 ? <Empty>Không có việc cần làm</Empty> : (
           <ul className="space-y-1 text-sm">
-            {todo.map((r) => <li key={r.key}><StatusBadge status={r.status} label={r.statusLabel} /> <Link href={r.href} className="underline">{r.title}</Link> <span className="text-gray-600">· {r.detail}</span></li>)}
+            {invites.map((i) => <li key={i.team_id}><StatusBadge status="invited" label="Lời mời vào nhóm" /> <Link href="/teams" className="underline">{i.StudentTeam?.name}</Link></li>)}
+            {todo.map((r) => <li key={r.id}><StatusBadge status={r.status} label={r.statusLabel} /> <Link href={r.href} className="underline">{r.title}</Link> <span className="text-gray-600">· {r.detail}</span></li>)}
+            {postTodo.map((p) => <li key={p.id}><StatusBadge status={p.status} label={p.statusLabel} /> <Link href="/my-posts" className="underline">{p.title}</Link> <span className="text-gray-600">· có thể đăng lại</span></li>)}
           </ul>
         )}
-        <Link href="/connections" className="mt-2 inline-block text-sm underline">Mở bảng theo dõi →</Link>
       </section>
 
       <div className="grid gap-6 md:grid-cols-2">
@@ -127,14 +127,14 @@ async function HomePage({ role, userId }: { role: 'student' | 'company'; userId:
           <h2 className="mb-2 font-semibold"><Link href="/problems">Bài toán mới</Link></h2>
           {problems.rows.length === 0 ? <Empty>Chưa có bài toán nào</Empty> : problems.rows.map((p) => (
             <Card key={p.id}><Link href={`/problems/${p.id}`} className="font-medium underline">{p.title}</Link>
-              <p className="text-xs text-gray-600">{p.companies?.name} · {formatDate(p.created_at)}</p></Card>
+              <p className="text-xs text-gray-600">{p.problem?.Company?.name} · {formatDate(p.published_at)}</p></Card>
           ))}
         </section>
         <section>
           <h2 className="mb-2 font-semibold"><Link href="/portfolio">Project/Product/Paper mới</Link></h2>
           {items.rows.length === 0 ? <Empty>Chưa có sản phẩm nào</Empty> : items.rows.map((i) => (
             <Card key={i.id}><Link href={`/portfolio/${i.id}`} className="font-medium underline">{i.title}</Link>
-              <p className="text-xs text-gray-600">{i.kind} · {i.student_teams?.name} · {formatDate(i.created_at)}</p></Card>
+              <p className="text-xs text-gray-600">{POST_TYPE_LABEL[i.post_type]} · {i.item?.StudentTeam?.name} · {formatDate(i.published_at)}</p></Card>
           ))}
         </section>
       </div>

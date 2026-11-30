@@ -9,277 +9,345 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
-      business_problems: {
+      Attachment: {
         Row: {
-          company_id: string
-          created_at: string
-          deleted_at: string | null
-          description: string
-          estimated_duration_days: number
-          expected_outcome: string
-          extra: NonNullable<Json>
-          id: string
-          review_expires_at: string
-          review_note: string | null
-          review_status: Database["public"]["Enums"]["review_status"]
-          review_submitted_at: string
-          reviewed_at: string | null
-          reviewed_by: string | null
-          search_tsv: unknown
-          solve_status: Database["public"]["Enums"]["solve_status"]
-          title: string
-          updated_at: string
-        }
-        ComputedFields: never
-        Insert: {
-          company_id: string
-          created_at?: string
-          deleted_at?: string | null
-          description: string
-          estimated_duration_days: number
-          expected_outcome: string
-          extra?: NonNullable<Json>
-          id?: string
-          review_expires_at?: string
-          review_note?: string | null
-          review_status?: Database["public"]["Enums"]["review_status"]
-          review_submitted_at?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          search_tsv?: never
-          solve_status?: Database["public"]["Enums"]["solve_status"]
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          company_id?: string
-          created_at?: string
-          deleted_at?: string | null
-          description?: string
-          estimated_duration_days?: number
-          expected_outcome?: string
-          extra?: NonNullable<Json>
-          id?: string
-          review_expires_at?: string
-          review_note?: string | null
-          review_status?: Database["public"]["Enums"]["review_status"]
-          review_submitted_at?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          search_tsv?: never
-          solve_status?: Database["public"]["Enums"]["solve_status"]
-          title?: string
-          updated_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "business_problems_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "business_problems_reviewed_by_fkey"
-            columns: ["reviewed_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      companies: {
-        Row: {
-          address: string | null
-          contact_email: string
-          created_at: string
-          description: string | null
-          id: string
-          industry: string
-          logo_url: string | null
-          name: string
-          owner_id: string
-          phone: string
-          size_range: string | null
-          updated_at: string
-          website: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          address?: string | null
-          contact_email: string
-          created_at?: string
-          description?: string | null
-          id?: string
-          industry: string
-          logo_url?: string | null
-          name: string
-          owner_id: string
-          phone: string
-          size_range?: string | null
-          updated_at?: string
-          website?: string | null
-        }
-        Update: {
-          address?: string | null
-          contact_email?: string
-          created_at?: string
-          description?: string | null
-          id?: string
-          industry?: string
-          logo_url?: string | null
-          name?: string
-          owner_id?: string
-          phone?: string
-          size_range?: string | null
-          updated_at?: string
-          website?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "companies_owner_id_fkey"
-            columns: ["owner_id"]
-            isOneToOne: true
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      connection_attachments: {
-        Row: {
-          connection_id: string
+          attachment_kind: Database["public"]["Enums"]["AttachmentKind"]
+          connection_id: string | null
           created_at: string
           external_url: string | null
           file_name: string | null
           id: string
-          kind: Database["public"]["Enums"]["attachment_kind"]
+          is_public: boolean
+          label: string | null
           mime_type: string | null
+          post_id: string | null
           size_bytes: number | null
           storage_path: string | null
           uploaded_by: string
         }
         ComputedFields: never
         Insert: {
-          connection_id: string
+          attachment_kind: Database["public"]["Enums"]["AttachmentKind"]
+          connection_id?: string | null
           created_at?: string
           external_url?: string | null
           file_name?: string | null
           id?: string
-          kind: Database["public"]["Enums"]["attachment_kind"]
+          is_public?: boolean
+          label?: string | null
           mime_type?: string | null
+          post_id?: string | null
           size_bytes?: number | null
           storage_path?: string | null
           uploaded_by: string
         }
         Update: {
-          connection_id?: string
+          attachment_kind?: Database["public"]["Enums"]["AttachmentKind"]
+          connection_id?: string | null
           created_at?: string
           external_url?: string | null
           file_name?: string | null
           id?: string
-          kind?: Database["public"]["Enums"]["attachment_kind"]
+          is_public?: boolean
+          label?: string | null
           mime_type?: string | null
+          post_id?: string | null
           size_bytes?: number | null
           storage_path?: string | null
           uploaded_by?: string
         }
         Relationships: [
           {
-            foreignKeyName: "connection_attachments_connection_id_fkey"
+            foreignKeyName: "Attachment_connection_id_fkey"
             columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "connection_requests"
+            referencedRelation: "ConnectionDashboard"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_attachments_connection_id_fkey"
+            foreignKeyName: "Attachment_connection_id_fkey"
             columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "v_connection_dashboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "connection_attachments_connection_id_fkey"
-            columns: ["connection_id"]
-            isOneToOne: false
-            referencedRelation: "v_team_engagements"
+            referencedRelation: "ConnectionProgress"
             referencedColumns: ["connection_id"]
           },
           {
-            foreignKeyName: "connection_attachments_uploaded_by_fkey"
+            foreignKeyName: "Attachment_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "ConnectionRequest"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "Attachment_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "ModerationQueue"
+            referencedColumns: ["post_id"]
+          },
+          {
+            foreignKeyName: "Attachment_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "Post"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "Attachment_uploaded_by_fkey"
             columns: ["uploaded_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
         ]
       }
-      connection_extensions: {
+      BusinessProblem: {
         Row: {
-          connection_id: string
-          created_at: string
+          collaboration_type: Database["public"]["Enums"]["CollaborationType"]
+          company_id: string
+          deadline_on: string
+          estimated_duration_days: number | null
+          extra: NonNullable<Json>
+          funding_amount_vnd: number | null
           id: string
-          new_end_at: string
-          previous_end_at: string
-          reason: string | null
-          requested_by: string
+          post_type: Database["public"]["Enums"]["PostType"]
+          solve_status: Database["public"]["Enums"]["SolveStatus"]
+          team_size_max: number
+          team_size_min: number
         }
         ComputedFields: never
         Insert: {
-          connection_id: string
-          created_at?: string
-          id?: string
-          new_end_at: string
-          previous_end_at: string
-          reason?: string | null
-          requested_by: string
+          collaboration_type: Database["public"]["Enums"]["CollaborationType"]
+          company_id: string
+          deadline_on: string
+          estimated_duration_days?: number | null
+          extra?: NonNullable<Json>
+          funding_amount_vnd?: number | null
+          id: string
+          post_type?: Database["public"]["Enums"]["PostType"]
+          solve_status?: Database["public"]["Enums"]["SolveStatus"]
+          team_size_max?: number
+          team_size_min?: number
         }
         Update: {
-          connection_id?: string
-          created_at?: string
+          collaboration_type?: Database["public"]["Enums"]["CollaborationType"]
+          company_id?: string
+          deadline_on?: string
+          estimated_duration_days?: number | null
+          extra?: NonNullable<Json>
+          funding_amount_vnd?: number | null
           id?: string
-          new_end_at?: string
-          previous_end_at?: string
-          reason?: string | null
-          requested_by?: string
+          post_type?: Database["public"]["Enums"]["PostType"]
+          solve_status?: Database["public"]["Enums"]["SolveStatus"]
+          team_size_max?: number
+          team_size_min?: number
         }
         Relationships: [
           {
-            foreignKeyName: "connection_extensions_connection_id_fkey"
-            columns: ["connection_id"]
+            foreignKeyName: "BusinessProblem_company_id_fkey"
+            columns: ["company_id"]
             isOneToOne: false
-            referencedRelation: "connection_requests"
+            referencedRelation: "Company"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_extensions_connection_id_fkey"
-            columns: ["connection_id"]
+            foreignKeyName: "fk_problem_post"
+            columns: ["id", "post_type"]
             isOneToOne: false
-            referencedRelation: "v_connection_dashboard"
-            referencedColumns: ["id"]
+            referencedRelation: "ModerationQueue"
+            referencedColumns: ["post_id", "post_type"]
           },
           {
-            foreignKeyName: "connection_extensions_connection_id_fkey"
-            columns: ["connection_id"]
+            foreignKeyName: "fk_problem_post"
+            columns: ["id", "post_type"]
             isOneToOne: false
-            referencedRelation: "v_team_engagements"
-            referencedColumns: ["connection_id"]
+            referencedRelation: "Post"
+            referencedColumns: ["id", "post_type"]
           },
+        ]
+      }
+      Company: {
+        Row: {
+          contact_email: string
+          created_at: string
+          description: string | null
+          id: string
+          logo_url: string | null
+          name: string
+          owner_id: string
+          partner_since_year: number | null
+          phone: string | null
+          representative_email: string | null
+          representative_name: string | null
+          representative_phone: string | null
+          representative_title: string | null
+          representative_website: string | null
+          short_description: string | null
+          updated_at: string
+          website: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          contact_email: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          logo_url?: string | null
+          name: string
+          owner_id: string
+          partner_since_year?: number | null
+          phone?: string | null
+          representative_email?: string | null
+          representative_name?: string | null
+          representative_phone?: string | null
+          representative_title?: string | null
+          representative_website?: string | null
+          short_description?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Update: {
+          contact_email?: string
+          created_at?: string
+          description?: string | null
+          id?: string
+          logo_url?: string | null
+          name?: string
+          owner_id?: string
+          partner_since_year?: number | null
+          phone?: string | null
+          representative_email?: string | null
+          representative_name?: string | null
+          representative_phone?: string | null
+          representative_title?: string | null
+          representative_website?: string | null
+          short_description?: string | null
+          updated_at?: string
+          website?: string | null
+        }
+        Relationships: [
           {
-            foreignKeyName: "connection_extensions_requested_by_fkey"
-            columns: ["requested_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
+            foreignKeyName: "Company_owner_id_fkey"
+            columns: ["owner_id"]
+            isOneToOne: true
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
         ]
       }
-      connection_participants: {
+      CompanyTag: {
+        Row: {
+          company_id: string
+          tag_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          tag_id: number
+        }
+        Update: {
+          company_id?: string
+          tag_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "CompanyTag_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "Company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "CompanyTag_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "FieldInterest"
+            referencedColumns: ["tag_id"]
+          },
+          {
+            foreignKeyName: "CompanyTag_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "Tag"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ConnectionMilestone: {
+        Row: {
+          completed_at: string | null
+          completed_by: string | null
+          connection_id: string
+          created_at: string
+          disbursement_amount_vnd: number | null
+          id: string
+          seq: number
+          status: Database["public"]["Enums"]["MilestoneStatus"]
+          target_percent: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          completed_by?: string | null
+          connection_id: string
+          created_at?: string
+          disbursement_amount_vnd?: number | null
+          id?: string
+          seq: number
+          status?: Database["public"]["Enums"]["MilestoneStatus"]
+          target_percent: number
+          title: string
+        }
+        Update: {
+          completed_at?: string | null
+          completed_by?: string | null
+          connection_id?: string
+          created_at?: string
+          disbursement_amount_vnd?: number | null
+          id?: string
+          seq?: number
+          status?: Database["public"]["Enums"]["MilestoneStatus"]
+          target_percent?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ConnectionMilestone_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionMilestone_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "ConnectionDashboard"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionMilestone_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "ConnectionProgress"
+            referencedColumns: ["connection_id"]
+          },
+          {
+            foreignKeyName: "ConnectionMilestone_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "ConnectionRequest"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ConnectionParticipant: {
         Row: {
           connection_id: string
           invited_by: string
           notified_at: string | null
-          participant_role: string
+          participant_role: Database["public"]["Enums"]["ParticipantRole"]
           profile_id: string
         }
         ComputedFields: never
@@ -287,226 +355,304 @@ export type Database = {
           connection_id: string
           invited_by: string
           notified_at?: string | null
-          participant_role: string
+          participant_role: Database["public"]["Enums"]["ParticipantRole"]
           profile_id: string
         }
         Update: {
           connection_id?: string
           invited_by?: string
           notified_at?: string | null
-          participant_role?: string
+          participant_role?: Database["public"]["Enums"]["ParticipantRole"]
           profile_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "connection_participants_connection_id_fkey"
+            foreignKeyName: "ConnectionParticipant_connection_id_fkey"
             columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "connection_requests"
+            referencedRelation: "ConnectionDashboard"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_participants_connection_id_fkey"
+            foreignKeyName: "ConnectionParticipant_connection_id_fkey"
             columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "v_connection_dashboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "connection_participants_connection_id_fkey"
-            columns: ["connection_id"]
-            isOneToOne: false
-            referencedRelation: "v_team_engagements"
+            referencedRelation: "ConnectionProgress"
             referencedColumns: ["connection_id"]
           },
           {
-            foreignKeyName: "connection_participants_invited_by_fkey"
-            columns: ["invited_by"]
+            foreignKeyName: "ConnectionParticipant_connection_id_fkey"
+            columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "ConnectionRequest"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_participants_profile_id_fkey"
+            foreignKeyName: "ConnectionParticipant_invited_by_fkey"
+            columns: ["invited_by"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionParticipant_profile_id_fkey"
             columns: ["profile_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
         ]
       }
-      connection_requests: {
+      ConnectionRequest: {
         Row: {
+          applicant_id: string | null
+          applicant_type: Database["public"]["Enums"]["ApplicantType"]
+          context_goal: string | null
           created_at: string
-          direction: Database["public"]["Enums"]["request_direction"]
-          end_feedback: string | null
-          end_rating: number | null
-          end_reason: string | null
+          deliverable_name: string | null
+          direction: Database["public"]["Enums"]["RequestDirection"]
           ended_at: string | null
           expected_end_at: string | null
           expires_at: string
           id: string
+          is_showcase: boolean
           item_id: string | null
           message: string | null
+          outcome_summary: string | null
           problem_id: string
+          reason_note: string | null
+          reason_option_id: number | null
           reminder_sent_at: string | null
           requested_by: string
+          resources_support: string | null
           responded_at: string | null
           responded_by: string | null
-          response_message: string | null
           started_at: string | null
-          status: Database["public"]["Enums"]["connection_status"]
-          team_id: string
+          status: Database["public"]["Enums"]["ConnectionStatus"]
+          team_id: string | null
+          technical_proposal: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          applicant_id?: string | null
+          applicant_type?: Database["public"]["Enums"]["ApplicantType"]
+          context_goal?: string | null
           created_at?: string
-          direction: Database["public"]["Enums"]["request_direction"]
-          end_feedback?: string | null
-          end_rating?: number | null
-          end_reason?: string | null
-          ended_at?: string | null
-          expected_end_at?: string | null
-          expires_at: string
-          id?: string
-          item_id?: string | null
-          message?: string | null
-          problem_id: string
-          reminder_sent_at?: string | null
-          requested_by: string
-          responded_at?: string | null
-          responded_by?: string | null
-          response_message?: string | null
-          started_at?: string | null
-          status?: Database["public"]["Enums"]["connection_status"]
-          team_id: string
-          updated_at?: string
-        }
-        Update: {
-          created_at?: string
-          direction?: Database["public"]["Enums"]["request_direction"]
-          end_feedback?: string | null
-          end_rating?: number | null
-          end_reason?: string | null
+          deliverable_name?: string | null
+          direction: Database["public"]["Enums"]["RequestDirection"]
           ended_at?: string | null
           expected_end_at?: string | null
           expires_at?: string
           id?: string
+          is_showcase?: boolean
           item_id?: string | null
           message?: string | null
-          problem_id?: string
+          outcome_summary?: string | null
+          problem_id: string
+          reason_note?: string | null
+          reason_option_id?: number | null
           reminder_sent_at?: string | null
-          requested_by?: string
+          requested_by: string
+          resources_support?: string | null
           responded_at?: string | null
           responded_by?: string | null
-          response_message?: string | null
           started_at?: string | null
-          status?: Database["public"]["Enums"]["connection_status"]
-          team_id?: string
+          status?: Database["public"]["Enums"]["ConnectionStatus"]
+          team_id?: string | null
+          technical_proposal?: string | null
+          updated_at?: string
+        }
+        Update: {
+          applicant_id?: string | null
+          applicant_type?: Database["public"]["Enums"]["ApplicantType"]
+          context_goal?: string | null
+          created_at?: string
+          deliverable_name?: string | null
+          direction?: Database["public"]["Enums"]["RequestDirection"]
+          ended_at?: string | null
+          expected_end_at?: string | null
+          expires_at?: string
+          id?: string
+          is_showcase?: boolean
+          item_id?: string | null
+          message?: string | null
+          outcome_summary?: string | null
+          problem_id?: string
+          reason_note?: string | null
+          reason_option_id?: number | null
+          reminder_sent_at?: string | null
+          requested_by?: string
+          resources_support?: string | null
+          responded_at?: string | null
+          responded_by?: string | null
+          started_at?: string | null
+          status?: Database["public"]["Enums"]["ConnectionStatus"]
+          team_id?: string | null
+          technical_proposal?: string | null
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "connection_requests_problem_id_fkey"
+            foreignKeyName: "ConnectionRequest_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionRequest_problem_id_fkey"
             columns: ["problem_id"]
             isOneToOne: false
-            referencedRelation: "business_problems"
+            referencedRelation: "BusinessProblem"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_requests_requested_by_fkey"
+            foreignKeyName: "ConnectionRequest_reason_option_id_fkey"
+            columns: ["reason_option_id"]
+            isOneToOne: false
+            referencedRelation: "ReasonOption"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionRequest_requested_by_fkey"
             columns: ["requested_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_requests_responded_by_fkey"
+            foreignKeyName: "ConnectionRequest_responded_by_fkey"
             columns: ["responded_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_requests_team_id_fkey"
+            foreignKeyName: "ConnectionRequest_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
-            referencedRelation: "student_teams"
+            referencedRelation: "StudentTeam"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "fk_cr_item"
             columns: ["item_id", "team_id"]
             isOneToOne: false
-            referencedRelation: "portfolio_items"
+            referencedRelation: "PortfolioItem"
             referencedColumns: ["id", "team_id"]
           },
         ]
       }
-      email_templates: {
+      ConnectionReview: {
         Row: {
-          body: string
+          comment: string | null
+          connection_id: string
           created_at: string
           id: string
-          is_default: boolean
-          kind: Database["public"]["Enums"]["template_kind"]
-          name: string
-          owner_id: string
-          subject: string
-          updated_at: string
+          is_featured: boolean
+          is_public: boolean
+          rating: number
+          reviewer_id: string
+          reviewer_side: Database["public"]["Enums"]["ReviewerSide"]
         }
         ComputedFields: never
         Insert: {
-          body: string
+          comment?: string | null
+          connection_id: string
           created_at?: string
           id?: string
-          is_default?: boolean
-          kind: Database["public"]["Enums"]["template_kind"]
-          name: string
-          owner_id: string
-          subject: string
-          updated_at?: string
+          is_featured?: boolean
+          is_public?: boolean
+          rating: number
+          reviewer_id: string
+          reviewer_side: Database["public"]["Enums"]["ReviewerSide"]
         }
         Update: {
-          body?: string
+          comment?: string | null
+          connection_id?: string
           created_at?: string
           id?: string
-          is_default?: boolean
-          kind?: Database["public"]["Enums"]["template_kind"]
-          name?: string
-          owner_id?: string
-          subject?: string
-          updated_at?: string
+          is_featured?: boolean
+          is_public?: boolean
+          rating?: number
+          reviewer_id?: string
+          reviewer_side?: Database["public"]["Enums"]["ReviewerSide"]
         }
         Relationships: [
           {
-            foreignKeyName: "email_templates_owner_id_fkey"
-            columns: ["owner_id"]
+            foreignKeyName: "ConnectionReview_connection_id_fkey"
+            columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "ConnectionDashboard"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionReview_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "ConnectionProgress"
+            referencedColumns: ["connection_id"]
+          },
+          {
+            foreignKeyName: "ConnectionReview_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "ConnectionRequest"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionReview_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
         ]
       }
-      item_members: {
+      Faculty: {
+        Row: {
+          code: string
+          description: string | null
+          id: number
+          is_active: boolean
+          name: string
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          description?: string | null
+          id?: never
+          is_active?: boolean
+          name: string
+          sort_order?: number
+        }
+        Update: {
+          code?: string
+          description?: string | null
+          id?: never
+          is_active?: boolean
+          name?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      ItemMember: {
         Row: {
           item_id: string
           profile_id: string
-          role_label: string | null
           team_id: string
         }
         ComputedFields: never
         Insert: {
           item_id: string
           profile_id: string
-          role_label?: string | null
           team_id: string
         }
         Update: {
           item_id?: string
           profile_id?: string
-          role_label?: string | null
           team_id?: string
         }
         Relationships: [
@@ -514,421 +660,725 @@ export type Database = {
             foreignKeyName: "fk_im_item"
             columns: ["item_id", "team_id"]
             isOneToOne: false
-            referencedRelation: "portfolio_items"
+            referencedRelation: "PortfolioItem"
             referencedColumns: ["id", "team_id"]
           },
           {
             foreignKeyName: "fk_im_member"
             columns: ["team_id", "profile_id"]
             isOneToOne: false
-            referencedRelation: "team_members"
+            referencedRelation: "TeamMember"
             referencedColumns: ["team_id", "profile_id"]
           },
         ]
       }
-      item_tags: {
-        Row: {
-          item_id: string
-          tag_id: number
-        }
-        ComputedFields: never
-        Insert: {
-          item_id: string
-          tag_id: number
-        }
-        Update: {
-          item_id?: string
-          tag_id?: number
-        }
-        Relationships: [
-          {
-            foreignKeyName: "item_tags_item_id_fkey"
-            columns: ["item_id"]
-            isOneToOne: false
-            referencedRelation: "portfolio_items"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "item_tags_tag_id_fkey"
-            columns: ["tag_id"]
-            isOneToOne: false
-            referencedRelation: "tags"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "item_tags_tag_id_fkey"
-            columns: ["tag_id"]
-            isOneToOne: false
-            referencedRelation: "v_field_interest"
-            referencedColumns: ["tag_id"]
-          },
-        ]
-      }
-      notifications: {
+      Notification: {
         Row: {
           body: string | null
+          category: Database["public"]["Enums"]["NotificationCategory"] | null
           connection_id: string | null
           created_at: string
+          dedupe_key: string | null
           email_attempts: number
           email_error: string | null
           email_sent_at: string | null
-          email_status: Database["public"]["Enums"]["email_status"]
+          email_status: Database["public"]["Enums"]["EmailStatus"]
           id: string
           link_path: string | null
           payload: NonNullable<Json>
+          post_id: string | null
           read_at: string | null
           recipient_id: string
+          team_id: string | null
           title: string
-          type: Database["public"]["Enums"]["notification_type"]
+          type: Database["public"]["Enums"]["NotificationType"]
         }
         ComputedFields: never
         Insert: {
           body?: string | null
+          category?: never
           connection_id?: string | null
           created_at?: string
+          dedupe_key?: string | null
           email_attempts?: number
           email_error?: string | null
           email_sent_at?: string | null
-          email_status?: Database["public"]["Enums"]["email_status"]
+          email_status?: Database["public"]["Enums"]["EmailStatus"]
           id?: string
           link_path?: string | null
           payload?: NonNullable<Json>
+          post_id?: string | null
           read_at?: string | null
           recipient_id: string
+          team_id?: string | null
           title: string
-          type: Database["public"]["Enums"]["notification_type"]
+          type: Database["public"]["Enums"]["NotificationType"]
         }
         Update: {
           body?: string | null
+          category?: never
           connection_id?: string | null
           created_at?: string
+          dedupe_key?: string | null
           email_attempts?: number
           email_error?: string | null
           email_sent_at?: string | null
-          email_status?: Database["public"]["Enums"]["email_status"]
+          email_status?: Database["public"]["Enums"]["EmailStatus"]
           id?: string
           link_path?: string | null
           payload?: NonNullable<Json>
+          post_id?: string | null
           read_at?: string | null
           recipient_id?: string
+          team_id?: string | null
           title?: string
-          type?: Database["public"]["Enums"]["notification_type"]
+          type?: Database["public"]["Enums"]["NotificationType"]
         }
         Relationships: [
           {
-            foreignKeyName: "notifications_connection_id_fkey"
+            foreignKeyName: "Notification_connection_id_fkey"
             columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "connection_requests"
+            referencedRelation: "ConnectionDashboard"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "notifications_connection_id_fkey"
+            foreignKeyName: "Notification_connection_id_fkey"
             columns: ["connection_id"]
             isOneToOne: false
-            referencedRelation: "v_connection_dashboard"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "notifications_connection_id_fkey"
-            columns: ["connection_id"]
-            isOneToOne: false
-            referencedRelation: "v_team_engagements"
+            referencedRelation: "ConnectionProgress"
             referencedColumns: ["connection_id"]
           },
           {
-            foreignKeyName: "notifications_recipient_id_fkey"
+            foreignKeyName: "Notification_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: false
+            referencedRelation: "ConnectionRequest"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "Notification_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "ModerationQueue"
+            referencedColumns: ["post_id"]
+          },
+          {
+            foreignKeyName: "Notification_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "Post"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "Notification_recipient_id_fkey"
             columns: ["recipient_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "Notification_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "StudentTeam"
             referencedColumns: ["id"]
           },
         ]
       }
-      portfolio_items: {
+      PortfolioItem: {
         Row: {
           advisor_id: string | null
           cover_image_url: string | null
-          created_at: string
-          created_by: string
-          deleted_at: string | null
+          faculty_id: number | null
           finished_on: string | null
           id: string
-          kind: Database["public"]["Enums"]["item_kind"]
+          links: NonNullable<Json>
           paper_application: string | null
           parent_id: string | null
-          review_expires_at: string
-          review_note: string | null
-          review_status: Database["public"]["Enums"]["review_status"]
-          review_submitted_at: string
-          reviewed_at: string | null
-          reviewed_by: string | null
-          search_tsv: unknown
-          source_url: string
+          parent_post_type: Database["public"]["Enums"]["PostType"]
+          post_type: Database["public"]["Enums"]["PostType"]
+          project_form: Database["public"]["Enums"]["ProjectForm"] | null
           started_on: string | null
-          summary: string
           team_id: string
-          title: string
-          updated_at: string
         }
         ComputedFields: never
         Insert: {
           advisor_id?: string | null
           cover_image_url?: string | null
-          created_at?: string
-          created_by: string
-          deleted_at?: string | null
+          faculty_id?: number | null
           finished_on?: string | null
-          id?: string
-          kind: Database["public"]["Enums"]["item_kind"]
+          id: string
+          links?: NonNullable<Json>
           paper_application?: string | null
           parent_id?: string | null
-          review_expires_at?: string
-          review_note?: string | null
-          review_status?: Database["public"]["Enums"]["review_status"]
-          review_submitted_at?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          search_tsv?: never
-          source_url: string
+          parent_post_type?: Database["public"]["Enums"]["PostType"]
+          post_type: Database["public"]["Enums"]["PostType"]
+          project_form?: Database["public"]["Enums"]["ProjectForm"] | null
           started_on?: string | null
-          summary: string
           team_id: string
-          title: string
-          updated_at?: string
         }
         Update: {
           advisor_id?: string | null
           cover_image_url?: string | null
-          created_at?: string
-          created_by?: string
-          deleted_at?: string | null
+          faculty_id?: number | null
           finished_on?: string | null
           id?: string
-          kind?: Database["public"]["Enums"]["item_kind"]
+          links?: NonNullable<Json>
           paper_application?: string | null
           parent_id?: string | null
-          review_expires_at?: string
-          review_note?: string | null
-          review_status?: Database["public"]["Enums"]["review_status"]
-          review_submitted_at?: string
-          reviewed_at?: string | null
-          reviewed_by?: string | null
-          search_tsv?: never
-          source_url?: string
+          parent_post_type?: Database["public"]["Enums"]["PostType"]
+          post_type?: Database["public"]["Enums"]["PostType"]
+          project_form?: Database["public"]["Enums"]["ProjectForm"] | null
           started_on?: string | null
-          summary?: string
           team_id?: string
-          title?: string
-          updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "fk_items_parent"
-            columns: ["parent_id", "team_id"]
+            foreignKeyName: "fk_item_parent"
+            columns: ["parent_id", "team_id", "parent_post_type"]
             isOneToOne: false
-            referencedRelation: "portfolio_items"
-            referencedColumns: ["id", "team_id"]
+            referencedRelation: "PortfolioItem"
+            referencedColumns: ["id", "team_id", "post_type"]
           },
           {
-            foreignKeyName: "portfolio_items_advisor_id_fkey"
+            foreignKeyName: "fk_item_post"
+            columns: ["id", "post_type"]
+            isOneToOne: false
+            referencedRelation: "ModerationQueue"
+            referencedColumns: ["post_id", "post_type"]
+          },
+          {
+            foreignKeyName: "fk_item_post"
+            columns: ["id", "post_type"]
+            isOneToOne: false
+            referencedRelation: "Post"
+            referencedColumns: ["id", "post_type"]
+          },
+          {
+            foreignKeyName: "PortfolioItem_advisor_id_fkey"
             columns: ["advisor_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "portfolio_items_created_by_fkey"
-            columns: ["created_by"]
+            foreignKeyName: "PortfolioItem_faculty_id_fkey"
+            columns: ["faculty_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Faculty"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "portfolio_items_reviewed_by_fkey"
-            columns: ["reviewed_by"]
-            isOneToOne: false
-            referencedRelation: "profiles"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "portfolio_items_team_id_fkey"
+            foreignKeyName: "PortfolioItem_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
-            referencedRelation: "student_teams"
+            referencedRelation: "StudentTeam"
             referencedColumns: ["id"]
           },
         ]
       }
-      problem_tags: {
+      Post: {
         Row: {
-          problem_id: string
+          created_at: string
+          created_by: string
+          deleted_at: string | null
+          description: string
+          hidden_at: string | null
+          id: string
+          post_code: string
+          post_type: Database["public"]["Enums"]["PostType"]
+          published_at: string | null
+          review_status: Database["public"]["Enums"]["PostReviewStatus"]
+          search_tsv: unknown
+          summary: string
+          title: string
+          updated_at: string
+          view_count: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by: string
+          deleted_at?: string | null
+          description: string
+          hidden_at?: string | null
+          id?: string
+          post_code?: string
+          post_type: Database["public"]["Enums"]["PostType"]
+          published_at?: string | null
+          review_status?: Database["public"]["Enums"]["PostReviewStatus"]
+          search_tsv?: never
+          summary: string
+          title: string
+          updated_at?: string
+          view_count?: number
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          deleted_at?: string | null
+          description?: string
+          hidden_at?: string | null
+          id?: string
+          post_code?: string
+          post_type?: Database["public"]["Enums"]["PostType"]
+          published_at?: string | null
+          review_status?: Database["public"]["Enums"]["PostReviewStatus"]
+          search_tsv?: never
+          summary?: string
+          title?: string
+          updated_at?: string
+          view_count?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "Post_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      PostContentItem: {
+        Row: {
+          content_kind: Database["public"]["Enums"]["ContentItemKind"]
+          description: string | null
+          id: string
+          metric_value: string | null
+          post_id: string
+          sort_order: number
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          content_kind: Database["public"]["Enums"]["ContentItemKind"]
+          description?: string | null
+          id?: string
+          metric_value?: string | null
+          post_id: string
+          sort_order?: number
+          title: string
+        }
+        Update: {
+          content_kind?: Database["public"]["Enums"]["ContentItemKind"]
+          description?: string | null
+          id?: string
+          metric_value?: string | null
+          post_id?: string
+          sort_order?: number
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "PostContentItem_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "ModerationQueue"
+            referencedColumns: ["post_id"]
+          },
+          {
+            foreignKeyName: "PostContentItem_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "Post"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      PostReview: {
+        Row: {
+          allow_resubmit: boolean
+          created_at: string
+          decided_at: string | null
+          expires_at: string
+          id: string
+          post_id: string
+          reason_note: string | null
+          reason_option_id: number | null
+          reviewer_id: string | null
+          status: Database["public"]["Enums"]["PostReviewStatus"]
+          submission_no: number
+          submitted_at: string
+          submitted_by: string
+        }
+        ComputedFields: never
+        Insert: {
+          allow_resubmit?: boolean
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          id?: string
+          post_id: string
+          reason_note?: string | null
+          reason_option_id?: number | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["PostReviewStatus"]
+          submission_no: number
+          submitted_at?: string
+          submitted_by: string
+        }
+        Update: {
+          allow_resubmit?: boolean
+          created_at?: string
+          decided_at?: string | null
+          expires_at?: string
+          id?: string
+          post_id?: string
+          reason_note?: string | null
+          reason_option_id?: number | null
+          reviewer_id?: string | null
+          status?: Database["public"]["Enums"]["PostReviewStatus"]
+          submission_no?: number
+          submitted_at?: string
+          submitted_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "PostReview_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "ModerationQueue"
+            referencedColumns: ["post_id"]
+          },
+          {
+            foreignKeyName: "PostReview_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "Post"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "PostReview_reason_option_id_fkey"
+            columns: ["reason_option_id"]
+            isOneToOne: false
+            referencedRelation: "ReasonOption"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "PostReview_reviewer_id_fkey"
+            columns: ["reviewer_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "PostReview_submitted_by_fkey"
+            columns: ["submitted_by"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      PostTag: {
+        Row: {
+          post_id: string
+          sort_order: number
           tag_id: number
         }
         ComputedFields: never
         Insert: {
-          problem_id: string
+          post_id: string
+          sort_order?: number
           tag_id: number
         }
         Update: {
-          problem_id?: string
+          post_id?: string
+          sort_order?: number
           tag_id?: number
         }
         Relationships: [
           {
-            foreignKeyName: "problem_tags_problem_id_fkey"
-            columns: ["problem_id"]
+            foreignKeyName: "PostTag_post_id_fkey"
+            columns: ["post_id"]
             isOneToOne: false
-            referencedRelation: "business_problems"
+            referencedRelation: "ModerationQueue"
+            referencedColumns: ["post_id"]
+          },
+          {
+            foreignKeyName: "PostTag_post_id_fkey"
+            columns: ["post_id"]
+            isOneToOne: false
+            referencedRelation: "Post"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "problem_tags_tag_id_fkey"
+            foreignKeyName: "PostTag_tag_id_fkey"
             columns: ["tag_id"]
             isOneToOne: false
-            referencedRelation: "tags"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "problem_tags_tag_id_fkey"
-            columns: ["tag_id"]
-            isOneToOne: false
-            referencedRelation: "v_field_interest"
+            referencedRelation: "FieldInterest"
             referencedColumns: ["tag_id"]
           },
-        ]
-      }
-      profile_contacts: {
-        Row: {
-          email: string | null
-          other_url: string | null
-          phone: string | null
-          profile_id: string
-          updated_at: string
-          zalo: string | null
-        }
-        ComputedFields: never
-        Insert: {
-          email?: string | null
-          other_url?: string | null
-          phone?: string | null
-          profile_id: string
-          updated_at?: string
-          zalo?: string | null
-        }
-        Update: {
-          email?: string | null
-          other_url?: string | null
-          phone?: string | null
-          profile_id?: string
-          updated_at?: string
-          zalo?: string | null
-        }
-        Relationships: [
           {
-            foreignKeyName: "profile_contacts_profile_id_fkey"
-            columns: ["profile_id"]
-            isOneToOne: true
-            referencedRelation: "profiles"
+            foreignKeyName: "PostTag_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "Tag"
             referencedColumns: ["id"]
           },
         ]
       }
-      profiles: {
+      Profile: {
         Row: {
+          academic_title: string | null
           avatar_url: string | null
           bio: string | null
           cohort: string | null
+          consented_at: string | null
+          contact_email: string | null
           created_at: string
-          email: string | null
+          faculty_id: number | null
           full_name: string
+          github_url: string | null
           headline: string | null
           id: string
           is_active: boolean
           major: string | null
-          role: Database["public"]["Enums"]["user_role"]
+          phone: string | null
+          portfolio_url: string | null
+          privacy_version_accepted: string | null
+          role: Database["public"]["Enums"]["UserRole"]
+          student_code: string | null
+          terms_version_accepted: string | null
           updated_at: string
         }
         ComputedFields: never
         Insert: {
+          academic_title?: string | null
           avatar_url?: string | null
           bio?: string | null
           cohort?: string | null
+          consented_at?: string | null
+          contact_email?: string | null
           created_at?: string
-          email?: string | null
+          faculty_id?: number | null
           full_name: string
+          github_url?: string | null
           headline?: string | null
           id: string
           is_active?: boolean
           major?: string | null
-          role?: Database["public"]["Enums"]["user_role"]
+          phone?: string | null
+          portfolio_url?: string | null
+          privacy_version_accepted?: string | null
+          role?: Database["public"]["Enums"]["UserRole"]
+          student_code?: string | null
+          terms_version_accepted?: string | null
           updated_at?: string
         }
         Update: {
+          academic_title?: string | null
           avatar_url?: string | null
           bio?: string | null
           cohort?: string | null
+          consented_at?: string | null
+          contact_email?: string | null
           created_at?: string
-          email?: string | null
+          faculty_id?: number | null
           full_name?: string
+          github_url?: string | null
           headline?: string | null
           id?: string
           is_active?: boolean
           major?: string | null
-          role?: Database["public"]["Enums"]["user_role"]
+          phone?: string | null
+          portfolio_url?: string | null
+          privacy_version_accepted?: string | null
+          role?: Database["public"]["Enums"]["UserRole"]
+          student_code?: string | null
+          terms_version_accepted?: string | null
           updated_at?: string
-        }
-        Relationships: []
-      }
-      status_history: {
-        Row: {
-          actor_id: string | null
-          created_at: string
-          entity_id: string
-          entity_type: string
-          from_status: string | null
-          id: number
-          note: string | null
-          to_status: string
-        }
-        ComputedFields: never
-        Insert: {
-          actor_id?: string | null
-          created_at?: string
-          entity_id: string
-          entity_type: string
-          from_status?: string | null
-          id?: never
-          note?: string | null
-          to_status: string
-        }
-        Update: {
-          actor_id?: string | null
-          created_at?: string
-          entity_id?: string
-          entity_type?: string
-          from_status?: string | null
-          id?: never
-          note?: string | null
-          to_status?: string
         }
         Relationships: [
           {
-            foreignKeyName: "status_history_actor_id_fkey"
-            columns: ["actor_id"]
+            foreignKeyName: "Profile_faculty_id_fkey"
+            columns: ["faculty_id"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Faculty"
             referencedColumns: ["id"]
           },
         ]
       }
-      student_teams: {
+      ProfileAchievement: {
+        Row: {
+          achieved_year: number
+          created_at: string
+          description: string | null
+          id: string
+          is_featured: boolean
+          profile_id: string
+          sort_order: number
+          team_id: string | null
+          title: string
+        }
+        ComputedFields: never
+        Insert: {
+          achieved_year: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_featured?: boolean
+          profile_id: string
+          sort_order?: number
+          team_id?: string | null
+          title: string
+        }
+        Update: {
+          achieved_year?: number
+          created_at?: string
+          description?: string | null
+          id?: string
+          is_featured?: boolean
+          profile_id?: string
+          sort_order?: number
+          team_id?: string | null
+          title?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ProfileAchievement_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ProfileAchievement_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "StudentTeam"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ProfileExperience: {
+        Row: {
+          activity_name: string
+          description: string | null
+          ended_on: string | null
+          id: string
+          organization: string | null
+          profile_id: string
+          sort_order: number
+          started_on: string
+        }
+        ComputedFields: never
+        Insert: {
+          activity_name: string
+          description?: string | null
+          ended_on?: string | null
+          id?: string
+          organization?: string | null
+          profile_id: string
+          sort_order?: number
+          started_on: string
+        }
+        Update: {
+          activity_name?: string
+          description?: string | null
+          ended_on?: string | null
+          id?: string
+          organization?: string | null
+          profile_id?: string
+          sort_order?: number
+          started_on?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ProfileExperience_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ProfileTag: {
+        Row: {
+          level_label: string | null
+          profile_id: string
+          sort_order: number
+          tag_id: number
+        }
+        ComputedFields: never
+        Insert: {
+          level_label?: string | null
+          profile_id: string
+          sort_order?: number
+          tag_id: number
+        }
+        Update: {
+          level_label?: string | null
+          profile_id?: string
+          sort_order?: number
+          tag_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ProfileTag_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ProfileTag_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "FieldInterest"
+            referencedColumns: ["tag_id"]
+          },
+          {
+            foreignKeyName: "ProfileTag_tag_id_fkey"
+            columns: ["tag_id"]
+            isOneToOne: false
+            referencedRelation: "Tag"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      ReasonOption: {
+        Row: {
+          code: string
+          id: number
+          is_active: boolean
+          is_other: boolean
+          label: string
+          reason_context: Database["public"]["Enums"]["ReasonContext"]
+          sort_order: number
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          id?: never
+          is_active?: boolean
+          is_other?: boolean
+          label: string
+          reason_context: Database["public"]["Enums"]["ReasonContext"]
+          sort_order?: number
+        }
+        Update: {
+          code?: string
+          id?: never
+          is_active?: boolean
+          is_other?: boolean
+          label?: string
+          reason_context?: Database["public"]["Enums"]["ReasonContext"]
+          sort_order?: number
+        }
+        Relationships: []
+      }
+      StudentTeam: {
         Row: {
           avatar_url: string | null
           created_at: string
           created_by: string
+          deleted_at: string | null
           description: string | null
           id: string
+          join_code: string | null
           name: string
           updated_at: string
         }
@@ -937,8 +1387,10 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           created_by: string
+          deleted_at?: string | null
           description?: string | null
           id?: string
+          join_code?: string | null
           name: string
           updated_at?: string
         }
@@ -946,52 +1398,65 @@ export type Database = {
           avatar_url?: string | null
           created_at?: string
           created_by?: string
+          deleted_at?: string | null
           description?: string | null
           id?: string
+          join_code?: string | null
           name?: string
           updated_at?: string
         }
         Relationships: [
           {
-            foreignKeyName: "student_teams_created_by_fkey"
+            foreignKeyName: "StudentTeam_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
         ]
       }
-      system_settings: {
+      SystemSetting: {
         Row: {
           description: string | null
-          key: string
+          setting_key: string
           updated_at: string
+          updated_by: string | null
           value: NonNullable<Json>
         }
         ComputedFields: never
         Insert: {
           description?: string | null
-          key: string
+          setting_key: string
           updated_at?: string
+          updated_by?: string | null
           value: NonNullable<Json>
         }
         Update: {
           description?: string | null
-          key?: string
+          setting_key?: string
           updated_at?: string
+          updated_by?: string | null
           value?: NonNullable<Json>
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "SystemSetting_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+        ]
       }
-      tags: {
+      Tag: {
         Row: {
           created_at: string
           created_by: string | null
           id: number
           is_active: boolean
-          kind: Database["public"]["Enums"]["tag_kind"]
           name: string
           slug: string
+          tag_kind: Database["public"]["Enums"]["TagKind"]
         }
         ComputedFields: never
         Insert: {
@@ -999,74 +1464,103 @@ export type Database = {
           created_by?: string | null
           id?: never
           is_active?: boolean
-          kind: Database["public"]["Enums"]["tag_kind"]
           name: string
           slug: string
+          tag_kind: Database["public"]["Enums"]["TagKind"]
         }
         Update: {
           created_at?: string
           created_by?: string | null
           id?: never
           is_active?: boolean
-          kind?: Database["public"]["Enums"]["tag_kind"]
           name?: string
           slug?: string
+          tag_kind?: Database["public"]["Enums"]["TagKind"]
         }
         Relationships: [
           {
-            foreignKeyName: "tags_created_by_fkey"
+            foreignKeyName: "Tag_created_by_fkey"
             columns: ["created_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
         ]
       }
-      team_members: {
+      TeamMember: {
         Row: {
-          joined_at: string
-          member_role: Database["public"]["Enums"]["team_role"]
+          expires_at: string | null
+          invited_at: string | null
+          invited_by: string | null
+          joined_at: string | null
+          left_at: string | null
+          member_role: Database["public"]["Enums"]["TeamRole"]
+          membership_status: Database["public"]["Enums"]["TeamMembershipStatus"]
           profile_id: string
+          responded_at: string | null
           team_id: string
         }
         ComputedFields: never
         Insert: {
-          joined_at?: string
-          member_role?: Database["public"]["Enums"]["team_role"]
+          expires_at?: string | null
+          invited_at?: string | null
+          invited_by?: string | null
+          joined_at?: string | null
+          left_at?: string | null
+          member_role?: Database["public"]["Enums"]["TeamRole"]
+          membership_status?: Database["public"]["Enums"]["TeamMembershipStatus"]
           profile_id: string
+          responded_at?: string | null
           team_id: string
         }
         Update: {
-          joined_at?: string
-          member_role?: Database["public"]["Enums"]["team_role"]
+          expires_at?: string | null
+          invited_at?: string | null
+          invited_by?: string | null
+          joined_at?: string | null
+          left_at?: string | null
+          member_role?: Database["public"]["Enums"]["TeamRole"]
+          membership_status?: Database["public"]["Enums"]["TeamMembershipStatus"]
           profile_id?: string
+          responded_at?: string | null
           team_id?: string
         }
         Relationships: [
           {
-            foreignKeyName: "team_members_profile_id_fkey"
-            columns: ["profile_id"]
+            foreignKeyName: "TeamMember_invited_by_fkey"
+            columns: ["invited_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "team_members_team_id_fkey"
+            foreignKeyName: "TeamMember_profile_id_fkey"
+            columns: ["profile_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "TeamMember_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
-            referencedRelation: "student_teams"
+            referencedRelation: "StudentTeam"
             referencedColumns: ["id"]
           },
         ]
       }
     }
     Views: {
-      v_connection_dashboard: {
+      ConnectionDashboard: {
         Row: {
+          applicant_id: string | null
+          applicant_name: string | null
+          applicant_type: Database["public"]["Enums"]["ApplicantType"] | null
           company_id: string | null
           company_name: string | null
+          company_owner_id: string | null
           created_at: string | null
-          direction: Database["public"]["Enums"]["request_direction"] | null
+          direction: Database["public"]["Enums"]["RequestDirection"] | null
           ended_at: string | null
           execution_days: number | null
           expected_end_at: string | null
@@ -1077,54 +1571,76 @@ export type Database = {
           item_title: string | null
           problem_id: string | null
           problem_title: string | null
+          progress_percent: number | null
           requested_by: string | null
           responded_at: string | null
           response_days: number | null
           started_at: string | null
-          status: Database["public"]["Enums"]["connection_status"] | null
+          status: Database["public"]["Enums"]["ConnectionStatus"] | null
           team_id: string | null
-          team_name: string | null
         }
         ComputedFields: never
         Relationships: [
           {
-            foreignKeyName: "business_problems_company_id_fkey"
+            foreignKeyName: "BusinessProblem_company_id_fkey"
             columns: ["company_id"]
             isOneToOne: false
-            referencedRelation: "companies"
+            referencedRelation: "Company"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_requests_problem_id_fkey"
+            foreignKeyName: "Company_owner_id_fkey"
+            columns: ["company_owner_id"]
+            isOneToOne: true
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionRequest_applicant_id_fkey"
+            columns: ["applicant_id"]
+            isOneToOne: false
+            referencedRelation: "Profile"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ConnectionRequest_problem_id_fkey"
             columns: ["problem_id"]
             isOneToOne: false
-            referencedRelation: "business_problems"
+            referencedRelation: "BusinessProblem"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_requests_requested_by_fkey"
+            foreignKeyName: "ConnectionRequest_requested_by_fkey"
             columns: ["requested_by"]
             isOneToOne: false
-            referencedRelation: "profiles"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
           {
-            foreignKeyName: "connection_requests_team_id_fkey"
+            foreignKeyName: "ConnectionRequest_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
-            referencedRelation: "student_teams"
+            referencedRelation: "StudentTeam"
             referencedColumns: ["id"]
           },
           {
             foreignKeyName: "fk_cr_item"
             columns: ["item_id", "team_id"]
             isOneToOne: false
-            referencedRelation: "portfolio_items"
+            referencedRelation: "PortfolioItem"
             referencedColumns: ["id", "team_id"]
           },
         ]
       }
-      v_field_interest: {
+      ConnectionProgress: {
+        Row: {
+          connection_id: string | null
+          progress_percent: number | null
+        }
+        ComputedFields: never
+        Relationships: []
+      }
+      FieldInterest: {
         Row: {
           approved_problems: number | null
           company_initiated_requests: number | null
@@ -1134,39 +1650,27 @@ export type Database = {
         ComputedFields: never
         Relationships: []
       }
-      v_moderation_queue: {
+      ModerationQueue: {
         Row: {
-          entity_id: string | null
-          entity_type: string | null
+          author_name: string | null
+          created_by: string | null
           expires_at: string | null
           owner_name: string | null
-          sub_type: string | null
+          post_code: string | null
+          post_id: string | null
+          post_type: Database["public"]["Enums"]["PostType"] | null
+          review_id: string | null
+          submission_no: number | null
           submitted_at: string | null
           title: string | null
         }
         ComputedFields: never
-        Relationships: []
-      }
-      v_team_engagements: {
-        Row: {
-          company_name: string | null
-          connection_id: string | null
-          end_feedback: string | null
-          end_rating: number | null
-          end_reason: string | null
-          ended_at: string | null
-          problem_title: string | null
-          started_at: string | null
-          status: Database["public"]["Enums"]["connection_status"] | null
-          team_id: string | null
-        }
-        ComputedFields: never
         Relationships: [
           {
-            foreignKeyName: "connection_requests_team_id_fkey"
-            columns: ["team_id"]
+            foreignKeyName: "Post_created_by_fkey"
+            columns: ["created_by"]
             isOneToOne: false
-            referencedRelation: "student_teams"
+            referencedRelation: "Profile"
             referencedColumns: ["id"]
           },
         ]
@@ -1179,41 +1683,66 @@ export type Database = {
       }
       rpc_admin_set_role: {
         Args: {
-          p_role: Database["public"]["Enums"]["user_role"]
+          p_role: Database["public"]["Enums"]["UserRole"]
           p_user: string
         }
         Returns: undefined
       }
-      rpc_create_connection_request: {
-        Args: {
-          p_item: string
-          p_message: string
-          p_problem: string
-          p_team: string
-          p_ttl_days: number
-        }
-        Returns: string
+      rpc_complete_milestone: {
+        Args: { p_disbursement_vnd: number; p_milestone: string }
+        Returns: undefined
       }
+      rpc_create_business_problem: { Args: { p: Json }; Returns: string }
+      rpc_create_connection_request: { Args: { p: Json }; Returns: string }
+      rpc_create_portfolio_item: { Args: { p: Json }; Returns: string }
+      rpc_delete_post: { Args: { p_post: string }; Returns: undefined }
       rpc_end_connection: {
         Args: {
-          p_feedback: string
+          p_deliverable_name: string
           p_id: string
           p_outcome: string
-          p_rating: number
-          p_reason: string
+          p_outcome_summary: string
+          p_reason_note: string
+          p_reason_option_id: number
         }
         Returns: undefined
       }
       rpc_extend_connection: {
-        Args: { p_id: string; p_new_end: string; p_reason: string }
+        Args: { p_id: string; p_new_end: string }
+        Returns: undefined
+      }
+      rpc_increment_post_view: { Args: { p_post: string }; Returns: undefined }
+      rpc_invite_team_member: {
+        Args: { p_profile: string; p_team: string }
+        Returns: undefined
+      }
+      rpc_leave_team: { Args: { p_team: string }; Returns: undefined }
+      rpc_remove_team_member: {
+        Args: { p_profile: string; p_team: string }
         Returns: undefined
       }
       rpc_respond_connection: {
-        Args: { p_accept: boolean; p_id: string; p_message: string }
+        Args: {
+          p_accept: boolean
+          p_id: string
+          p_reason_note: string
+          p_reason_option_id: number
+        }
         Returns: undefined
       }
-      rpc_resubmit_content: {
-        Args: { p_entity: string; p_id: string }
+      rpc_respond_team_invitation: {
+        Args: { p_accept: boolean; p_team: string }
+        Returns: undefined
+      }
+      rpc_resubmit_post: { Args: { p_post: string }; Returns: undefined }
+      rpc_review_post: {
+        Args: {
+          p_allow_resubmit: boolean
+          p_approve: boolean
+          p_post: string
+          p_reason_note: string
+          p_reason_option_id: number
+        }
         Returns: undefined
       }
       rpc_search_students: {
@@ -1224,38 +1753,48 @@ export type Database = {
           full_name: string
           id: string
           major: string
+          student_code: string
         }[]
       }
-      rpc_soft_delete_content: {
-        Args: { p_entity: string; p_id: string }
-        Returns: undefined
-      }
-      rpc_submit_review: {
-        Args: {
-          p_approve: boolean
-          p_entity: string
-          p_id: string
-          p_note: string
-        }
+      rpc_set_post_hidden: {
+        Args: { p_hidden: boolean; p_post: string }
         Returns: undefined
       }
       rpc_transfer_team_leader: {
         Args: { p_new_leader: string; p_team: string }
         Returns: undefined
       }
+      rpc_update_post: { Args: { p: Json; p_post: string }; Returns: undefined }
+      rpc_withdraw_connection: { Args: { p_id: string }; Returns: undefined }
     }
     Enums: {
-      attachment_kind: "proposal" | "deliverable"
-      connection_status:
+      ApplicantType: "team" | "individual"
+      AttachmentKind:
+        | "post_file"
+        | "proposal"
+        | "deliverable"
+        | "termination_agreement"
+        | "handover_photo"
+      CollaborationType:
+        | "research_funded"
+        | "research_unfunded"
+        | "internship"
+        | "other"
+      ConnectionStatus:
         | "pending"
         | "expired"
         | "rejected"
+        | "withdrawn"
         | "in_progress"
         | "cancelled"
         | "completed"
-      email_status: "not_required" | "pending" | "sent" | "failed"
-      item_kind: "project" | "product" | "paper"
-      notification_type:
+      ContentItemKind: "requirement" | "deliverable" | "benefit" | "highlight"
+      EmailStatus: "not_required" | "pending" | "sent" | "failed"
+      MilestoneStatus: "pending" | "completed"
+      NotificationCategory: "review" | "connection" | "team" | "system"
+      NotificationType:
+        | "review_submitted"
+        | "review_resubmitted"
         | "review_approved"
         | "review_rejected"
         | "review_expired"
@@ -1263,18 +1802,48 @@ export type Database = {
         | "connection_accepted"
         | "connection_rejected"
         | "connection_expired"
+        | "connection_withdrawn"
         | "connection_cancelled"
         | "connection_completed"
-        | "connection_extended"
+        | "connection_progress"
         | "connection_overdue_reminder"
+        | "problem_deadline_approaching"
+        | "team_invitation_received"
+        | "team_invitation_accepted"
+        | "team_member_joined"
         | "system"
-      request_direction: "team_to_company" | "company_to_team"
-      review_status: "pending_review" | "approved" | "rejected" | "expired"
-      solve_status: "open" | "in_progress" | "solved"
-      tag_kind: "field" | "skill"
-      team_role: "leader" | "member"
-      template_kind: "accept" | "reject"
-      user_role: "student" | "company" | "lecturer" | "admin"
+      ParticipantRole: "member" | "advisor" | "company_rep"
+      PostReviewStatus: "pending_review" | "approved" | "rejected" | "expired"
+      PostType: "business_problem" | "project" | "product" | "paper"
+      ProjectForm:
+        | "graduation_project"
+        | "course_project"
+        | "research_project"
+        | "other"
+      ReasonContext:
+        | "post_rejection"
+        | "connection_rejection"
+        | "connection_cancellation"
+      RequestDirection: "team_to_company" | "company_to_team"
+      ReviewerSide: "company" | "team"
+      SolveStatus: "open" | "in_progress" | "solved"
+      TagKind:
+        | "field"
+        | "skill"
+        | "programming_language"
+        | "technology"
+        | "foreign_language"
+        | "solution"
+        | "industry"
+      TeamMembershipStatus:
+        | "invited"
+        | "active"
+        | "declined"
+        | "revoked"
+        | "expired"
+        | "left"
+      TeamRole: "leader" | "member"
+      UserRole: "student" | "company" | "lecturer" | "admin"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -1402,18 +1971,36 @@ export type CompositeTypes<
 export const Constants = {
   public: {
     Enums: {
-      attachment_kind: ["proposal", "deliverable"],
-      connection_status: [
+      ApplicantType: ["team", "individual"],
+      AttachmentKind: [
+        "post_file",
+        "proposal",
+        "deliverable",
+        "termination_agreement",
+        "handover_photo",
+      ],
+      CollaborationType: [
+        "research_funded",
+        "research_unfunded",
+        "internship",
+        "other",
+      ],
+      ConnectionStatus: [
         "pending",
         "expired",
         "rejected",
+        "withdrawn",
         "in_progress",
         "cancelled",
         "completed",
       ],
-      email_status: ["not_required", "pending", "sent", "failed"],
-      item_kind: ["project", "product", "paper"],
-      notification_type: [
+      ContentItemKind: ["requirement", "deliverable", "benefit", "highlight"],
+      EmailStatus: ["not_required", "pending", "sent", "failed"],
+      MilestoneStatus: ["pending", "completed"],
+      NotificationCategory: ["review", "connection", "team", "system"],
+      NotificationType: [
+        "review_submitted",
+        "review_resubmitted",
         "review_approved",
         "review_rejected",
         "review_expired",
@@ -1421,19 +2008,53 @@ export const Constants = {
         "connection_accepted",
         "connection_rejected",
         "connection_expired",
+        "connection_withdrawn",
         "connection_cancelled",
         "connection_completed",
-        "connection_extended",
+        "connection_progress",
         "connection_overdue_reminder",
+        "problem_deadline_approaching",
+        "team_invitation_received",
+        "team_invitation_accepted",
+        "team_member_joined",
         "system",
       ],
-      request_direction: ["team_to_company", "company_to_team"],
-      review_status: ["pending_review", "approved", "rejected", "expired"],
-      solve_status: ["open", "in_progress", "solved"],
-      tag_kind: ["field", "skill"],
-      team_role: ["leader", "member"],
-      template_kind: ["accept", "reject"],
-      user_role: ["student", "company", "lecturer", "admin"],
+      ParticipantRole: ["member", "advisor", "company_rep"],
+      PostReviewStatus: ["pending_review", "approved", "rejected", "expired"],
+      PostType: ["business_problem", "project", "product", "paper"],
+      ProjectForm: [
+        "graduation_project",
+        "course_project",
+        "research_project",
+        "other",
+      ],
+      ReasonContext: [
+        "post_rejection",
+        "connection_rejection",
+        "connection_cancellation",
+      ],
+      RequestDirection: ["team_to_company", "company_to_team"],
+      ReviewerSide: ["company", "team"],
+      SolveStatus: ["open", "in_progress", "solved"],
+      TagKind: [
+        "field",
+        "skill",
+        "programming_language",
+        "technology",
+        "foreign_language",
+        "solution",
+        "industry",
+      ],
+      TeamMembershipStatus: [
+        "invited",
+        "active",
+        "declined",
+        "revoked",
+        "expired",
+        "left",
+      ],
+      TeamRole: ["leader", "member"],
+      UserRole: ["student", "company", "lecturer", "admin"],
     },
   },
 } as const

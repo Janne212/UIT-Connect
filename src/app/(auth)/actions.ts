@@ -66,8 +66,10 @@ export async function signUp(_prev: ActionState, formData: FormData): Promise<Ac
   // Nếu bật xác nhận email thì người dùng điền sau trong trang Hồ sơ / Hồ sơ doanh nghiệp.
   let note = '';
   if (data.session && data.user) {
-    if (input.role === 'student' && (input.major || input.cohort)) {
-      await supabase.from('profiles').update({ major: input.major ?? null, cohort: input.cohort ?? null }).eq('id', data.user.id);
+    if (input.role === 'student' && (input.major || input.cohort || input.faculty_id)) {
+      await supabase.from('Profile')
+        .update({ faculty_id: input.faculty_id ?? null, major: input.major ?? null, cohort: input.cohort ?? null })
+        .eq('id', data.user.id);
     }
     if (input.role === 'company' && input.company) {
       const res = await upsertCompany(supabase, data.user.id, input.company);

@@ -21,23 +21,25 @@ export function Badge({ children, tone = 'gray' }: { children: ReactNode; tone?:
 }
 
 const STATUS_TONE: Record<string, 'gray' | 'blue' | 'green' | 'amber' | 'red'> = {
-  pending: 'amber', review_pending_review: 'amber', pending_review: 'amber',
+  pending: 'amber', pending_review: 'amber', invited: 'amber',
   in_progress: 'blue', open: 'blue',
-  completed: 'green', approved: 'green', solved: 'green',
-  rejected: 'red', review_rejected: 'red', cancelled: 'red',
-  expired: 'gray', review_expired: 'gray',
+  completed: 'green', approved: 'green', solved: 'green', active: 'green',
+  rejected: 'red', cancelled: 'red', declined: 'red',
+  expired: 'gray', withdrawn: 'gray', left: 'gray', revoked: 'gray',
 };
 
 export function StatusBadge({ status, label }: { status: string; label: string }) {
   return <Badge tone={STATUS_TONE[status] ?? 'gray'}>{label}</Badge>;
 }
 
-export function TagList({ tags }: { tags: Array<{ tags: { id: number; name: string; kind: string } | null }> }) {
-  const list = tags.map((t) => t.tags).filter((t): t is NonNullable<typeof t> => !!t);
+// Nhãn của bài đăng (PostTag -> Tag), sắp theo sort_order; nhãn lĩnh vực tô màu khác
+export function TagList({ tags }: { tags: Array<{ sort_order?: number; Tag: { id: number; name: string; tag_kind: string } | null }> }) {
+  const list = [...tags].sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0)).map((t) => t.Tag)
+    .filter((t): t is NonNullable<typeof t> => !!t);
   if (!list.length) return null;
   return (
-    <ul className="flex flex-wrap gap-1" aria-label="Lĩnh vực và kỹ năng">
-      {list.map((t) => <li key={t.id}><Badge tone={t.kind === 'field' ? 'blue' : 'gray'}>{t.name}</Badge></li>)}
+    <ul className="flex flex-wrap gap-1" aria-label="Nhãn">
+      {list.map((t) => <li key={t.id}><Badge tone={t.tag_kind === 'field' ? 'blue' : 'gray'}>{t.name}</Badge></li>)}
     </ul>
   );
 }

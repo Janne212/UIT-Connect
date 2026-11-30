@@ -11,7 +11,8 @@ export function mapDbError(error: Pick<PostgrestError, 'code' | 'message'>): str
     case '23505':
       return 'Dữ liệu đã tồn tại (ví dụ: đã có yêu cầu đang chờ cho cùng bài toán và nhóm)';
     case '23514':
-      return 'Dữ liệu chưa đạt yêu cầu của hệ thống';
+      // trigger của dự án raise 23514 kèm câu tiếng Việt (vd "Tác giả phải là thành viên đang hoạt động của nhóm")
+      return isOwnMessage(error.message) ? error.message : 'Dữ liệu chưa đạt yêu cầu của hệ thống';
     case '23503':
       return 'Dữ liệu liên quan không tồn tại';
     case '23502':

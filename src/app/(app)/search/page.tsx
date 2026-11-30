@@ -3,15 +3,14 @@ import { Suspense } from 'react';
 import { requireRole } from '@/lib/auth/session';
 import { createClient } from '@/lib/supabase/server';
 import { listTags } from '@/lib/queries/catalog';
-import { searchPortfolio } from '@/lib/queries/portfolio';
-import { searchProblems } from '@/lib/queries/problems';
+import { searchPortfolio, searchProblems } from '@/lib/queries/posts';
 import { searchParamsSchema } from '@/lib/validation/schemas';
-import { ITEM_KIND_LABEL } from '@/lib/constants';
+import { POST_TYPE_LABEL } from '@/lib/constants';
 import { formatDate } from '@/lib/utils';
 import { SearchFilters } from '@/components/search-filters';
 import { Card, Empty, Loading, PageTitle, TagList } from '@/components/ui';
 
-// Chức năng 9 — Tìm kiếm sản phẩm/bài toán của sv/doanh nghiệp theo lĩnh vực (+ từ khóa)
+// Chức năng 9 — Tìm kiếm sản phẩm/bài toán theo lĩnh vực (+ từ khóa có/không dấu)
 export default function SearchPage(props: PageProps<'/search'>) {
   return <Suspense fallback={<Loading />}><Search searchParams={props.searchParams} /></Suspense>;
 }
@@ -19,15 +18,13 @@ export default function SearchPage(props: PageProps<'/search'>) {
 async function Search({ searchParams }: { searchParams: PageProps<'/search'>['searchParams'] }) {
   await requireRole();
   const sp = searchParamsSchema.parse(await searchParams);
-  const db = await createClient();
-  const tags = await listTags(db);
+  const tags = await listTags(await createClient());
   const hasCriteria = !!sp.q?.trim() || sp.tag.length > 0;
-
   return (
     <>
       <PageTitle>Tìm kiếm theo lĩnh vực</PageTitle>
       <SearchFilters action="/search" tags={tags} q={sp.q} selected={sp.tag} />
-      {!hasCriteria ? <Empty>Nhập từ khóa hoặc chọn lĩnh vực/kỹ năng để tìm.</Empty> : <Results q={sp.q} tagIds={sp.tag} />}
+      {!hasCriteria ? <Empty>Nhập từ khóa hoặc chọn lĩnh vực / kỹ năng để tìm.</Empty> : <Results q={sp.q} tagIds={sp.tag} />}
     </>
   );
 }
@@ -47,8 +44,8 @@ async function Results({ q, tagIds }: { q?: string; tagIds: number[] }) {
           {problems.rows.map((p) => (
             <Card key={p.id}>
               <Link href={`/problems/${p.id}`} className="font-medium underline">{p.title}</Link>
-              <p className="text-xs text-gray-600">{p.companies?.name} · {formatDate(p.created_at)}</p>
-              <TagList tags={p.problem_tags} />
+              <p className="text-xs text-gray-600">{p.problem?.Company?.name} · {formatDate(p.published_at)}</p>
+              <TagList tags={p.PostTag} />
             </Card>
           ))}
         </div>
@@ -59,8 +56,8 @@ async function Results({ q, tagIds }: { q?: string; tagIds: number[] }) {
           {items.rows.map((i) => (
             <Card key={i.id}>
               <Link href={`/portfolio/${i.id}`} className="font-medium underline">{i.title}</Link>
-              <p className="text-xs text-gray-600">{ITEM_KIND_LABEL[i.kind]} · {i.student_teams?.name} · {formatDate(i.created_at)}</p>
-              <TagList tags={i.item_tags} />
+              <p className="text-xs text-gray-600">{POST_TYPE_LABEL[i.post_type]} · {i.item?.StudentTeam?.name} · {formatDate(i.published_at)}</p>
+              <TagList tags={i.PostTag} />
             </Card>
           ))}
         </div>

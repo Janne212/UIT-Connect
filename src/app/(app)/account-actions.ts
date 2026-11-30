@@ -2,16 +2,16 @@
 
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
+import { z } from 'zod';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/session';
 import { zodErrorState } from '@/lib/errors';
 import { formToObject } from '@/lib/validation/form';
-import { companySchema, profileSchema, teamSchema } from '@/lib/validation/schemas';
+import { companySchema, profileSchema, teamInvitationSchema, teamMemberRefSchema, teamSchema } from '@/lib/validation/schemas';
 import {
-  addTeamMember, createTeam, removeTeamMember, transferTeamLeader, updateProfile, updateTeam, upsertCompany,
+  createTeam, leaveTeam, respondTeamInvitation, teamMemberOp, updateProfile, updateTeam, upsertCompany,
 } from '@/lib/services/accounts';
-import { markNotificationsRead } from '@/lib/services/moderation';
-import { z } from 'zod';
+import { markNotificationsRead } from '@/lib/services/posts';
 import type { ActionState } from '@/types';
 
 // Hồ sơ doanh nghiệp (cần có trước khi đăng bài toán)
@@ -33,7 +33,7 @@ export async function saveProfileAction(_prev: ActionState, formData: FormData):
   return res;
 }
 
-// ---------------------------------------------------------------- Nhóm sinh viên (điều kiện để đăng project/gửi kết nối)
+// ---------------------------------------------------------------- Nhóm sinh viên
 export async function createTeamAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const profile = await requireRole('student');
   const parsed = teamSchema.safeParse(formToObject(formData));
@@ -53,33 +53,34 @@ export async function updateTeamAction(teamId: string, _prev: ActionState, formD
   return res;
 }
 
-const memberSchema = z.object({ teamId: z.uuid(), profileId: z.uuid('Hãy chọn sinh viên') });
-
-export async function addTeamMemberAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+// Mời / xóa (hoặc thu hồi lời mời) / chuyển trưởng nhóm — chung một form ẩn teamId + profileId
+async function memberOp(op: 'invite' | 'remove' | 'transfer', formData: FormData): Promise<ActionState> {
   await requireRole('student');
-  const parsed = memberSchema.safeParse(formToObject(formData));
+  const parsed = teamMemberRefSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await addTeamMember(await createClient(), parsed.data.teamId, parsed.data.profileId);
+  const res = await teamMemberOp(await createClient(), op, parsed.data.teamId, parsed.data.profileId);
   if (res?.ok) revalidatePath(`/teams/${parsed.data.teamId}`);
   return res;
 }
+export async function inviteTeamMemberAction(_prev: ActionState, formData: FormData) { return memberOp('invite', formData); }
+export async function removeTeamMemberAction(_prev: ActionState, formData: FormData) { return memberOp('remove', formData); }
+export async function transferLeaderAction(_prev: ActionState, formData: FormData) { return memberOp('transfer', formData); }
 
-export async function removeTeamMemberAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function respondInvitationAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   await requireRole('student');
-  const parsed = memberSchema.safeParse(formToObject(formData));
+  const parsed = teamInvitationSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await removeTeamMember(await createClient(), parsed.data.teamId, parsed.data.profileId);
-  if (res?.ok) revalidatePath(`/teams/${parsed.data.teamId}`);
+  const res = await respondTeamInvitation(await createClient(), parsed.data.teamId, parsed.data.decision === 'accept');
+  if (res?.ok) revalidatePath('/teams');
   return res;
 }
 
-export async function transferLeaderAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+export async function leaveTeamAction(teamId: string, _prev: ActionState, _fd: FormData): Promise<ActionState> {
   await requireRole('student');
-  const parsed = memberSchema.safeParse(formToObject(formData));
-  if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await transferTeamLeader(await createClient(), parsed.data.teamId, parsed.data.profileId);
-  if (res?.ok) revalidatePath(`/teams/${parsed.data.teamId}`);
-  return res;
+  const res = await leaveTeam(await createClient(), teamId);
+  if (!res?.ok) return res;
+  revalidatePath('/teams');
+  redirect('/teams');
 }
 
 // ---------------------------------------------------------------- Thông báo

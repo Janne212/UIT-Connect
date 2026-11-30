@@ -8,20 +8,31 @@ import { ActionForm } from '@/components/forms/action-form';
 import { Empty, Loading, PageTitle } from '@/components/ui';
 import { markNotificationsReadAction } from '../account-actions';
 
-// Thông báo trong app (mỗi dòng cũng là hàng đợi email cho giai đoạn sau)
-export default function NotificationsPage() {
-  return <Suspense fallback={<Loading />}><Notifications /></Suspense>;
+const TABS = { review: 'Duyệt bài', connection: 'Kết nối', team: 'Nhóm', system: 'Hệ thống' } as const;
+type Category = keyof typeof TABS;
+
+// Thông báo trong app, chia tab theo "Notification".category (mỗi dòng cũng là hàng đợi email cho giai đoạn sau)
+export default function NotificationsPage(props: PageProps<'/notifications'>) {
+  return <Suspense fallback={<Loading />}><Notifications searchParams={props.searchParams} /></Suspense>;
 }
 
-async function Notifications() {
+async function Notifications({ searchParams }: { searchParams: PageProps<'/notifications'>['searchParams'] }) {
   await requireRole();
-  const rows = await listNotifications(await createClient());
+  const sp = await searchParams;
+  const category = typeof sp.category === 'string' && sp.category in TABS ? (sp.category as Category) : undefined;
+  const rows = await listNotifications(await createClient(), category);
   const unread = rows.filter((n) => !n.read_at).length;
   return (
     <>
       <PageTitle actions={unread > 0 && <ActionForm action={markNotificationsReadAction} submitLabel="Đánh dấu tất cả đã đọc" />}>
         Thông báo
       </PageTitle>
+      <nav className="mb-4 flex flex-wrap gap-2 text-sm" aria-label="Loại thông báo">
+        <Link href="/notifications" className={!category ? 'font-semibold underline' : 'underline'}>Tất cả</Link>
+        {(Object.keys(TABS) as Category[]).map((k) => (
+          <Link key={k} href={`/notifications?category=${k}`} className={category === k ? 'font-semibold underline' : 'underline'}>{TABS[k]}</Link>
+        ))}
+      </nav>
       {rows.length === 0 ? <Empty>Chưa có thông báo</Empty> : (
         <ul className="divide-y text-sm">
           {rows.map((n) => (

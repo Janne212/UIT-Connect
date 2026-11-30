@@ -1,445 +1,471 @@
 -- =====================================================================================
--- Bộ kiểm thử phân quyền + nghiệp vụ giai đoạn 1 (chạy bằng supabase/tests/local/run.sh).
+-- Bộ kiểm thử schema v1.1: RLS + trigger + RPC cho các luồng giai đoạn 1 (chạy bằng run.sh).
 -- Mỗi khối: đăng nhập giả lập (test.login) -> set role authenticated -> thao tác như client
--- (RLS + quyền cột áp dụng đầy đủ) -> reset role. Mã Txx khớp bảng T01–T22 của tài liệu.
+-- (RLS + quyền cột áp dụng đầy đủ) -> reset role.
 -- =====================================================================================
 \set ON_ERROR_STOP 1
 set client_min_messages = notice;
 
--- ---------------------------------------------------------------- Tài khoản (T02, T03, T04, T05)
-select test.ok((select role from public.profiles where id = test.id('X')) = 'student',
-               'T02 đăng ký tự xưng admin qua metadata vẫn là student');
-select test.ok((select role from public.profiles where id = test.id('C')) = 'company',
-               'Đăng ký chọn Doanh nghiệp -> role company');
-select test.ok((select email from public.profiles where id = test.id('A')) = 'a@test.local',
-               'profiles.email đồng bộ từ auth.users');
+-- ================================================================ 1. TÀI KHOẢN
+select test.ok((select role from public."Profile" where id = test.id('X')) = 'student', 'Đăng ký tự xưng admin qua metadata vẫn là student');
+select test.ok((select role from public."Profile" where id = test.id('C')) = 'company', 'Đăng ký chọn Doanh nghiệp -> role company');
+select test.ok((select student_code from public."Profile" where id = test.id('A')) = '24520001', 'MSSV sinh từ email @gm.uit.edu.vn');
+select test.ok((select student_code from public."Profile" where id = test.id('A2')) is null, 'Email ngoài UIT không sinh MSSV');
 
 select test.login('A'); set role authenticated;
-select test.err($$update public.profiles set role = 'admin' where id = test.id('A')$$, '42501',
-                'T03 sinh viên tự nâng role bị từ chối');
-select test.err($$select email from public.profiles limit 1$$, '42501', 'T04 không đọc được cột email');
-select test.err($$select * from public.profiles limit 1$$, '42501', 'T04 select * trên profiles bị từ chối');
-update public.profiles set headline = 'Sinh viên năm 3 KTPM' where id = test.id('A');
-select test.ok((select headline from public.profiles where id = test.id('A')) = 'Sinh viên năm 3 KTPM',
-               'Sửa cột trình bày của chính mình được phép');
-update public.profiles set headline = 'hack' where id = test.id('B');
+select test.err($$update public."Profile" set role = 'admin' where id = test.id('A')$$, '42501', 'Sinh viên tự nâng role bị từ chối');
+select test.err($$update public."Profile" set is_active = false where id = test.id('A')$$, '42501', 'Không tự đổi is_active');
+select test.err($$update public."Profile" set student_code = '99999999' where id = test.id('A')$$, '42501', 'Không tự sửa MSSV');
+update public."Profile" set headline = 'Sinh viên năm 3 KTPM', contact_email = 'a.personal@gmail.com' where id = test.id('A');
+update public."Profile" set headline = 'hack' where id = test.id('B');
+select test.err($$select public.rpc_admin_set_role(test.id('B'), 'admin')$$, '42501', 'Sinh viên không gọi được RPC admin');
 reset role;
-select test.ok((select headline from public.profiles where id = test.id('B')) is null,
-               'A không sửa được hồ sơ của B (RLS)');
+select test.ok((select headline from public."Profile" where id = test.id('A')) = 'Sinh viên năm 3 KTPM', 'Sửa cột trình bày của chính mình được phép');
+select test.ok((select headline from public."Profile" where id = test.id('B')) is null, 'Không sửa được hồ sơ người khác (RLS)');
 
 select set_config('request.jwt.claims', '', false); set role anon;
-select test.err($$select id from public.business_problems$$, '42501', 'T05 anon không đọc được bảng');
-select test.err($$select id from public.portfolio_items$$, '42501', 'T05 anon không đọc được portfolio');
+select test.err($$select id from public."Post"$$, '42501', 'Khách (anon) không đọc được bảng Post');
+select test.err($$select id from public."Profile"$$, '42501', 'Khách (anon) không đọc được Profile');
+select test.err($$select * from public."ConnectionDashboard"$$, '42501', 'Khách (anon) không đọc được view');
 reset role;
 
--- ---------------------------------------------------------------- Hồ sơ doanh nghiệp
+-- ================================================================ 2. DOANH NGHIỆP
 select test.login('C'); set role authenticated;
-insert into public.companies (owner_id, name, contact_email, industry, phone, size_range, website)
-values (test.id('C'), 'Công ty Cổ phần C', 'lienhe@c.vn', 'Phần mềm doanh nghiệp và AI', '0281234567', '51-200', 'https://c.vn');
-select test.err($$insert into public.companies (owner_id, name, contact_email, industry, phone)
-                 values (test.id('C'), 'Công ty thứ hai', 'x@c.vn', 'Phần mềm doanh nghiệp', '0281234567')$$,
-                '23505', 'Mỗi tài khoản chỉ một công ty');
-insert into public.profile_contacts (profile_id, email, zalo) values (test.id('C'), 'pm@c.vn', '0909000111');
+insert into public."Company" (owner_id, name, contact_email, phone, website, short_description, representative_name, representative_title)
+values (test.id('C'), 'Công ty Cổ phần C', 'lienhe@c.vn', '(+84) 28 1234 5678', 'https://c.vn', 'Phần mềm doanh nghiệp', 'Trần Văn C', 'Giám đốc kỹ thuật');
+select test.err($$insert into public."Company" (owner_id, name, contact_email) values (test.id('C'), 'Công ty thứ hai', 'x@c.vn')$$,
+                '23505', 'Mỗi tài khoản chỉ một doanh nghiệp');
+select test.err($$insert into public."Company" (owner_id, name, contact_email, representative_title) values (test.id('C'), 'Thiếu đại diện', 'x@c.vn', 'CTO')$$,
+                '23514', 'Có chức vụ đại diện thì phải có tên đại diện (ck_company_rep)');
+insert into public."CompanyTag" (company_id, tag_id) values (app.my_company_id(), test.tag('dich-vu-cntt'));
+select test.err($$insert into public."CompanyTag" (company_id, tag_id) values (app.my_company_id(), test.tag('tri-tue-nhan-tao'))$$,
+                '23514', 'Nhãn lĩnh vực (field) không gắn được cho doanh nghiệp');
+select test.err($$update public."Company" set owner_id = test.id('A')$$, '42501', 'Không đổi được chủ doanh nghiệp');
 reset role;
 
 select test.login('C2'); set role authenticated;
-insert into public.companies (owner_id, name, contact_email, industry, phone)
-values (test.id('C2'), 'Công ty TNHH C2', 'hr@c2.vn', 'Thương mại điện tử', '02899998888');
+insert into public."Company" (owner_id, name, contact_email) values (test.id('C2'), 'MoMo', 'hr@c2.vn');
+select test.ok(true, 'Tên doanh nghiệp 4 ký tự được nhận (tối thiểu 2)');
 reset role;
 
 select test.login('A'); set role authenticated;
-select test.err($$insert into public.companies (owner_id, name, contact_email, industry, phone)
-                 values (test.id('A'), 'Sinh viên lập công ty', 'a@a.vn', 'Phần mềm doanh nghiệp', '0281234567')$$,
-                '42501', 'Sinh viên không tạo được hồ sơ doanh nghiệp');
-insert into public.profile_contacts (profile_id, email) values (test.id('A'), 'a.personal@gmail.com');
+select test.err($$insert into public."Company" (owner_id, name, contact_email) values (test.id('A'), 'SV lập công ty', 'a@a.vn')$$,
+                '23514', 'Sinh viên không tạo được doanh nghiệp (trigger chặn trước RLS)');
 reset role;
 
--- ---------------------------------------------------------------- Nhóm sinh viên
+-- ================================================================ 3. NHÓM + LỜI MỜI
 select test.login('A'); set role authenticated;
 do $$ declare v uuid; begin
-  insert into public.student_teams (name, description, created_by)
-  values ('Nhóm AI UIT', 'Nhóm nghiên cứu trí tuệ nhân tạo', test.id('A')) returning id into v;
+  insert into public."StudentTeam" (name, description, created_by) values ('Nhóm AI UIT', 'Nghiên cứu trí tuệ nhân tạo', test.id('A')) returning id into v;
   perform test.remember('TEAM_A', v);
 end $$;
-select test.ok((select member_role from public.team_members where team_id = test.id('TEAM_A') and profile_id = test.id('A')) = 'leader',
-               'Người tạo nhóm tự động là nhóm trưởng');
-insert into public.team_members (team_id, profile_id) values (test.id('TEAM_A'), test.id('B'));
-select test.err($$insert into public.team_members (team_id, profile_id) values (test.id('TEAM_A'), test.id('C'))$$,
-                '42501', 'Không thêm được tài khoản doanh nghiệp vào nhóm');
+select test.ok((select member_role::text || '/' || membership_status from public."TeamMember"
+                 where team_id = test.id('TEAM_A') and profile_id = test.id('A')) = 'leader/active', 'Người tạo nhóm là trưởng nhóm đang hoạt động');
+select public.rpc_invite_team_member(test.id('TEAM_A'), test.id('B'));
+select test.err($$select public.rpc_invite_team_member(test.id('TEAM_A'), test.id('B'))$$, 'P0001', 'Không mời trùng khi lời mời đang chờ');
+select test.err($$select public.rpc_invite_team_member(test.id('TEAM_A'), test.id('C'))$$, 'P0001', 'Không mời được tài khoản doanh nghiệp');
+select public.rpc_invite_team_member(test.id('TEAM_A'), test.id('D'));
+select test.err($$insert into public."TeamMember" (team_id, profile_id) values (test.id('TEAM_A'), test.id('X'))$$, '42501', 'Không thêm thành viên trực tiếp (chỉ qua RPC)');
 reset role;
 
 select test.login('B'); set role authenticated;
-select test.err($$insert into public.team_members (team_id, profile_id) values (test.id('TEAM_A'), test.id('X'))$$,
-                '42501', 'Thành viên thường không thêm được người khác');
+select test.ok(not app.is_team_member(test.id('TEAM_A')), 'Lời mời chưa nhận chưa tính là thành viên');
+select test.ok((select count(*) from public."Notification" where type = 'team_invitation_received') = 1, 'Người được mời nhận thông báo');
+select public.rpc_respond_team_invitation(test.id('TEAM_A'), true);
+select test.ok(app.is_team_member(test.id('TEAM_A')), 'Nhận lời -> thành viên đang hoạt động');
+select test.err($$select public.rpc_invite_team_member(test.id('TEAM_A'), test.id('X'))$$, '42501', 'Thành viên thường không mời được người khác');
 reset role;
+select test.ok((select joined_at is not null from public."TeamMember" where team_id = test.id('TEAM_A') and profile_id = test.id('B')), 'joined_at tự điền khi nhận lời');
+
+select test.login('D'); set role authenticated;
+select public.rpc_respond_team_invitation(test.id('TEAM_A'), false);
+reset role;
+select test.ok((select membership_status from public."TeamMember" where team_id = test.id('TEAM_A') and profile_id = test.id('D')) = 'declined', 'Từ chối lời mời -> declined');
 
 select test.login('C'); set role authenticated;
-select test.err($$insert into public.student_teams (name, created_by) values ('Nhóm của DN', test.id('C'))$$,
-                '42501', 'Doanh nghiệp không tạo được nhóm');
+select test.err($$insert into public."StudentTeam" (name, created_by) values ('Nhóm của DN', test.id('C'))$$, '42501', 'Doanh nghiệp không tạo được nhóm');
 reset role;
-
 select test.login('A2'); set role authenticated;
 do $$ declare v uuid; begin
-  insert into public.student_teams (name, created_by) values ('Nhóm Web A2', test.id('A2')) returning id into v;
+  insert into public."StudentTeam" (name, created_by) values ('Nhóm Web A2', test.id('A2')) returning id into v;
   perform test.remember('TEAM_A2', v);
 end $$;
 reset role;
 
--- ---------------------------------------------------------------- Tạo project / product / paper
 select test.login('A'); set role authenticated;
-do $$ declare v uuid; begin
-  -- cố tình gửi review_status = approved: trigger phải ép về pending_review
-  insert into public.portfolio_items (team_id, kind, title, summary, source_url, created_by, review_status)
-  values (test.id('TEAM_A'), 'project', 'Chatbot trí tuệ nhân tạo hỗ trợ tuyển sinh',
-          'Chatbot trả lời câu hỏi tuyển sinh dùng mô hình ngôn ngữ lớn', 'https://github.com/uit/chatbot',
-          test.id('A'), 'approved')
-  returning id into v;
-  perform test.remember('ITEM_PROJECT', v);
-  insert into public.portfolio_items (team_id, kind, parent_id, title, summary, source_url, created_by)
-  values (test.id('TEAM_A'), 'product', v, 'EduBot bản demo', 'Bản chạy thử của chatbot tuyển sinh',
-          'https://edubot.demo.vn', test.id('A'))
-  returning id into v;
-  perform test.remember('ITEM_PRODUCT', v);
-end $$;
-select test.ok((select review_status from public.portfolio_items where id = test.id('ITEM_PROJECT')) = 'pending_review',
-               'Bài mới luôn ở pending_review dù client gửi approved');
-insert into public.item_tags (item_id, tag_id)
-select test.id('ITEM_PROJECT'), id from public.tags where slug in ('tri-tue-nhan-tao', 'python');
-insert into public.item_members (item_id, team_id, profile_id, role_label)
-values (test.id('ITEM_PROJECT'), test.id('TEAM_A'), test.id('B'), 'Backend');
-select test.err($$insert into public.item_members (item_id, team_id, profile_id) values (test.id('ITEM_PROJECT'), test.id('TEAM_A'), test.id('A2'))$$,
-                '23503', 'Thành viên item phải thuộc nhóm (FK ghép)');
-select test.err($$insert into public.portfolio_items (team_id, kind, title, summary, source_url, created_by)
-                 values (test.id('TEAM_A'), 'paper', 'Paper thiếu cha', 'Không có project cha nên lỗi', 'https://x.vn', test.id('A'))$$,
-                '23514', 'Product/paper bắt buộc có project cha');
-select test.err($$update public.portfolio_items set review_status = 'approved' where id = test.id('ITEM_PROJECT')$$,
-                '42501', 'Sinh viên không tự duyệt bài của mình');
+select test.err($$select public.rpc_leave_team(test.id('TEAM_A'))$$, 'P0001', 'Trưởng nhóm phải chuyển quyền trước khi rời');
 reset role;
+
+-- ================================================================ 4. TẠO PROJECT / PRODUCT / PAPER (chức năng 2)
+select test.login('A'); set role authenticated;
+do $$ begin
+  perform test.remember('ITEM_PROJECT', public.rpc_create_portfolio_item(jsonb_build_object(
+    'post_type', 'project', 'team_id', test.id('TEAM_A'),
+    'title', 'Chatbot trí tuệ nhân tạo hỗ trợ tuyển sinh',
+    'summary', 'Chatbot trả lời câu hỏi tuyển sinh dùng mô hình ngôn ngữ lớn',
+    'description', 'Hệ thống hỏi đáp tuyển sinh dùng RAG trên tài liệu quy chế của trường, triển khai trên web.',
+    'project_form', 'graduation_project', 'advisor_id', test.id('L'), 'started_on', '2026-02-01', 'finished_on', '2026-06-30',
+    'links', jsonb_build_array(jsonb_build_object('type','github','label','Mã nguồn','url','https://github.com/uit/chatbot')),
+    'tag_ids', jsonb_build_array(test.tag('tri-tue-nhan-tao'), test.tag('python')),
+    'member_ids', jsonb_build_array(test.id('A'), test.id('B')),
+    'highlights', jsonb_build_array(jsonb_build_object('title','Độ chính xác','metric_value','92%')))));
+  perform test.remember('ITEM_PRODUCT', public.rpc_create_portfolio_item(jsonb_build_object(
+    'post_type', 'product', 'team_id', test.id('TEAM_A'), 'parent_id', test.id('ITEM_PROJECT'),
+    'title', 'EduBot bản demo', 'summary', 'Bản chạy thử của chatbot tuyển sinh',
+    'description', 'Bản demo triển khai trên máy chủ của khoa, hỗ trợ hỏi đáp tuyển sinh theo thời gian thực.')));
+  perform test.remember('ITEM_PAPER', public.rpc_create_portfolio_item(jsonb_build_object(
+    'post_type', 'paper', 'team_id', test.id('TEAM_A'),
+    'title', 'Đánh giá RAG cho hỏi đáp tuyển sinh', 'summary', 'Bài báo đánh giá kiến trúc RAG',
+    'description', 'Bài báo trình bày phương pháp đánh giá chất lượng câu trả lời của hệ thống RAG.',
+    'paper_application', 'Tư vấn tuyển sinh tự động')));
+end $$;
+select test.ok((select review_status from public."Post" where id = test.id('ITEM_PROJECT')) = 'pending_review', 'Bài mới ở trạng thái chờ duyệt');
+select test.ok((select submission_no from public."PostReview" where post_id = test.id('ITEM_PROJECT')) = 1, 'Tạo bài sinh lần gửi duyệt 01');
+select test.ok((select post_code from public."Post" where id = test.id('ITEM_PROJECT')) ~ '^P[0-9]{6}$', 'Mã bài P000001 tự sinh');
+select test.ok((select count(*) from public."ItemMember" where item_id = test.id('ITEM_PROJECT')) = 2, 'Ghi tác giả sản phẩm');
+select test.ok((select count(*) from public."PostTag" where post_id = test.id('ITEM_PROJECT')) = 2, 'Ghi nhãn bài');
+select test.ok((select metric_value from public."PostContentItem" where post_id = test.id('ITEM_PROJECT')) = '92%', 'Ghi kết quả nổi bật');
+select test.ok((select parent_id is null from public."PortfolioItem" where id = test.id('ITEM_PAPER')), 'Paper được đứng riêng (không bắt buộc project cha)');
+select test.err($$select public.rpc_create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),
+                   'title','Tác giả lạ','summary','Tác giả đã từ chối lời mời','description','Thử thêm tác giả không phải thành viên đang hoạt động của nhóm.',
+                   'member_ids', jsonb_build_array(test.id('D'))))$$, '23514', 'Tác giả phải là thành viên đang hoạt động');
+select test.err($$select public.rpc_create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),
+                   'title','Sai nhãn','summary','Gắn nhãn ngành cho sản phẩm','description','Nhãn ngành (industry) không thuộc nhóm nhãn của bài đăng sản phẩm.',
+                   'tag_ids', jsonb_build_array(test.tag('ban-le'))))$$, '23514', 'Nhãn ngành không gắn được cho sản phẩm');
+select test.err($$select public.rpc_create_portfolio_item(jsonb_build_object('post_type','project','team_id',test.id('TEAM_A'),
+                   'title','Ngắn','summary','ngắn','description','ngắn'))$$, '23514', 'Tóm tắt/mô tả quá ngắn bị CHECK chặn');
+select test.err($$select public.rpc_create_portfolio_item(jsonb_build_object('post_type','project','team_id',test.id('TEAM_A2'),
+                   'title','Đăng hộ nhóm khác','summary','Không phải thành viên','description','Sinh viên A không thuộc nhóm A2 nên không đăng được bài.'))$$,
+                '42501', 'Không đăng bài cho nhóm mình không tham gia');
+select test.err($$insert into public."Post" (post_type, title, summary, description, created_by)
+                   values ('project','Ghi thẳng','Ghi thẳng vào bảng','Client không được insert trực tiếp vào bảng Post.', test.id('A'))$$,
+                '42501', 'Client không insert thẳng bảng Post');
+select test.err($$update public."Post" set review_status = 'approved' where id = test.id('ITEM_PROJECT')$$, '42501', 'Không tự duyệt bài của mình');
+reset role;
+select test.ok((select faculty_id from public."PortfolioItem" where id = test.id('ITEM_PROJECT')) = (select id from public."Faculty" where code = 'CS'),
+               'Khoa của sản phẩm gán từ khoa người tạo');
 
 select test.login('A2'); set role authenticated;
-select test.ok((select count(*) from public.portfolio_items where id = test.id('ITEM_PROJECT')) = 0,
-               'Nhóm khác không thấy bài đang chờ duyệt');
-select test.err($$insert into public.portfolio_items (team_id, kind, title, summary, source_url, created_by)
-                 values (test.id('TEAM_A'), 'project', 'Đăng hộ nhóm khác', 'Không phải thành viên nhóm', 'https://x.vn', test.id('A2'))$$,
-                '42501', 'Không đăng được bài cho nhóm mình không là thành viên');
+select test.ok((select count(*) from public."Post" where id = test.id('ITEM_PROJECT')) = 0, 'Nhóm khác không thấy bài chờ duyệt');
+select test.err($$select public.rpc_create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A2'),'parent_id',test.id('ITEM_PROJECT'),
+                   'title','Cha của nhóm khác','summary','Project cha thuộc nhóm khác','description','Không được gắn project cha của nhóm khác cho sản phẩm.'))$$,
+                'P0001', 'Project cha phải cùng nhóm');
 reset role;
 
--- ---------------------------------------------------------------- Tạo bài toán doanh nghiệp (T06)
+-- ================================================================ 5. TẠO BÀI TOÁN (chức năng 3)
 select test.login('C'); set role authenticated;
-do $$ declare v uuid; begin
-  insert into public.business_problems (company_id, title, description, expected_outcome, estimated_duration_days, extra, review_status, solve_status)
-  values (app.my_company_id(), 'Tối ưu hóa mô hình LLM trên thiết bị biên',
-          'Doanh nghiệp cần chạy mô hình ngôn ngữ trên thiết bị biên với bộ nhớ hạn chế.',
-          'Mô hình chạy dưới 2GB RAM', 90, '{"collaboration_mode":"remote","preferred_team_size":4}', 'approved', 'solved')
-  returning id into v;
-  perform test.remember('P1', v);
-  insert into public.business_problems (company_id, title, description, expected_outcome, estimated_duration_days)
-  values (app.my_company_id(), 'Hệ thống gợi ý sản phẩm thương mại', 'Xây dựng hệ thống gợi ý sản phẩm cho sàn thương mại điện tử.',
-          'Tăng tỉ lệ chuyển đổi', 60)
-  returning id into v;
-  perform test.remember('P3', v);
+do $$ begin
+  perform test.remember('P1', public.rpc_create_business_problem(jsonb_build_object(
+    'title', 'Tối ưu hóa mô hình LLM trên thiết bị biên',
+    'summary', 'Chạy mô hình ngôn ngữ trên thiết bị IoT bộ nhớ thấp',
+    'description', 'Doanh nghiệp cần chạy mô hình ngôn ngữ trên thiết bị biên với bộ nhớ dưới 2GB.',
+    'collaboration_type', 'research_funded', 'deadline_on', (current_date + 60)::text,
+    'team_size_min', 3, 'team_size_max', 5, 'funding_amount_vnd', 50000000, 'estimated_duration_days', 90,
+    'extra', jsonb_build_object('work_mode','remote'),
+    'tag_ids', jsonb_build_array(test.tag('tri-tue-nhan-tao')),
+    'requirements', jsonb_build_array(jsonb_build_object('title','Thành thạo PyTorch')),
+    'deliverables', jsonb_build_array(jsonb_build_object('title','Mô hình lượng tử hóa')),
+    'benefits', jsonb_build_array(jsonb_build_object('title','Kinh phí 50 triệu')))));
+  perform test.remember('P3', public.rpc_create_business_problem(jsonb_build_object(
+    'title', 'Hệ thống gợi ý sản phẩm thương mại điện tử', 'summary', 'Gợi ý sản phẩm cho sàn thương mại điện tử',
+    'description', 'Xây dựng hệ thống gợi ý sản phẩm dựa trên lịch sử mua hàng của khách hàng.',
+    'collaboration_type', 'internship', 'deadline_on', (current_date + 30)::text,
+    'tag_ids', jsonb_build_array(test.tag('web-mobile')))));
 end $$;
-select test.ok((select review_status::text || '/' || solve_status::text from public.business_problems where id = test.id('P1')) = 'pending_review/open',
-               'T06 bài toán mới ép về pending_review/open');
-insert into public.problem_tags (problem_id, tag_id) select test.id('P1'), id from public.tags where slug = 'tri-tue-nhan-tao';
-select test.err($$insert into public.business_problems (company_id, title, description, expected_outcome, estimated_duration_days)
-                 values (app.my_company_id(), 'Ngắn', 'Mô tả đủ dài để vượt qua kiểm tra ba mươi ký tự.', 'Kết quả rõ ràng', 30)$$,
-                '23514', 'Tiêu đề bài toán dưới 10 ký tự bị chặn');
-select test.err($$insert into public.business_problems (company_id, title, description, expected_outcome, estimated_duration_days)
-                 values (app.my_company_id(), 'Bài toán thời gian quá dài', 'Mô tả đủ dài để vượt qua kiểm tra ba mươi ký tự.', 'Kết quả rõ ràng', 731)$$,
-                '23514', 'Ước lượng > 730 ngày bị chặn');
+select test.ok((select review_status from public."Post" where id = test.id('P1')) = 'pending_review', 'Bài toán mới chờ duyệt');
+select test.ok((select count(*) from public."PostContentItem" where post_id = test.id('P1')) = 3, 'Ghi yêu cầu / bàn giao / quyền lợi');
+select test.err($$select public.rpc_create_business_problem(jsonb_build_object('title','Thời hạn đã qua','summary','Thời hạn trong quá khứ',
+                   'description','Bài toán có thời hạn trong quá khứ thì không được đăng.','collaboration_type','other','deadline_on',(current_date - 1)::text))$$,
+                'P0001', 'Thời hạn trong quá khứ bị chặn');
+select test.err($$select public.rpc_create_business_problem(jsonb_build_object('title','Nhóm ngược','summary','Quy mô nhóm sai thứ tự',
+                   'description','Quy mô nhóm tối thiểu lớn hơn tối đa phải bị chặn bởi CHECK.','collaboration_type','other',
+                   'deadline_on',(current_date + 5)::text,'team_size_min',6,'team_size_max',3))$$, '23514', 'Quy mô nhóm tối thiểu ≤ tối đa');
 reset role;
-
 select test.login('C2'); set role authenticated;
-do $$ declare v uuid; begin
-  insert into public.business_problems (company_id, title, description, expected_outcome, estimated_duration_days)
-  values (app.my_company_id(), 'Phân tích dữ liệu khách hàng thân thiết', 'Phân tích hành vi mua sắm để đề xuất chương trình khách hàng thân thiết.',
-          'Báo cáo phân khúc khách hàng', 45)
-  returning id into v;
-  perform test.remember('P2', v);
+do $$ begin
+  perform test.remember('P2', public.rpc_create_business_problem(jsonb_build_object(
+    'title', 'Phân tích dữ liệu khách hàng thân thiết', 'summary', 'Phân khúc khách hàng thân thiết',
+    'description', 'Phân tích hành vi mua sắm để đề xuất chương trình khách hàng thân thiết.',
+    'collaboration_type', 'research_unfunded', 'deadline_on', (current_date + 45)::text, 'estimated_duration_days', 45)));
 end $$;
-select test.err($$insert into public.problem_tags (problem_id, tag_id) select test.id('P1'), id from public.tags where slug = 'sql'$$,
-                '42501', 'Doanh nghiệp khác không gắn tag vào bài toán của C');
+update public."BusinessProblem" set deadline_on = current_date + 99 where id = test.id('P1');
 reset role;
+select test.ok((select deadline_on from public."BusinessProblem" where id = test.id('P1')) = current_date + 60, 'Không sửa được bài toán của doanh nghiệp khác (RLS)');
 
 select test.login('A'); set role authenticated;
-select test.ok((select count(*) from public.business_problems where id = test.id('P1')) = 0,
-               'T06 sinh viên không thấy bài toán chờ duyệt');
--- T08
-select test.err($$select public.rpc_submit_review('business_problem', test.id('P1'), true, null)$$, '42501',
-                'T08 sinh viên gọi rpc_submit_review bị từ chối 42501');
+select test.ok((select count(*) from public."Post" where id = test.id('P1')) = 0, 'Sinh viên không thấy bài toán chờ duyệt');
+select test.err($$select public.rpc_create_business_problem(jsonb_build_object('title','SV đăng bài toán'))$$, '42501', 'Sinh viên không đăng được bài toán');
+select test.err($$select public.rpc_review_post(test.id('P1'), true, null, null, null)$$, '42501', 'Sinh viên không duyệt được bài');
 reset role;
 
--- ---------------------------------------------------------------- Kiểm duyệt (T07)
+-- ================================================================ 6. DUYỆT BÀI
 select test.login('L'); set role authenticated;
-select test.ok((select count(*) from public.v_moderation_queue) = 5, 'Hàng đợi duyệt có 5 bài (2 item + 3 bài toán)');
-select test.err($$select public.rpc_submit_review('business_problem', test.id('P1'), false, '  ')$$, 'P0001',
-                'T07 từ chối thiếu lý do báo lỗi');
-select public.rpc_submit_review('business_problem', test.id('P1'), true, null);
-select public.rpc_submit_review('business_problem', test.id('P2'), true, null);
-select public.rpc_submit_review('business_problem', test.id('P3'), true, 'OK');
-select public.rpc_submit_review('portfolio_item', test.id('ITEM_PROJECT'), true, null);
-select public.rpc_submit_review('portfolio_item', test.id('ITEM_PRODUCT'), false, 'Thiếu ảnh demo');
-select test.err($$select public.rpc_submit_review('business_problem', test.id('P1'), true, null)$$, 'P0002',
-                'Bài đã xử lý không xử lý lại');
+select test.ok((select count(*) from public."ModerationQueue") = 6, 'Hàng đợi duyệt có 6 bài (3 sản phẩm + 3 bài toán)');
+select test.err($$select public.rpc_review_post(test.id('P1'), false, null, 'Thiếu', true)$$, 'P0001', 'Từ chối thiếu lý do bị chặn');
+select test.err($$select public.rpc_review_post(test.id('P1'), false, test.reason('connection_rejection','other'), 'Sai ngữ cảnh', true)$$,
+                '23514', 'Lý do phải đúng ngữ cảnh post_rejection');
+select public.rpc_review_post(test.id('P1'), true, null, null, null);
+select public.rpc_review_post(test.id('P2'), true, null, null, null);
+select public.rpc_review_post(test.id('P3'), true, null, null, null);
+select public.rpc_review_post(test.id('ITEM_PROJECT'), true, null, null, null);
+select public.rpc_review_post(test.id('ITEM_PRODUCT'), false, test.reason('post_rejection','insufficient_evidence'), 'Thiếu ảnh demo', true);
+select public.rpc_review_post(test.id('ITEM_PAPER'), false, test.reason('post_rejection','duplicate_topic'), 'Trùng đề tài 2024', false);
+select test.err($$select public.rpc_review_post(test.id('P1'), true, null, null, null)$$, 'P0002', 'Bài đã xử lý không xử lý lại');
 reset role;
-select test.ok((select count(*) from public.status_history where entity_id = test.id('P1')) = 2,
-               'status_history ghi lại tạo + duyệt bài toán');
-select test.ok((select count(*) from public.notifications where recipient_id = test.id('C') and type = 'review_approved') = 2,
-               'Doanh nghiệp nhận thông báo duyệt');
+select test.ok((select published_at is not null from public."Post" where id = test.id('P1')), 'Duyệt lần đầu đặt published_at (Ngày đăng)');
+select test.ok((select review_status from public."Post" where id = test.id('ITEM_PRODUCT')) = 'rejected', 'Post.review_status đồng bộ từ PostReview');
+select test.ok((select count(*) from public."Notification" where recipient_id = test.id('B') and type = 'review_approved') = 1,
+               'Thành viên nhóm nhận thông báo bài được duyệt');
 
 select test.login('A'); set role authenticated;
-select test.ok((select count(*) from public.business_problems where id = test.id('P1')) = 1, 'T07 duyệt xong sinh viên thấy bài toán');
--- gửi lại bài bị từ chối
-select test.ok((select review_note from public.portfolio_items where id = test.id('ITEM_PRODUCT')) = 'Thiếu ảnh demo',
-               'Người đăng thấy lý do từ chối');
-select public.rpc_resubmit_content('portfolio_item', test.id('ITEM_PRODUCT'));
-select test.ok((select review_status from public.portfolio_items where id = test.id('ITEM_PRODUCT')) = 'pending_review',
-               'Gửi lại bài bị từ chối -> pending_review');
-select test.err($$select public.rpc_resubmit_content('portfolio_item', test.id('ITEM_PROJECT'))$$, 'P0001',
-                'Không gửi lại được bài đã duyệt');
+select test.ok((select count(*) from public."Post" where id = test.id('P1')) = 1, 'Duyệt xong sinh viên thấy bài toán');
+select test.ok((select reason_note from public."PostReview" where post_id = test.id('ITEM_PRODUCT')) = 'Thiếu ảnh demo', 'Tác giả thấy lý do từ chối');
+select public.rpc_update_post(test.id('ITEM_PRODUCT'), jsonb_build_object('summary', 'Bản chạy thử kèm ảnh demo đầy đủ'));
+select test.ok((select max(submission_no) from public."PostReview" where post_id = test.id('ITEM_PRODUCT')) = 2, 'Sửa bài bị từ chối -> gửi duyệt lần 02');
+select test.ok((select review_status from public."Post" where id = test.id('ITEM_PRODUCT')) = 'pending_review', 'Bài quay lại chờ duyệt');
+select test.err($$select public.rpc_resubmit_post(test.id('ITEM_PAPER'))$$, 'P0001', 'Bài bị từ chối không cho gửi lại thì không gửi lại được');
+select test.err($$select public.rpc_resubmit_post(test.id('ITEM_PROJECT'))$$, 'P0001', 'Không gửi lại bài đã duyệt');
 reset role;
 select test.login('A2'); set role authenticated;
-select test.err($$select public.rpc_resubmit_content('portfolio_item', test.id('ITEM_PRODUCT'))$$, '42501',
-                'Nhóm khác không gửi lại được bài');
+select test.err($$select public.rpc_update_post(test.id('ITEM_PROJECT'), jsonb_build_object('title','Sửa bài người khác'))$$, '42501', 'Nhóm khác không sửa được bài');
 reset role;
 select test.login('L'); set role authenticated;
-select public.rpc_submit_review('portfolio_item', test.id('ITEM_PRODUCT'), true, null);
+select public.rpc_review_post(test.id('ITEM_PRODUCT'), true, null, null, null);
 reset role;
 
--- ---------------------------------------------------------------- Tìm kiếm (T19) + lọc theo lĩnh vực
+-- ================================================================ 7. TÌM KIẾM THEO LĨNH VỰC (chức năng 9)
 select test.login('C'); set role authenticated;
-select test.ok((select count(*) from public.portfolio_items
-                 where search_tsv @@ plainto_tsquery('simple', 'tri tue nhan tao')) = 1, 'T19 tìm không dấu ra kết quả');
-select test.ok((select count(*) from public.portfolio_items
-                 where search_tsv @@ plainto_tsquery('simple', app.f_unaccent('trí tuệ nhân tạo'))) = 1,
-               'T19 tìm có dấu (đã bỏ dấu) ra cùng kết quả');
-select test.ok((select count(distinct i.id) from public.portfolio_items i join public.item_tags it on it.item_id = i.id
-                  join public.tags t on t.id = it.tag_id
-                 where t.slug = 'tri-tue-nhan-tao' and i.review_status = 'approved') = 1,
-               'Lọc sản phẩm theo lĩnh vực Trí tuệ nhân tạo');
-reset role;
-select test.login('A'); set role authenticated;
-select test.ok((select count(*) from public.business_problems bp join public.problem_tags pt on pt.problem_id = bp.id
-                  join public.tags t on t.id = pt.tag_id where t.slug = 'tri-tue-nhan-tao') = 1,
-               'Lọc bài toán theo lĩnh vực Trí tuệ nhân tạo');
+select test.ok((select count(*) from public."Post" where search_tsv @@ plainto_tsquery('simple', 'tri tue nhan tao')) = 1, 'Tìm không dấu ra kết quả');
+select test.ok((select count(*) from public."Post" where search_tsv @@ plainto_tsquery('simple', app.f_unaccent('trí tuệ nhân tạo'))) = 1, 'Tìm có dấu ra cùng kết quả');
+select test.ok((select count(distinct p.id) from public."Post" p join public."PostTag" t on t.post_id = p.id
+                 where t.tag_id = test.tag('tri-tue-nhan-tao') and p.post_type <> 'business_problem') = 1, 'Lọc sản phẩm theo lĩnh vực');
+select test.ok((select count(*) from public."PostTag" where post_id = test.id('ITEM_PAPER')) = 0, 'Không đọc được nhãn của bài chưa công khai');
 reset role;
 
--- ---------------------------------------------------------------- Gửi yêu cầu kết nối (T09, T10)
+-- ================================================================ 8. GỬI YÊU CẦU KẾT NỐI (chức năng 4)
 select test.login('A'); set role authenticated;
-do $$ declare v uuid; begin
-  v := public.rpc_create_connection_request(test.id('P1'), test.id('TEAM_A'), test.id('ITEM_PROJECT'),
-                                            'Nhóm muốn thực hiện bài toán này', 7);
-  perform test.remember('CR1', v);
+do $$ begin
+  perform test.remember('CR1', public.rpc_create_connection_request(jsonb_build_object(
+    'problem_id', test.id('P1'), 'applicant_type', 'team', 'team_id', test.id('TEAM_A'), 'item_id', test.id('ITEM_PROJECT'),
+    'message', 'Nhóm muốn thực hiện bài toán', 'technical_proposal', 'Lượng tử hóa 4-bit + chưng cất', 'ttl_days', 7)));
 end $$;
-select test.ok((select status from public.connection_requests where id = test.id('CR1')) = 'pending', 'T09 yêu cầu ở trạng thái pending');
-select test.err($$select public.rpc_create_connection_request(test.id('P1'), test.id('TEAM_A'), null, null, 7)$$, '23505',
-                'T09 gửi trùng yêu cầu đang chờ bị chặn');
-select test.err($$select public.rpc_create_connection_request(test.id('P2'), test.id('TEAM_A'), null, null, 5)$$, 'P0001',
-                'Thời hạn không nằm trong danh sách cấu hình bị chặn');
-select test.err($$select public.rpc_create_connection_request(test.id('P2'), test.id('TEAM_A'), null, null, null)$$, 'P0001',
-                'Thời hạn null bị chặn');
-select test.err($$select public.rpc_create_connection_request(test.id('P2'), test.id('TEAM_A2'), null, null, 7)$$, '42501',
-                'Không gửi yêu cầu thay nhóm mình không làm nhóm trưởng');
+select test.ok((select status from public."ConnectionRequest" where id = test.id('CR1')) = 'pending', 'Yêu cầu ở trạng thái chờ phản hồi');
+select test.ok((select count(*) from public."ConnectionParticipant" where connection_id = test.id('CR1')) = 3, 'Người tham gia: 2 thành viên + đại diện doanh nghiệp');
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P1'),'applicant_type','team','team_id',test.id('TEAM_A'),'ttl_days',7))$$,
+                'P0001', 'Gửi trùng yêu cầu đang chờ bị chặn');
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P2'),'applicant_type','team','team_id',test.id('TEAM_A'),'ttl_days',5))$$,
+                'P0001', 'Thời hạn ngoài danh sách cấu hình bị chặn');
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P2'),'applicant_type','team','team_id',test.id('TEAM_A'),
+                   'item_id',test.id('ITEM_PAPER'),'ttl_days',7))$$, 'P0001', 'Sản phẩm giới thiệu chưa duyệt bị chặn');
+select test.err($$insert into public."ConnectionRequest" (problem_id, team_id, direction, requested_by) values (test.id('P2'), test.id('TEAM_A'), 'team_to_company', test.id('A'))$$,
+                '42501', 'Client không insert thẳng ConnectionRequest');
 reset role;
-select test.ok((select count(*) from public.notifications where recipient_id = test.id('C') and connection_id = test.id('CR1')) = 1,
-               'T09 doanh nghiệp nhận thông báo yêu cầu mới');
+select test.ok((select count(*) from public."Notification" where recipient_id = test.id('C') and connection_id = test.id('CR1')) = 1, 'Doanh nghiệp nhận thông báo yêu cầu mới');
 
 select test.login('B'); set role authenticated;
-select test.err($$select public.rpc_create_connection_request(test.id('P3'), test.id('TEAM_A'), null, null, 7)$$, '42501',
-                'T10 thành viên (không phải nhóm trưởng) gửi yêu cầu bị từ chối');
-select test.ok((select count(*) from public.connection_requests where id = test.id('CR1')) = 1,
-               'Thành viên nhóm thấy yêu cầu của nhóm');
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P3'),'applicant_type','team','team_id',test.id('TEAM_A'),'ttl_days',7))$$,
+                '42501', 'Thành viên thường không gửi yêu cầu theo nhóm');
+select test.ok((select count(*) from public."ConnectionRequest" where id = test.id('CR1')) = 1, 'Thành viên nhóm thấy yêu cầu của nhóm');
+reset role;
+
+-- kết nối cá nhân
+select test.login('D'); set role authenticated;
+do $$ begin
+  perform test.remember('CR_D', public.rpc_create_connection_request(jsonb_build_object(
+    'problem_id', test.id('P1'), 'applicant_type', 'individual', 'message', 'Em muốn tham gia cá nhân', 'ttl_days', 3)));
+end $$;
+select test.ok((select applicant_type::text || '/' || (team_id is null)::text from public."ConnectionRequest" where id = test.id('CR_D')) = 'individual/true',
+               'Kết nối cá nhân: applicant_id = mình, không có nhóm');
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P1'),'applicant_type','individual',
+                   'item_id',test.id('ITEM_PROJECT'),'ttl_days',3))$$, 'P0001', 'Cá nhân chỉ giới thiệu sản phẩm của nhóm mình (và không gửi trùng)');
 reset role;
 
 select test.login('A2'); set role authenticated;
-do $$ declare v uuid; begin
-  v := public.rpc_create_connection_request(test.id('P1'), test.id('TEAM_A2'), null, null, 3);
-  perform test.remember('CR_A2', v);
+do $$ begin
+  perform test.remember('CR_A2', public.rpc_create_connection_request(jsonb_build_object(
+    'problem_id', test.id('P1'), 'applicant_type', 'team', 'team_id', test.id('TEAM_A2'), 'ttl_days', 3)));
 end $$;
--- T15
-select test.ok((select count(*) from public.connection_requests where id = test.id('CR1')) = 0, 'T15 nhóm khác không đọc được kết nối của A');
-select test.ok((select count(*) from public.v_connection_dashboard where id = test.id('CR1')) = 0, 'T15 view dashboard cũng không lộ');
+select test.ok((select count(*) from public."ConnectionRequest" where id = test.id('CR1')) = 0, 'Nhóm khác không đọc được kết nối của A');
+select test.ok((select count(*) from public."ConnectionDashboard" where id = test.id('CR1')) = 0, 'View dashboard cũng không lộ');
 reset role;
 
--- ---------------------------------------------------------------- Client không ghi thẳng (T14)
+-- ================================================================ 9. PHẢN HỒI, RÚT, MỐC TIẾN ĐỘ, KẾT THÚC
 select test.login('A'); set role authenticated;
-update public.connection_requests set status = 'in_progress' where id = test.id('CR1');
-select test.err($$insert into public.connection_requests (problem_id, team_id, direction, requested_by, expires_at)
-                 values (test.id('P2'), test.id('TEAM_A'), 'team_to_company', test.id('A'), now() + interval '1 day')$$,
-                '42501', 'T14 client không insert thẳng connection_requests');
--- T16 trước khi kết nối được chấp nhận
-select test.ok((select count(*) from public.profile_contacts where profile_id = test.id('C')) = 0,
-               'T16 chưa thấy liên hệ ngoài của doanh nghiệp khi kết nối còn chờ');
-reset role;
-select test.ok((select status from public.connection_requests where id = test.id('CR1')) = 'pending',
-               'T14 cập nhật status trực tiếp không có tác dụng');
-
--- ---------------------------------------------------------------- Phản hồi (T11, T12)
-select test.login('A'); set role authenticated;
-select test.err($$select public.rpc_respond_connection(test.id('CR1'), true, null)$$, '42501',
-                'Người gửi không tự chấp nhận yêu cầu của mình');
+select test.err($$select public.rpc_respond_connection(test.id('CR1'), true, null, null)$$, '42501', 'Người gửi không tự chấp nhận');
 reset role;
 select test.login('C'); set role authenticated;
-select public.rpc_respond_connection(test.id('CR1'), true, 'Rất vui được hợp tác');
-select test.ok((select status from public.connection_requests where id = test.id('CR1')) = 'in_progress', 'T11 kết nối in_progress');
-select test.ok((select solve_status from public.business_problems where id = test.id('P1')) = 'in_progress', 'T11 bài toán in_progress');
-select test.ok((select started_at is not null and expected_end_at > now() + interval '89 days'
-                  from public.connection_requests where id = test.id('CR1')), 'Mốc bắt đầu và hạn dự kiến tự điền theo ước lượng');
-select test.ok((select count(*) from public.profile_contacts where profile_id = test.id('A')) = 1,
-               'T16 doanh nghiệp thấy liên hệ ngoài của nhóm sau khi đồng ý');
+select public.rpc_respond_connection(test.id('CR1'), true, null, null);
+select test.ok((select status from public."ConnectionRequest" where id = test.id('CR1')) = 'in_progress', 'Đồng ý -> đang thực hiện');
+select test.ok((select expected_end_at > now() + interval '89 days' from public."ConnectionRequest" where id = test.id('CR1')), 'Hạn dự kiến theo ước lượng 90 ngày');
+select test.ok((select string_agg(target_percent::text, ',' order by seq) from public."ConnectionMilestone" where connection_id = test.id('CR1')) = '50,75,100',
+               'Sinh 3 mốc tiến độ mặc định 50/75/100');
 reset role;
-select test.ok((select status from public.connection_requests where id = test.id('CR_A2')) = 'rejected',
-               'T11 yêu cầu chờ khác của bài toán tự bị đóng');
-select test.login('A'); set role authenticated;
-select test.ok((select count(*) from public.profile_contacts where profile_id = test.id('C')) = 1,
-               'T16 nhóm thấy liên hệ ngoài của doanh nghiệp sau khi đồng ý');
-reset role;
+select test.ok((select solve_status from public."BusinessProblem" where id = test.id('P1')) = 'in_progress', 'Bài toán chuyển đang thực hiện');
+select test.ok((select string_agg(status::text, ',') from public."ConnectionRequest" where id in (test.id('CR_A2'), test.id('CR_D'))) = 'rejected,rejected',
+               'Các yêu cầu chờ khác tự bị từ chối (kèm lý do hệ thống)');
+
 select test.login('A2'); set role authenticated;
-select test.err($$select public.rpc_create_connection_request(test.id('P1'), test.id('TEAM_A2'), null, null, 7)$$, 'P0001',
-                'T12 bài toán đã có nhóm thực hiện không nhận thêm yêu cầu');
-select test.ok((select count(*) from public.profile_contacts where profile_id = test.id('C')) = 0,
-               'T16 nhóm bị từ chối không thấy liên hệ ngoài');
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P1'),'applicant_type','team','team_id',test.id('TEAM_A2'),'ttl_days',7))$$,
+                'P0001', 'Bài toán đã có nhóm không nhận thêm yêu cầu');
 reset role;
 
--- ---------------------------------------------------------------- Doanh nghiệp mời nhóm (chiều ngược lại)
+-- doanh nghiệp mời cá nhân / mời nhóm
 select test.login('C2'); set role authenticated;
-select test.err($$select public.rpc_create_connection_request(test.id('P2'), test.id('TEAM_A'), test.id('ITEM_PRODUCT'), 'Ngắn', 7)$$, 'P0001',
-                'Lời mời của doanh nghiệp cần thư ngỏ >= 10 ký tự');
-select test.err($$select public.rpc_create_connection_request(test.id('P1'), test.id('TEAM_A'), null, 'Mời nhóm làm bài toán của công ty khác', 7)$$, 'P0001',
-                'Không mời bằng bài toán không còn mở/không thuộc mình');
-do $$ declare v uuid; begin
-  v := public.rpc_create_connection_request(test.id('P2'), test.id('TEAM_A'), test.id('ITEM_PRODUCT'),
-                                            'Công ty muốn mời nhóm phân tích dữ liệu khách hàng', 14);
-  perform test.remember('CR_INVITE', v);
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P2'),'applicant_type','individual','applicant_id',test.id('D'),
+                   'message','Ngắn','ttl_days',7))$$, 'P0001', 'Lời mời của doanh nghiệp cần thư ngỏ >= 10 ký tự');
+do $$ begin
+  perform test.remember('INV_D', public.rpc_create_connection_request(jsonb_build_object(
+    'problem_id', test.id('P2'), 'applicant_type', 'individual', 'applicant_id', test.id('D'),
+    'message', 'Công ty muốn mời bạn phân tích dữ liệu', 'ttl_days', 7)));
+  perform test.remember('INV_A', public.rpc_create_connection_request(jsonb_build_object(
+    'problem_id', test.id('P2'), 'applicant_type', 'team', 'team_id', test.id('TEAM_A'),
+    'message', 'Công ty muốn mời nhóm phân tích dữ liệu', 'ttl_days', 14)));
 end $$;
-select test.ok((select direction from public.connection_requests where id = test.id('CR_INVITE')) = 'company_to_team', 'Chiều company_to_team');
 reset role;
-select test.ok((select count(*) from public.notifications where recipient_id = test.id('A') and connection_id = test.id('CR_INVITE')) = 1,
-               'Nhóm trưởng nhận thông báo lời mời');
+select test.login('D'); set role authenticated;
+select test.err($$select public.rpc_respond_connection(test.id('INV_D'), false, null, 'Không có lý do')$$, 'P0001', 'Từ chối thiếu lý do bị chặn');
+select public.rpc_respond_connection(test.id('INV_D'), false, test.reason('connection_rejection','resource_mismatch'), 'Em đang bận thực tập');
+reset role;
 select test.login('B'); set role authenticated;
-select test.err($$select public.rpc_respond_connection(test.id('CR_INVITE'), true, null)$$, '42501',
-                'Thành viên thường không phản hồi lời mời');
+select test.err($$select public.rpc_respond_connection(test.id('INV_A'), true, null, null)$$, '42501', 'Thành viên thường không phản hồi lời mời');
 reset role;
 select test.login('A'); set role authenticated;
-select public.rpc_respond_connection(test.id('CR_INVITE'), false, 'Nhóm đang bận dự án khác');
-select test.ok((select status from public.connection_requests where id = test.id('CR_INVITE')) = 'rejected', 'Nhóm trưởng từ chối lời mời');
-select test.err($$select public.rpc_respond_connection(test.id('CR_INVITE'), true, null)$$, 'P0001',
-                'Không phản hồi lại yêu cầu đã xử lý');
-reset role;
-
--- ---------------------------------------------------------------- Kết thúc, gia hạn (T13)
-select test.login('A'); set role authenticated;
-select test.err($$select public.rpc_end_connection(test.id('CR1'), 'completed', null, 5::smallint, null)$$, '42501',
-                'Sinh viên không kết thúc được kết nối');
+select test.err($$select public.rpc_respond_connection(test.id('INV_A'), true, null, null)$$, '23514', 'Sinh viên đang thực hiện kết nối khác không nhận thêm (1 đề tài/sinh viên)');
 reset role;
 select test.login('C'); set role authenticated;
-select test.err($$select public.rpc_end_connection(test.id('CR1'), 'completed', null, null, 'Tốt')$$, 'P0001',
-                'T13 hoàn thành thiếu điểm đánh giá báo lỗi');
-select test.err($$select public.rpc_end_connection(test.id('CR1'), 'cancelled', '  ', null, null)$$, 'P0001',
-                'T13 dừng thiếu lý do báo lỗi');
-select test.err($$select public.rpc_extend_connection(test.id('CR1'), now(), 'Lùi hạn')$$, 'P0001',
-                'Gia hạn về trước hạn hiện tại bị chặn');
-select public.rpc_extend_connection(test.id('CR1'), now() + interval '120 days', 'Thêm thời gian kiểm thử');
-select test.ok((select count(*) from public.connection_extensions where connection_id = test.id('CR1')) = 1, 'Lịch sử gia hạn được ghi');
-select public.rpc_end_connection(test.id('CR1'), 'completed', null, 5::smallint, 'Nhóm làm rất tốt');
-select test.ok((select status::text || '/' || end_rating from public.connection_requests where id = test.id('CR1')) = 'completed/5',
-               'T13 hoàn thành kèm đánh giá');
-select test.ok((select solve_status from public.business_problems where id = test.id('P1')) = 'solved', 'T13 hoàn thành -> bài toán solved');
+select test.err($$select public.rpc_withdraw_connection(test.id('INV_A'))$$, '42501', 'Người không gửi không rút được lời mời');
+reset role;
+select test.login('C2'); set role authenticated;
+select public.rpc_withdraw_connection(test.id('INV_A'));
+select test.ok((select status::text || '/' || (ended_at is not null)::text from public."ConnectionRequest" where id = test.id('INV_A')) = 'withdrawn/true', 'Rút lời mời -> withdrawn');
 reset role;
 
--- dừng một kết nối khác -> bài toán về open
+-- mốc tiến độ + hoàn thành
 select test.login('A'); set role authenticated;
-do $$ begin perform test.remember('CR3', public.rpc_create_connection_request(test.id('P3'), test.id('TEAM_A'), null, null, 30)); end $$;
+select test.err($$select public.rpc_complete_milestone((select id from public."ConnectionMilestone" where connection_id = test.id('CR1') and seq = 1), null)$$,
+                '42501', 'Sinh viên không xác nhận được mốc tiến độ');
 reset role;
 select test.login('C'); set role authenticated;
-select public.rpc_respond_connection(test.id('CR3'), true, null);
-select test.err($$select public.rpc_soft_delete_content('business_problem', test.id('P3'))$$, 'P0001',
-                'Không xóa bài toán đang có nhóm thực hiện');
-select public.rpc_end_connection(test.id('CR3'), 'cancelled', 'Thay đổi ưu tiên của công ty', null, null);
-select test.ok((select solve_status from public.business_problems where id = test.id('P3')) = 'open', 'T13 dừng -> bài toán về open');
+select test.err($$select public.rpc_end_connection(test.id('CR1'), 'completed', null, null, 'Mô hình lượng tử hóa', null)$$, 'P0001', 'Chưa đủ mốc thì chưa hoàn thành được');
+select test.err($$select public.rpc_complete_milestone((select id from public."ConnectionMilestone" where connection_id = test.id('CR1') and seq = 2), null)$$,
+                'P0001', 'Mốc phải xác nhận theo thứ tự');
+select public.rpc_complete_milestone((select id from public."ConnectionMilestone" where connection_id = test.id('CR1') and seq = 1), 20000000);
+select test.ok((select progress_percent from public."ConnectionProgress" where connection_id = test.id('CR1')) = 50, 'Tiến độ 50%');
+select test.err($$select public.rpc_complete_milestone((select id from public."ConnectionMilestone" where connection_id = test.id('CR1') and seq = 2), 40000000)$$,
+                '23514', 'Tổng giải ngân không vượt kinh phí bài toán');
+select public.rpc_complete_milestone((select id from public."ConnectionMilestone" where connection_id = test.id('CR1') and seq = 2), 20000000);
+select public.rpc_complete_milestone((select id from public."ConnectionMilestone" where connection_id = test.id('CR1') and seq = 3), null);
+select test.err($$select public.rpc_end_connection(test.id('CR1'), 'completed', null, null, '  ', null)$$, 'P0001', 'Hoàn thành cần tên sản phẩm bàn giao');
+select public.rpc_end_connection(test.id('CR1'), 'completed', null, null, 'Mô hình LLM lượng tử hóa 4-bit', 'Giảm 60% bộ nhớ');
+select test.ok((select status from public."ConnectionRequest" where id = test.id('CR1')) = 'completed', 'Kết nối hoàn thành');
 reset role;
+select test.ok((select solve_status from public."BusinessProblem" where id = test.id('P1')) = 'solved', 'Hoàn thành -> bài toán solved');
+select test.ok((select count(*) from public."Notification" where recipient_id = test.id('B') and type = 'connection_progress') = 3, 'Nhóm nhận thông báo từng mốc');
+
+-- dừng kết nối
 select test.login('A'); set role authenticated;
-select test.ok((select count(*) from public.v_team_engagements where team_id = test.id('TEAM_A')) = 2,
-               'Lịch sử hợp tác của nhóm có 1 hoàn thành + 1 đã dừng');
+do $$ begin perform test.remember('CR3', public.rpc_create_connection_request(jsonb_build_object(
+  'problem_id', test.id('P3'), 'applicant_type', 'team', 'team_id', test.id('TEAM_A'), 'ttl_days', 30))); end $$;
+reset role;
+select test.login('C'); set role authenticated;
+select public.rpc_respond_connection(test.id('CR3'), true, null, null);
+select test.ok((select expected_end_at::date >= current_date + 29 from public."ConnectionRequest" where id = test.id('CR3')), 'Không có ước lượng -> hạn dự kiến theo Thời hạn bài toán');
+select test.err($$select public.rpc_delete_post(test.id('P3'))$$, 'P0001', 'Không xóa bài toán đang có nhóm thực hiện');
+select test.err($$select public.rpc_end_connection(test.id('CR3'), 'cancelled', null, 'Không có lý do', null, null)$$, 'P0001', 'Dừng cần chọn lý do');
+select test.err($$select public.rpc_end_connection(test.id('CR3'), 'cancelled', test.reason('connection_rejection','other'), 'Sai ngữ cảnh', null, null)$$,
+                '23514', 'Lý do dừng phải đúng ngữ cảnh connection_cancellation');
+select public.rpc_end_connection(test.id('CR3'), 'cancelled', test.reason('connection_cancellation','company_changed_priority'), 'Đổi ưu tiên quý 4', null, null);
+reset role;
+select test.ok((select solve_status from public."BusinessProblem" where id = test.id('P3')) = 'open', 'Dừng -> bài toán mở lại');
+
+-- rút yêu cầu của chính mình
+select test.login('A'); set role authenticated;
+do $$ begin perform test.remember('CR4', public.rpc_create_connection_request(jsonb_build_object(
+  'problem_id', test.id('P3'), 'applicant_type', 'team', 'team_id', test.id('TEAM_A'), 'ttl_days', 7))); end $$;
+reset role;
+select test.login('C'); set role authenticated;
+select test.err($$select public.rpc_withdraw_connection(test.id('CR4'))$$, '42501', 'Bên nhận không "rút" được yêu cầu (phải từ chối)');
 reset role;
 
--- ---------------------------------------------------------------- Tệp đính kèm (T20)
+-- ================================================================ 10. TỆP ĐÍNH KÈM
 select test.login('A'); set role authenticated;
-insert into storage.objects (bucket_id, name, owner_id)
-values ('connection-attachments', test.id('CR1')::text || '/0001-proposal.pdf', test.id('A')::text);
-insert into public.connection_attachments (connection_id, kind, file_name, storage_path, mime_type, size_bytes, uploaded_by)
+insert into storage.objects (bucket_id, name, owner_id) values ('connection-attachments', test.id('CR1')::text || '/0001-proposal.pdf', test.id('A')::text);
+insert into public."Attachment" (connection_id, attachment_kind, file_name, storage_path, mime_type, size_bytes, uploaded_by)
 values (test.id('CR1'), 'proposal', 'proposal.pdf', test.id('CR1')::text || '/0001-proposal.pdf', 'application/pdf', 1024, test.id('A'));
-select test.err($$insert into public.connection_attachments (connection_id, kind, file_name, storage_path, size_bytes, uploaded_by)
-                 values (test.id('CR1'), 'proposal', 'big.pdf', 'x/big.pdf', 20971521, test.id('A'))$$,
-                '23514', 'T20 tệp trên 20 MB bị chặn');
-select test.err($$insert into public.connection_attachments (connection_id, kind, file_name, storage_path, size_bytes, external_url, uploaded_by)
-                 values (test.id('CR1'), 'proposal', 'a.pdf', 'x/a.pdf', 10, 'https://drive.google.com/x', test.id('A'))$$,
-                '23514', 'Chỉ chọn tệp hoặc liên kết, không cả hai');
-insert into public.connection_attachments (connection_id, kind, external_url, uploaded_by)
-values (test.id('CR1'), 'proposal', 'https://drive.google.com/proposal', test.id('A'));
+select test.err($$insert into public."Attachment" (connection_id, attachment_kind, file_name, storage_path, mime_type, size_bytes, uploaded_by)
+                   values (test.id('CR1'), 'proposal', 'virus.exe', 'x/virus.exe', 'application/x-msdownload', 10, test.id('A'))$$, '23514', 'MIME không cho phép bị chặn');
+select test.err($$insert into public."Attachment" (connection_id, attachment_kind, file_name, storage_path, mime_type, size_bytes, uploaded_by)
+                   values (test.id('CR1'), 'proposal', 'big.pdf', 'x/big.pdf', 'application/pdf', 21 * 1024 * 1024, test.id('A'))$$, '23514', 'Tệp kết nối > 20 MB bị chặn');
+select test.err($$insert into public."Attachment" (post_id, attachment_kind, file_name, storage_path, mime_type, size_bytes, uploaded_by)
+                   values (test.id('ITEM_PROJECT'), 'post_file', 'big.pdf', 'y/big.pdf', 'application/pdf', 11 * 1024 * 1024, test.id('A'))$$, '23514', 'Tệp bài đăng > 10 MB bị chặn');
+insert into public."Attachment" (connection_id, attachment_kind, external_url, uploaded_by) values (test.id('CR1'), 'deliverable', 'https://github.com/uit/llm-edge', test.id('A'));
 reset role;
 select test.login('A2'); set role authenticated;
-select test.ok((select count(*) from storage.objects where bucket_id = 'connection-attachments') = 0,
-               'T20 người ngoài kết nối không đọc được tệp đính kèm');
-select test.ok((select count(*) from public.connection_attachments) = 0, 'T20 người ngoài không thấy dòng đính kèm');
+select test.ok((select count(*) from storage.objects where bucket_id = 'connection-attachments') = 0, 'Người ngoài không đọc được tệp kết nối');
+select test.ok((select count(*) from public."Attachment" where connection_id = test.id('CR1')) = 0, 'Người ngoài không thấy dòng đính kèm');
 select test.err($$insert into storage.objects (bucket_id, name, owner_id) values ('connection-attachments', test.id('CR1')::text || '/hack.pdf', test.id('A2')::text)$$,
-                '42501', 'T20 người ngoài không tải tệp vào kết nối của người khác');
+                '42501', 'Người ngoài không tải tệp vào kết nối của người khác');
 reset role;
 select test.login('C'); set role authenticated;
-select test.ok((select count(*) from public.connection_attachments where connection_id = test.id('CR1')) = 2,
-               'Doanh nghiệp đọc được proposal đính kèm');
+select test.ok((select count(*) from public."Attachment" where connection_id = test.id('CR1')) = 2, 'Doanh nghiệp đọc được tệp/liên kết của kết nối');
 reset role;
 
--- ---------------------------------------------------------------- Hết hạn tự động (T18)
+-- ================================================================ 11. HẾT HẠN TỰ ĐỘNG (cron)
 select test.login('A'); set role authenticated;
-do $$ begin perform test.remember('CR_EXP', public.rpc_create_connection_request(test.id('P3'), test.id('TEAM_A'), null, null, 3)); end $$;
 select test.err($$select app.fn_expire_overdue()$$, '42501', 'Client không gọi được hàm cron');
 reset role;
-update public.connection_requests set created_at = now() - interval '5 days', expires_at = now() - interval '1 day'
- where id = test.id('CR_EXP');
-update public.portfolio_items set review_status = 'pending_review', review_expires_at = now() - interval '1 day',
-       reviewed_at = null, reviewed_by = null where id = test.id('ITEM_PRODUCT');
-select app.fn_expire_overdue();
-select test.ok((select status from public.connection_requests where id = test.id('CR_EXP')) = 'expired', 'T18 yêu cầu quá hạn -> expired');
-select test.ok((select count(*) from public.notifications where connection_id = test.id('CR_EXP') and type = 'connection_expired') = 1,
-               'T18 người gửi nhận thông báo hết hạn');
-select test.ok((select review_status from public.portfolio_items where id = test.id('ITEM_PRODUCT')) = 'expired', 'Bài quá hạn duyệt -> expired');
-
--- ---------------------------------------------------------------- Thông báo, dashboard, quản trị
+update public."ConnectionRequest" set created_at = now() - interval '9 days', expires_at = now() - interval '1 day' where id = test.id('CR4');
 select test.login('A'); set role authenticated;
-update public.notifications set read_at = now() where recipient_id = test.id('A');
-select test.err($$update public.notifications set title = 'sửa' where recipient_id = test.id('A')$$, '42501',
-                'Client chỉ sửa được read_at của thông báo');
-select test.ok((select count(*) from public.notifications where recipient_id <> test.id('A')) = 0, 'Chỉ đọc thông báo của mình');
+do $$ begin perform test.remember('ITEM_EXP', public.rpc_create_portfolio_item(jsonb_build_object('post_type','paper','team_id',test.id('TEAM_A'),
+  'title','Paper sẽ hết hạn duyệt','summary','Paper để kiểm thử hết hạn','description','Paper này được đặt hạn duyệt trong quá khứ để kiểm thử cron.'))); end $$;
+select public.rpc_invite_team_member(test.id('TEAM_A'), test.id('X'));
 reset role;
+update public."PostReview" set submitted_at = now() - interval '9 days', expires_at = now() - interval '1 day' where post_id = test.id('ITEM_EXP');
+update public."TeamMember" set invited_at = now() - interval '9 days', expires_at = now() - interval '1 day' where profile_id = test.id('X');
+select app.fn_expire_overdue();
+select test.ok((select status from public."ConnectionRequest" where id = test.id('CR4')) = 'expired', 'Yêu cầu quá hạn phản hồi -> expired');
+select test.ok((select review_status from public."Post" where id = test.id('ITEM_EXP')) = 'expired', 'Bài quá hạn duyệt -> expired');
+select test.ok((select membership_status from public."TeamMember" where profile_id = test.id('X')) = 'expired', 'Lời mời vào nhóm quá hạn -> expired');
+select test.ok((select count(*) from public."Notification" where connection_id = test.id('CR4') and type = 'connection_expired') = 1, 'Bên gửi nhận thông báo hết hạn');
+select test.login('A'); set role authenticated;
+select public.rpc_resubmit_post(test.id('ITEM_EXP'));
+select test.ok((select review_status from public."Post" where id = test.id('ITEM_EXP')) = 'pending_review', 'Đăng lại bài hết hạn duyệt');
+reset role;
+
+-- ================================================================ 12. DASHBOARD, THÔNG BÁO, XÓA, QUẢN TRỊ
 select test.login('L'); set role authenticated;
-select test.ok((select count(*) from public.v_connection_dashboard) = 5, 'Giảng viên thấy mọi kết nối trên dashboard');
-select test.ok((select count(*) from public.v_connection_dashboard where status = 'completed' and execution_days is not null) = 1,
-               'Dashboard tính thời gian thực hiện');
-select test.ok((select count(*) from public.status_history) > 0, 'Staff đọc được status_history');
+select test.ok((select count(*) from public."ConnectionDashboard") = 7, 'Giảng viên thấy mọi kết nối trên dashboard');
+select test.ok((select progress_percent from public."ConnectionDashboard" where id = test.id('CR1')) = 100, 'Dashboard có tiến độ 100%');
+select test.ok((select approved_problems from public."FieldInterest" where field_name = 'Trí tuệ nhân tạo') = 1, 'Thống kê lĩnh vực quan tâm');
+reset role;
+select test.login('A2'); set role authenticated;
+select test.ok((select count(*) from public."ConnectionDashboard") = 1, 'Sinh viên chỉ thấy kết nối của mình');
+reset role;
+
+select test.login('A'); set role authenticated;
+update public."Notification" set read_at = now() where recipient_id = test.id('A');
+select test.err($$update public."Notification" set title = 'sửa' where recipient_id = test.id('A')$$, '42501', 'Chỉ sửa được read_at của thông báo');
+select test.ok((select count(*) from public."Notification" where recipient_id <> test.id('A')) = 0, 'Chỉ đọc thông báo của mình');
+select public.rpc_delete_post(test.id('ITEM_PRODUCT'));
 reset role;
 select test.login('C'); set role authenticated;
-select test.ok((select count(*) from public.status_history) = 0, 'Doanh nghiệp không đọc status_history');
+select test.ok((select count(*) from public."Post" where id = test.id('ITEM_PRODUCT')) = 0, 'Bài xóa mềm biến khỏi danh mục');
 reset role;
 
 select test.login('A'); set role authenticated;
 select public.rpc_transfer_team_leader(test.id('TEAM_A'), test.id('B'));
-select test.ok((select member_role from public.team_members where team_id = test.id('TEAM_A') and profile_id = test.id('B')) = 'leader',
-               'Chuyển quyền nhóm trưởng');
-select test.err($$select public.rpc_transfer_team_leader(test.id('TEAM_A'), test.id('A'))$$, '42501', 'Cựu nhóm trưởng không còn quyền chuyển');
+select test.err($$select public.rpc_transfer_team_leader(test.id('TEAM_A'), test.id('A'))$$, '42501', 'Cựu trưởng nhóm không còn quyền chuyển');
+select public.rpc_leave_team(test.id('TEAM_A'));
+select test.ok(not app.is_team_member(test.id('TEAM_A')), 'Rời nhóm -> không còn là thành viên');
 reset role;
 
 select test.login('Q'); set role authenticated;
-select test.err($$select public.rpc_admin_set_active(test.id('Q'), false)$$, '42501', 'T17 admin không tự khóa chính mình');
+select test.err($$select public.rpc_admin_set_active(test.id('Q'), false)$$, '42501', 'Admin không tự khóa chính mình');
 select public.rpc_admin_set_active(test.id('A2'), false);
 reset role;
-select test.ok((select banned_until > now() from auth.users where id = test.id('A2')), 'T17 khóa tài khoản đặt banned_until');
+select test.ok((select banned_until > now() from auth.users where id = test.id('A2')), 'Khóa tài khoản đặt banned_until');
 select test.login('A2'); set role authenticated;
--- Ghi chú: policy bp_read/items_read cho mọi người đã đăng nhập đọc bài đã duyệt, không xét is_active.
--- Tài khoản bị khóa vẫn đọc được bài công khai cho tới khi access token hết hạn (banned_until chặn đăng nhập/refresh).
-select test.err($$insert into public.student_teams (name, created_by) values ('Nhóm của tài khoản khóa', test.id('A2'))$$, '42501',
-                'Tài khoản bị khóa không tạo được dữ liệu');
-select test.err($$select public.rpc_create_connection_request(test.id('P3'), test.id('TEAM_A2'), null, null, 7)$$, '42501',
-                'Tài khoản bị khóa không gửi được yêu cầu');
+select test.err($$insert into public."StudentTeam" (name, created_by) values ('Nhóm của tài khoản khóa', test.id('A2'))$$, '42501', 'Tài khoản bị khóa không tạo được dữ liệu');
+select test.err($$select public.rpc_create_connection_request(jsonb_build_object('problem_id',test.id('P3'),'applicant_type','team','team_id',test.id('TEAM_A2'),'ttl_days',7))$$,
+                '42501', 'Tài khoản bị khóa không gửi được yêu cầu');
 reset role;

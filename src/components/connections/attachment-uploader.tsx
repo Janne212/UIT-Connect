@@ -3,26 +3,35 @@
 import { useState, useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
-import { ATTACHMENT_BUCKET, MAX_ATTACHMENT_BYTES } from '@/lib/constants';
+import { CONNECTION_BUCKET, POST_BUCKET } from '@/lib/constants';
 import { sanitizeFileName } from '@/lib/utils';
 import { recordAttachmentAction } from '@/app/(app)/connections/actions';
 
-// Đính kèm thêm tệp vào kết nối đã có (proposal bổ sung, hoặc sản phẩm bàn giao khi hoàn thành).
-// Tệp đi thẳng từ trình duyệt lên bucket private; policy storage chỉ cho các bên của kết nối ghi.
-export function AttachmentUploader({ connectionId, kind }: { connectionId: string; kind: 'proposal' | 'deliverable' }) {
+type Kind = 'post_file' | 'proposal' | 'deliverable' | 'termination_agreement' | 'handover_photo';
+
+// Tải tệp thẳng từ trình duyệt lên bucket private rồi ghi dòng "Attachment".
+//  target 'post'       -> post-attachments/{postId}/…       (tệp minh chứng của bài đăng)
+//  target 'connection' -> connection-attachments/{connId}/… (đề xuất, bàn giao, biên bản…)
+// Giới hạn MIME/dung lượng lấy từ SystemSetting; trigger DB kiểm tra lại.
+export function AttachmentUploader({ target, targetId, kind, label, maxMb, allowedMime }: {
+  target: 'post' | 'connection'; targetId: string; kind: Kind; label: string; maxMb: number; allowedMime: string[];
+}) {
   const router = useRouter();
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
   function onUpload(file: File | undefined) {
     if (!file) return;
-    if (file.size > MAX_ATTACHMENT_BYTES) return setMessage({ ok: false, text: 'Tệp tối đa 20 MB' });
+    if (file.size > maxMb * 1024 * 1024) return setMessage({ ok: false, text: `Tệp tối đa ${maxMb} MB` });
+    if (allowedMime.length && !allowedMime.includes(file.type)) return setMessage({ ok: false, text: 'Định dạng tệp không được phép' });
     startTransition(async () => {
-      const path = `${connectionId}/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
-      const up = await createClient().storage.from(ATTACHMENT_BUCKET).upload(path, file, { contentType: file.type || undefined });
+      const path = `${targetId}/${crypto.randomUUID()}-${sanitizeFileName(file.name)}`;
+      const up = await createClient().storage.from(target === 'post' ? POST_BUCKET : CONNECTION_BUCKET)
+        .upload(path, file, { contentType: file.type });
       if (up.error) return setMessage({ ok: false, text: 'Tải tệp thất bại, hãy thử lại' });
       const res = await recordAttachmentAction({
-        connectionId, kind, storagePath: path, fileName: file.name, mimeType: file.type || undefined, sizeBytes: file.size,
+        target, targetId, kind, storagePath: path, fileName: file.name, mimeType: file.type, sizeBytes: file.size,
+        isPublic: target === 'post',
       });
       setMessage(res?.ok ? { ok: true, text: 'Đã đính kèm tệp' } : { ok: false, text: res?.error ?? 'Không lưu được tệp' });
       if (res?.ok) router.refresh();
@@ -32,8 +41,8 @@ export function AttachmentUploader({ connectionId, kind }: { connectionId: strin
   return (
     <div className="space-y-1">
       <label className="block text-sm font-medium">
-        {kind === 'proposal' ? 'Đính kèm đề xuất (tối đa 20 MB)' : 'Đính kèm sản phẩm bàn giao (tối đa 20 MB)'}
-        <input type="file" disabled={pending} onChange={(e) => onUpload(e.target.files?.[0])} className="mt-1 block text-sm" />
+        {label} (tối đa {maxMb} MB)
+        <input type="file" disabled={pending} accept={allowedMime.join(',')} onChange={(e) => onUpload(e.target.files?.[0])} className="mt-1 block text-sm" />
       </label>
       {pending && <p className="text-xs text-gray-600">Đang tải lên…</p>}
       {message && <p className={`text-xs ${message.ok ? 'text-green-700' : 'text-red-700'}`}>{message.text}</p>}

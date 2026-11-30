@@ -53,3 +53,14 @@ export function sqlNull<T>(value: T | null | undefined): T {
 export function toArray(values: FormDataEntryValue[]): string[] {
   return values.map(String).map((v) => v.trim()).filter(Boolean);
 }
+
+// "Còn N ngày" tới một ngày (giờ Việt Nam); âm = đã quá hạn
+export function daysLeft(date: string | null | undefined): number {
+  if (!date) return 0;
+  const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
+  return Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+}
+
+export function formatVnd(value: number | null | undefined): string {
+  return value == null ? '—' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
+}

@@ -22,9 +22,9 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
 
 const MENU: Record<Role, Array<[string, string]>> = {
   student: [['/dashboard', 'Trang chủ'], ['/search', 'Tìm kiếm'], ['/problems', 'Bài toán'], ['/portfolio', 'Project/Product/Paper'],
-    ['/teams', 'Nhóm của tôi'], ['/connections', 'Theo dõi kết nối'], ['/profile', 'Hồ sơ']],
+    ['/teams', 'Nhóm của tôi'], ['/my-posts', 'Bài đăng của tôi'], ['/connections', 'Theo dõi kết nối'], ['/profile', 'Hồ sơ']],
   company: [['/dashboard', 'Trang chủ'], ['/search', 'Tìm kiếm'], ['/portfolio', 'Sản phẩm sinh viên'], ['/problems', 'Bài toán'],
-    ['/company', 'Hồ sơ doanh nghiệp'], ['/connections', 'Theo dõi kết nối'], ['/profile', 'Hồ sơ']],
+    ['/company', 'Hồ sơ doanh nghiệp'], ['/my-posts', 'Bài đăng của tôi'], ['/connections', 'Theo dõi kết nối'], ['/profile', 'Hồ sơ']],
   lecturer: [['/dashboard', 'Dashboard quản lý'], ['/moderation', 'Duyệt bài đăng'], ['/connections', 'Các kết nối'],
     ['/search', 'Tìm kiếm'], ['/profile', 'Hồ sơ']],
   admin: [['/dashboard', 'Dashboard quản lý'], ['/moderation', 'Duyệt bài đăng'], ['/connections', 'Các kết nối'],
