@@ -1,0 +1,316 @@
+/**
+ * Kiểu dữ liệu dùng chung cho toàn bộ frontend.
+ * Khi có backend, chỉ cần giữ nguyên các kiểu này và thay phần thân hàm trong src/api/.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Vai trò & phiên đăng nhập                                           */
+/* ------------------------------------------------------------------ */
+
+/** student = Sinh viên | company = Doanh nghiệp | lecturer = Giảng viên */
+export type Role = 'student' | 'company' | 'lecturer'
+
+export interface Session {
+  userId: string
+  role: Role
+}
+
+export interface Account {
+  id: string
+  role: Role
+  email: string
+  /** Chỉ dùng cho dữ liệu giả. Backend thật không bao giờ trả mật khẩu về frontend. */
+  password: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Người dùng                                                          */
+/* ------------------------------------------------------------------ */
+
+export interface Achievement {
+  title: string
+  year: string
+}
+
+export interface Experience {
+  period: string
+  title: string
+  organization: string
+  description: string
+}
+
+export interface StudentSkills {
+  languages: string[]
+  tools: string[]
+  foreign: string[]
+}
+
+export interface Student {
+  id: string
+  name: string
+  /** Khoa / chuyên ngành, ví dụ "Khoa học Máy tính" */
+  faculty: string
+  /** Khóa, ví dụ "K2024" */
+  cohort: string
+  /** Mô tả ngắn (trang Chỉnh sửa hồ sơ) */
+  headline: string
+  email: string
+  phone: string
+  portfolio: string
+  github: string
+  bio: string[]
+  skills: StudentSkills
+  experiences: Experience[]
+  achievements: Achievement[]
+  avatarUrl?: string
+}
+
+export interface CompanyRepresentative {
+  name: string
+  email: string
+  phone: string
+  website: string
+}
+
+export interface CompanyDirection {
+  label: string
+  title: string
+  description: string
+}
+
+export interface Company {
+  id: string
+  name: string
+  /** Chữ viết tắt hiện trên logo, ví dụ "FPT" */
+  shortName: string
+  /** Tên pháp lý đầy đủ (trang Chỉnh sửa hồ sơ) */
+  legalName: string
+  tagline: string
+  email: string
+  phone: string
+  website: string
+  about: string[]
+  capabilities: { label: string; items: string[] }[]
+  directions: CompanyDirection[]
+  representative: CompanyRepresentative
+  partnerSince: string
+  logoUrl?: string
+}
+
+export interface Lecturer {
+  id: string
+  name: string
+  /** Chữ viết tắt trên avatar, ví dụ "LH" */
+  initials: string
+  faculty: string
+  email: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Bài đăng                                                            */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Trạng thái bài đăng (bài toán & sản phẩm):
+ * pending = Chờ duyệt | approved = Đã duyệt (công khai) | rejected = Từ chối | hidden = Đã ẩn
+ */
+export type PostStatus = 'pending' | 'approved' | 'rejected' | 'hidden'
+
+export interface ReviewInfo {
+  /** Số lần gửi duyệt */
+  submitCount: number
+  submittedAt: string
+  reviewedAt?: string
+  reviewerId?: string
+  rejectReason?: string
+  rejectNote?: string
+  /** Giảng viên cho phép tác giả sửa và gửi duyệt lại */
+  allowResubmit?: boolean
+}
+
+export interface Attachment {
+  name: string
+  size: string
+}
+
+export interface Problem {
+  id: string
+  companyId: string
+  title: string
+  /** Mô tả tóm tắt (hiện trên card) */
+  summary: string
+  /** Mô tả vấn đề (nhiều đoạn) */
+  description: string[]
+  requirements: string[]
+  expectedResults: string[]
+  benefits: { title: string; description: string }[]
+  /** Lĩnh vực, ví dụ "Trí tuệ nhân tạo" */
+  field: string
+  skills: string[]
+  tags: string[]
+  collaboration: string
+  /** Hạn nhận đề xuất (YYYY-MM-DD) */
+  deadline: string
+  teamSize: string
+  postedAt: string
+  views: number
+  status: PostStatus
+  review: ReviewInfo
+  attachments: Attachment[]
+  coverUrl?: string
+}
+
+export type ProductKind = 'project' | 'product' | 'paper'
+
+export interface ProductMetric {
+  value: string
+  label: string
+}
+
+export interface Product {
+  id: string
+  kind: ProductKind
+  /** Mã khoa, ví dụ "SE", "FIT" */
+  faculty: string
+  title: string
+  summary: string
+  description: string[]
+  highlights: string[]
+  metrics: ProductMetric[]
+  field: string
+  tech: string[]
+  /** Nhóm sở hữu */
+  groupId: string
+  /** Thành viên đứng tên (id sinh viên) */
+  authorIds: string[]
+  advisor?: string
+  githubUrl?: string
+  demoUrl?: string
+  /** Hình thức hợp tác mong muốn khi doanh nghiệp kết nối */
+  collaboration: string
+  timeline: string
+  teamSize: string
+  postedAt: string
+  views: number
+  status: PostStatus
+  review: ReviewInfo
+  attachments: Attachment[]
+  coverUrl?: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Nhóm                                                                */
+/* ------------------------------------------------------------------ */
+
+export type GroupRole = 'leader' | 'member'
+
+export interface GroupMember {
+  studentId: string
+  role: GroupRole
+  joinedAt: string
+}
+
+export interface GroupInvite {
+  studentId: string
+  invitedBy: string
+  sentAt: string
+}
+
+export interface Group {
+  id: string
+  name: string
+  description: string
+  /** Loại nhóm hiển thị dưới tên, ví dụ "Nhóm nghiên cứu học thuật" */
+  type: string
+  members: GroupMember[]
+  invites: GroupInvite[]
+  inviteCode: string
+  createdAt: string
+}
+
+/* ------------------------------------------------------------------ */
+/* Kết nối                                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Trạng thái kết nối:
+ * pending     = Chờ phản hồi (đã gửi yêu cầu, bên kia chưa trả lời)
+ * in_progress = Đang triển khai (đã chấp nhận)
+ * completed   = Đã hoàn thành
+ * rejected    = Bị từ chối
+ * withdrawn   = Người gửi đã rút yêu cầu
+ * cancelled   = Đã hủy giữa chừng
+ */
+export type ConnectionStatus =
+  'pending' | 'in_progress' | 'completed' | 'rejected' | 'withdrawn' | 'cancelled'
+
+/**
+ * Giai đoạn khi đang triển khai (theo Figma "Tiến trình"):
+ * 1 = Chờ phê duyệt proposal | 2 = Thực hiện | 3 = Kết thúc
+ */
+export type ConnectionStage = 1 | 2 | 3
+
+export interface ConnectionParty {
+  /** Bên sinh viên: cá nhân hoặc nhóm */
+  studentId?: string
+  groupId?: string
+}
+
+export interface Connection {
+  id: string
+  /** Kết nối qua bài toán (SV gửi DN) hay qua sản phẩm (DN gửi SV) */
+  target: 'problem' | 'product'
+  problemId?: string
+  productId?: string
+  companyId: string
+  student: ConnectionParty
+  /** Ai là người gửi yêu cầu */
+  initiator: Role
+  /** Người dùng cụ thể đã bấm gửi */
+  createdBy: string
+  title: string
+  /** Nội dung đề xuất (tab "Mô tả") */
+  context: string
+  proposal: string
+  resources: string[]
+  attachment?: Attachment
+  status: ConnectionStatus
+  stage: ConnectionStage
+  /** Tiến độ giai đoạn Thực hiện (0-100) */
+  progress: number
+  createdAt: string
+  updatedAt: string
+  rejectReason?: string
+  rejectNote?: string
+  cancelReason?: string
+  cancelNote?: string
+  cancelledBy?: Role
+  completion?: {
+    rating: number
+    deliverable: string
+    result: string
+    comment: string
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Thông báo                                                           */
+/* ------------------------------------------------------------------ */
+
+export type NotificationCategory = 'review' | 'connection' | 'group' | 'system'
+
+export type NotificationTone = 'success' | 'info' | 'danger' | 'warning' | 'neutral'
+
+export interface AppNotification {
+  id: string
+  userId: string
+  category: NotificationCategory
+  /** Chữ viết tắt trong ô vuông bên trái (OK, KN, NH, TC...) */
+  badge: string
+  tone: NotificationTone
+  title: string
+  body: string
+  createdAt: string
+  read: boolean
+  href?: string
+}

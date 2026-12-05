@@ -1,0 +1,79 @@
+'use client'
+
+import Link from 'next/link'
+import { useState, type FormEvent } from 'react'
+import Button from '@/components/ui/button/button'
+import FormField from '@/components/ui/formfield/formfield'
+import Icon from '@/components/ui/icon/icon'
+import TextInput from '@/components/ui/input/text'
+import { ApiError, requestPasswordReset } from '@/api/auth'
+import { useAction } from '@/hooks/use-api'
+import { isEmail } from '@/lib/validate'
+
+/** Form quên mật khẩu (Figma: 5. Quên mật khẩu) */
+export default function ForgotPasswordForm() {
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState<string>()
+  const [sent, setSent] = useState(false)
+  const action = useAction(requestPasswordReset)
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    const msg = !email.trim() ? 'Vui lòng nhập email.' : !isEmail(email) ? 'Email không hợp lệ.' : undefined
+    setError(msg)
+    if (msg) return
+    if (await action.run(email)) setSent(true)
+  }
+
+  if (sent) {
+    return (
+      <div className="rounded-card border border-line bg-white p-6 text-center shadow-card">
+        <span className="mx-auto grid size-12 place-items-center rounded-full bg-success-soft text-success">
+          <Icon name="mail" size={22} />
+        </span>
+        <h2 className="mt-4 text-subtitle">Đã gửi email khôi phục</h2>
+        <p className="mt-2 text-body text-text-2">
+          Kiểm tra hộp thư <strong className="text-text">{email}</strong> và bấm vào liên kết trong vòng 15
+          phút để đặt mật khẩu mới.
+        </p>
+        <div className="mt-5 flex justify-center gap-3">
+          <Button variant="secondary" size="sm" onClick={() => setSent(false)}>
+            Gửi lại
+          </Button>
+          <Link
+            href="/login"
+            className="inline-flex h-9 items-center rounded-control bg-brand px-4 text-small font-semibold text-white hover:bg-brand-hover"
+          >
+            Về đăng nhập
+          </Link>
+        </div>
+      </div>
+    )
+  }
+
+  const apiError = action.error as ApiError | null
+  return (
+    <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <FormField label="Email" htmlFor="email" required error={error ?? apiError?.message}>
+        <TextInput
+          id="email"
+          type="email"
+          autoComplete="email"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          invalid={!!(error ?? apiError)}
+          placeholder="24521981@gm.uit.edu.vn"
+        />
+      </FormField>
+      <Button type="submit" fullWidth disabled={action.pending}>
+        {action.pending ? 'Đang gửi…' : 'Gửi yêu cầu khôi phục'}
+      </Button>
+      <p className="text-center text-body text-text-2">
+        Chưa có tài khoản?{' '}
+        <Link href="/register/student" className="font-semibold text-brand hover:underline">
+          Đăng ký ngay
+        </Link>
+      </p>
+    </form>
+  )
+}
