@@ -9,8 +9,6 @@ export interface RadioCardProps {
   onChange: (value: string) => void
   title: ReactNode
   description?: ReactNode
-  /** brand: viền xanh dương (form) | info: nền xanh ngọc (popup) */
-  tone?: 'brand' | 'info'
   className?: string
 }
 
@@ -25,13 +23,13 @@ export default function RadioCard({
   onChange,
   title,
   description,
-  tone = 'info',
   className = '',
 }: RadioCardProps) {
-  const active = tone === 'info' ? 'border-brand bg-info-softer' : 'border-brand bg-brand-softer'
+  // Một màu duy nhất cho ô đang chọn (giống mục đang chọn trong dropdown)
+  const active = 'border-brand bg-brand-softer'
   return (
     <label
-      className={`flex cursor-pointer items-start gap-3 rounded-control border px-4 py-3 transition-colors ${
+      className={`flex cursor-pointer items-start gap-2.5 rounded-control border px-3.5 py-2.5 transition-colors ${
         checked ? active : 'border-line bg-white hover:border-line-strong'
       } ${className}`}
     >
@@ -43,17 +41,16 @@ export default function RadioCard({
         onChange={() => onChange(value)}
         className="peer sr-only"
       />
+      {/* Chấm tròn: dùng viền + bóng đổ vào trong để tâm luôn nằm chính giữa */}
       <span
         aria-hidden="true"
-        className={`mt-0.5 inline-flex size-[18px] shrink-0 items-center justify-center rounded-full border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40 ${
-          checked ? 'border-brand' : 'border-line-strong'
+        className={`mt-0.5 size-4 shrink-0 rounded-full border-[1.5px] transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40 ${
+          checked ? 'border-brand bg-brand shadow-[inset_0_0_0_3px_#fff]' : 'border-line-strong bg-white'
         }`}
-      >
-        {checked && <span className="size-2 rounded-full bg-brand" />}
-      </span>
+      />
       <span className="min-w-0">
         <span className={`block text-body font-semibold ${checked ? 'text-ink' : 'text-text'}`}>{title}</span>
-        {description && <span className="mt-0.5 block text-small text-text-3">{description}</span>}
+        {description && <span className="mt-0.5 block text-caption text-text-3">{description}</span>}
       </span>
     </label>
   )

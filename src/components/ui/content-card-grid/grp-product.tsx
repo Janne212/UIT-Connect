@@ -26,7 +26,7 @@ export default function ContentCardGrid({
           {aside && <div className="shrink-0 text-caption font-semibold text-brand">{aside}</div>}
         </div>
       )}
-      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{children}</div>
+      <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">{children}</div>
       {footer && <div className="mt-6">{footer}</div>}
     </section>
   )

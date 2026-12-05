@@ -36,7 +36,18 @@ export default function ProductCard({
 }: ProductCardProps) {
   return (
     <ContentCardShell
+      href={href}
       className={className}
+      mobileBadges={
+        <>
+          <StatusBadge tone="neutral" className="h-5 px-1.5 text-[9px]">
+            {faculty}
+          </StatusBadge>
+          <StatusBadge tone="info" className="h-5 px-1.5 text-[9px]">
+            {kindLabel}
+          </StatusBadge>
+        </>
+      }
       cover={
         <CardCover
           src={coverUrl}

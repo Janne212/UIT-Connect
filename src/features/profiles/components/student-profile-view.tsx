@@ -22,8 +22,15 @@ import ProfileTabs from './profile-tabs'
 import { LabeledTags, Paragraphs, ProfileSection, TimelineRow } from './profile-section'
 
 /** Hồ sơ sinh viên (Figma: 12. Hồ sơ sinh viên - tab Giới thiệu / Sản phẩm / empty) */
-export default function StudentProfileView({ id, tab }: { id: string; tab: 'intro' | 'products' }) {
+export default function StudentProfileView({
+  id,
+  initialTab,
+}: {
+  id: string
+  initialTab: 'intro' | 'products'
+}) {
   const { session } = useSession()
+  const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
   const { data: student, loading } = useApi(() => getStudent(id), [id])
   const groups = useApi(() => listMyGroups(id), [id])
@@ -113,6 +120,10 @@ export default function StudentProfileView({ id, tab }: { id: string; tab: 'intr
             { key: 'products', label: 'Sản phẩm', href: `${base}/products` },
           ]}
           activeKey={tab}
+          onTabChange={(k) => {
+            setTab(k as 'intro' | 'products')
+            setQuery('')
+          }}
           search={query}
           onSearchChange={tab === 'products' ? setQuery : undefined}
         >

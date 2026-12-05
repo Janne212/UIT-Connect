@@ -15,7 +15,7 @@ export interface ConfirmDialogProps {
   confirmLabel?: string
   cancelLabel?: string
   /** danger: nút xác nhận màu đỏ */
-  tone?: 'primary' | 'danger'
+  tone?: 'primary' | 'danger' | 'accent'
   loading?: boolean
 }
 
@@ -35,14 +35,14 @@ export default function ConfirmDialog({
 }: ConfirmDialogProps) {
   return (
     <Modal open={open} onClose={onClose} size="sm" hideClose>
-      <div className="pt-6 text-center">
+      <div className="pt-5 text-center">
         <h2 className="font-sans text-subtitle font-semibold text-text">{title}</h2>
-        <p className="mt-2 text-body text-text-2">{message}</p>
-        <div className="mt-6 grid grid-cols-2 gap-3">
+        <p className="mt-1.5 text-body text-text-2">{message}</p>
+        <div className="mt-5 grid grid-cols-2 gap-2.5">
           <Button variant="secondary" onClick={onClose} disabled={loading}>
             {cancelLabel}
           </Button>
-          <Button variant={tone === 'danger' ? 'danger' : 'primary'} onClick={onConfirm} disabled={loading}>
+          <Button variant={tone} onClick={onConfirm} disabled={loading}>
             {loading ? 'Đang xử lý…' : confirmLabel}
           </Button>
         </div>

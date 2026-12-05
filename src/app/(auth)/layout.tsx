@@ -7,7 +7,7 @@ export default function AuthLayout({ children }: { children: ReactNode }) {
     <PageBackground className="min-h-screen">
       <main
         id="noi-dung"
-        className="mx-auto grid min-h-screen max-w-[1440px] gap-6 p-6 lg:grid-cols-[minmax(0,520px)_1fr] lg:gap-12"
+        className="mx-auto grid min-h-screen max-w-[1440px] gap-6 p-6 lg:grid-cols-[minmax(0,500px)_1fr] lg:gap-12 lg:pb-0"
       >
         {children}
       </main>

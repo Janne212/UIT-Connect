@@ -18,11 +18,17 @@ export default function SiteHeader() {
   const navItems = nav.map((n) => ({ key: n.key, label: n.label, href: n.href }))
 
   return (
-    <div className="sticky top-0 z-30 bg-gradient-to-b from-[#eef3ff]/90 to-[#eef3ff]/0 backdrop-blur-[2px]">
+    <div className="relative z-30">
       <Header
         logoSrc="/logo.svg"
         navItems={navItems}
         activeKey={getActiveNavKey(pathname, nav)}
+        drawerLinks={[
+          { label: 'Hướng dẫn sinh viên', href: '/guides/student' },
+          { label: 'Hướng dẫn doanh nghiệp', href: '/guides/company' },
+          { label: 'Chính sách quyền riêng tư', href: '/privacy' },
+          { label: 'Điều khoản dịch vụ', href: '/terms' },
+        ]}
         rightSlot={
           session ? (
             <AccountMenu session={session} />

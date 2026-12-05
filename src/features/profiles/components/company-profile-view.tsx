@@ -17,8 +17,15 @@ import ProfileTabs from './profile-tabs'
 import { LabeledTags, Paragraphs, ProfileSection, TimelineRow } from './profile-section'
 
 /** Hồ sơ doanh nghiệp (Figma: 10. Hồ sơ doanh nghiệp - tab Giới thiệu / Bài toán / empty) */
-export default function CompanyProfileView({ id, tab }: { id: string; tab: 'intro' | 'problems' }) {
+export default function CompanyProfileView({
+  id,
+  initialTab,
+}: {
+  id: string
+  initialTab: 'intro' | 'problems'
+}) {
   const { session } = useSession()
+  const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
   const { data: company, loading } = useApi(() => getCompany(id), [id])
   const isOwner = session?.role === 'company' && session.userId === id
@@ -82,6 +89,10 @@ export default function CompanyProfileView({ id, tab }: { id: string; tab: 'intr
             { key: 'problems', label: 'Bài toán', href: `${base}/problems` },
           ]}
           activeKey={tab}
+          onTabChange={(k) => {
+            setTab(k as 'intro' | 'problems')
+            setQuery('')
+          }}
           search={query}
           onSearchChange={tab === 'problems' ? setQuery : undefined}
         >

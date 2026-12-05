@@ -22,9 +22,9 @@ export default function LegalArticle({ sections, footer, className = '' }: Legal
         <section
           key={s.id}
           id={s.id}
-          className={`scroll-mt-24 ${i > 0 ? 'mt-8 border-t border-line-2 pt-8' : ''}`}
+          className={`scroll-mt-6 ${i > 0 ? 'mt-8 border-t border-line-2 pt-8' : ''}`}
         >
-          <h2 className="text-[21px] leading-7">{s.title}</h2>
+          <h2 className="text-heading">{s.title}</h2>
           <div className="prose-uc mt-3 text-article text-text-2">{s.content}</div>
         </section>
       ))}

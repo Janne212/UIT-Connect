@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import Avatar from '@/components/ui/avatar/avatar'
+import StatusBadge from '@/components/ui/badge/status-badge'
 import Button from '@/components/ui/button/button'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
 import FormField from '@/components/ui/formfield/formfield'
@@ -18,6 +19,7 @@ import {
   acceptConnection,
   approveProposal,
   canActForStudentSide,
+  canReportProgress,
   cancelConnection,
   completeConnection,
   getDirection,
@@ -94,6 +96,7 @@ export default function ConnectionDetailModal({
   const direction = getDirection(c, session)
   const companySide = isCompanySide(c, session)
   const canActStudent = canActForStudentSide(c, session)
+  const canReport = canReportProgress(c, session)
   const canAct = companySide || canActStudent
   const status = CONNECTION_STATUS[c.status]
 
@@ -158,11 +161,12 @@ export default function ConnectionDetailModal({
         title="Chi tiết kết nối"
         size="lg"
         footer={footer}
-        bodyClassName="px-0 pb-0"
+        fixedHeight
+        bodyClassName="!px-0 !pb-0"
       >
-        <div className="flex items-start gap-3 px-6">
+        <div className="flex items-start gap-3 px-4 sm:px-5">
           <div className="min-w-0 flex-1">
-            <h3 className="font-heading text-[22px] leading-8 font-bold text-text">{c.title}</h3>
+            <h3 className="font-heading text-heading font-bold text-text">{c.title}</h3>
             <p className="mt-1 flex items-center gap-1.5 text-small font-semibold text-text">
               <Avatar
                 initials={company?.shortName}
@@ -173,19 +177,22 @@ export default function ConnectionDetailModal({
               />
               {company?.name}
             </p>
-            <p className="mt-0.5 flex flex-wrap items-center gap-2 text-small text-text-2">
+            <p className="mt-0.5 text-small text-text-2">
               {formatDate(c.createdAt)}
-              <span className="rounded-pill bg-surface px-2 py-0.5 text-caption font-semibold text-text-2">
-                {status.label}
-              </span>
               <span className="text-caption text-muted">
+                {' '}
                 · {direction === 'sent' ? 'Bạn đã gửi' : 'Bạn nhận được'}
               </span>
             </p>
           </div>
-          {menu.length > 0 && <Menu items={menu} />}
+          <div className="flex shrink-0 items-center gap-1">
+            <StatusBadge tone={status.tone} className="normal-case">
+              {status.label}
+            </StatusBadge>
+            {menu.length > 0 && <Menu items={menu} />}
+          </div>
         </div>
-        <div className="mt-3 border-b border-line px-6">
+        <div className="mt-3 border-b border-line px-4 sm:px-5">
           <TabBar
             variant="underline"
             className="border-0"
@@ -198,7 +205,7 @@ export default function ConnectionDetailModal({
           />
         </div>
 
-        <div className="px-6 py-5">
+        <div className="px-4 py-4 sm:px-5">
           {tab === 'desc' ? (
             <div className="flex flex-col gap-5">
               {(c.status === 'rejected' || c.status === 'cancelled') && (
@@ -245,7 +252,7 @@ export default function ConnectionDetailModal({
                       <Icon name="file" size={18} />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-subtitle font-medium text-text">
+                      <span className="block truncate text-body font-medium text-text">
                         {c.attachment.name}
                       </span>
                       <span className="text-small text-text-3">{c.attachment.size}</span>
@@ -279,7 +286,7 @@ export default function ConnectionDetailModal({
                     >
                       <Avatar initials={p.initials} tone={p.tone} size="lg" />
                       <span>
-                        <span className="block text-subtitle font-medium text-text">{p.name}</span>
+                        <span className="block text-body font-medium text-text">{p.name}</span>
                         <span className="block text-small text-text-3">{p.role}</span>
                       </span>
                     </li>
@@ -293,7 +300,7 @@ export default function ConnectionDetailModal({
               companyName={company?.name ?? ''}
               partyName={partyName}
               companySide={companySide}
-              canActStudent={canActStudent}
+              canReport={canReport}
               onApprove={async () => {
                 await approve.run(c.id, session)
                 toast.show('Đã phê duyệt proposal. Bắt đầu giai đoạn Thực hiện.')
@@ -419,7 +426,7 @@ export default function ConnectionDetailModal({
 function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
   return (
     <section>
-      <h4 className="font-heading text-heading font-semibold text-ink-2">
+      <h4 className="font-heading text-subtitle font-semibold text-ink-2">
         {n}. {title}
       </h4>
       <div className="mt-2 flex flex-col gap-1 text-body leading-[1.7] text-text-2">{children}</div>
@@ -436,7 +443,7 @@ function ProgressTab({
   companyName,
   partyName,
   companySide,
-  canActStudent,
+  canReport,
   onApprove,
   onRejectProposal,
   onReport,
@@ -447,7 +454,8 @@ function ProgressTab({
   companyName: string
   partyName: string
   companySide: boolean
-  canActStudent: boolean
+  /** Trưởng nhóm (hoặc sinh viên của kết nối cá nhân) mới được cập nhật tiến độ */
+  canReport: boolean
   onApprove: () => void
   onRejectProposal: () => void
   onReport: () => void
@@ -501,11 +509,11 @@ function ProgressTab({
     },
     {
       title: 'Thực hiện',
-      body: 'Thực hiện triển khai theo đề xuất đã duyệt. Nhóm cập nhật khi đạt 25%, 50%, 75% và 100% tiến độ.',
+      body: 'Thực hiện triển khai theo đề xuất đã duyệt. Trưởng nhóm (hoặc sinh viên thực hiện) cập nhật khi đạt 25%, 50%, 75% và 100% tiến độ.',
       extra: <ProgressBar value={stage > 2 ? 100 : stage === 2 ? c.progress : 0} className="mt-3" />,
       action:
         !stopped && stage <= 2 ? (
-          canActStudent && stage === 2 ? (
+          canReport && stage === 2 ? (
             <Button fullWidth onClick={onReport} disabled={busy}>
               {c.progress >= 100
                 ? 'Hoàn tất giai đoạn thực hiện'
@@ -513,7 +521,13 @@ function ProgressTab({
             </Button>
           ) : (
             <Button fullWidth disabled>
-              {stage === 2 ? 'Chờ nhóm sinh viên cập nhật tiến độ' : 'Hoàn tất giai đoạn 1'}
+              {stage !== 2
+                ? 'Hoàn tất giai đoạn 1'
+                : companySide
+                  ? c.student.groupId
+                    ? 'Chờ nhóm sinh viên cập nhật tiến độ'
+                    : 'Chờ sinh viên cập nhật tiến độ'
+                  : 'Chờ trưởng nhóm cập nhật tiến độ'}
             </Button>
           )
         ) : null,

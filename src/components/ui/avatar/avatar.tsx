@@ -35,7 +35,7 @@ const sizes: Record<AvatarSize, string> = {
   md: 'size-9 text-small',
   lg: 'size-12 text-subtitle',
   xl: 'size-16 text-heading',
-  '2xl': 'size-24 text-section sm:size-[120px] sm:text-[28px]',
+  '2xl': 'size-20 text-heading sm:size-[104px] sm:text-[24px]',
 }
 
 const tones: Record<AvatarTone, string> = {

@@ -1,11 +1,12 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
 import FormField from '@/components/ui/formfield/formfield'
+import DateInput from '@/components/ui/input/date-input'
 import Select from '@/components/ui/input/select'
 import TagInput from '@/components/ui/input/tag-input'
 import TextInput from '@/components/ui/input/text'
@@ -19,7 +20,8 @@ import { useAction, useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { hasErrors, type Errors } from '@/lib/validate'
 import type { Attachment } from '@/types'
-import { clearDraft, fakeSummarize, FormSection, loadDraft, saveDraft, UcaiHint } from './form-shared'
+import { clearDraft, FormSection, loadDraft, saveDraft } from './form-shared'
+import UcaiSummaryField from './ucai-summary-field'
 
 interface Values {
   attachments: Attachment[]
@@ -74,6 +76,8 @@ export default function ProblemForm() {
   const draftKey = `uit-connect:draft:problem:${session.userId}`
   const [v, setV] = useState<Values>(EMPTY)
   const [errors, setErrors] = useState<Errors<Field>>({})
+  const [ucaiTrigger, setUcaiTrigger] = useState(0)
+  const setSummary = useCallback((summary: string) => setV((x) => ({ ...x, summary })), [])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
   const save = useAction(async (values: Values) => {
     const input = {
@@ -127,7 +131,6 @@ export default function ProblemForm() {
   }, [editId, version])
 
   const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((x) => ({ ...x, [k]: val }))
-  const editing = editId ? read().problems.find((x) => x.id === editId) : null
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -167,19 +170,7 @@ export default function ProblemForm() {
 
   return (
     <PageContainer width="narrow">
-      <PageSectionHeader
-        title={editId ? 'Chỉnh sửa bài toán' : 'Thêm bài toán mới'}
-        description={
-          <>
-            Bài toán sau khi đăng tải sẽ ở trạng thái <em>Chờ duyệt</em> và chỉ hiển thị công khai khi được
-            giảng viên duyệt.
-            {editing &&
-              editing.status === 'approved' &&
-              ' Bài đang công khai sẽ tạm ẩn cho tới khi được duyệt lại.'}
-          </>
-        }
-        className="mb-4"
-      />
+      <PageSectionHeader title={editId ? 'Chỉnh sửa bài toán' : 'Thêm bài toán mới'} className="mb-4" />
       <form
         onSubmit={submit}
         noValidate
@@ -212,27 +203,21 @@ export default function ProblemForm() {
               rows={7}
               value={v.description}
               onChange={(e) => set('description', e.target.value)}
-              onBlur={() => !v.summary.trim() && set('summary', fakeSummarize(v.description))}
+              onBlur={() =>
+                !v.summary.trim() && v.description.trim().length >= 20 && setUcaiTrigger((n) => n + 1)
+              }
               invalid={!!errors.description}
             />
           </FormField>
-          <FormField
-            label="Mô tả tóm tắt"
-            htmlFor="summary"
-            required
+          <UcaiSummaryField
+            id="summary"
+            value={v.summary}
+            onChange={setSummary}
+            source={v.description}
+            kind="problem"
+            trigger={ucaiTrigger}
             error={errors.summary}
-            hint={<UcaiHint />}
-          >
-            <TextInput
-              id="summary"
-              inputSize="sm"
-              leftIcon="sparkles"
-              value={v.summary}
-              onChange={(e) => set('summary', e.target.value)}
-              placeholder="UCAI đang tóm tắt…"
-              invalid={!!errors.summary}
-            />
-          </FormField>
+          />
         </FormSection>
 
         <FormSection title="Phân loại và yêu cầu">
@@ -268,11 +253,11 @@ export default function ProblemForm() {
               />
             </FormField>
             <FormField label="Thời hạn" htmlFor="deadline" required error={errors.deadline}>
-              <TextInput
+              <DateInput
                 id="deadline"
-                type="date"
                 inputSize="sm"
                 value={v.deadline}
+                min={new Date().toISOString().slice(0, 10)}
                 onChange={(e) => set('deadline', e.target.value)}
                 invalid={!!errors.deadline}
               />

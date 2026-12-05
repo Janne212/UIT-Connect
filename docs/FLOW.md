@@ -70,14 +70,16 @@
 Có **hai chiều**:
 
 **a) SV → bài toán của DN**
+
 - **Điều kiện:** đăng nhập SV, bài toán đã duyệt, còn hạn, SV/nhóm chưa có yêu cầu đang mở cho bài toán này.
 - **Các bước:** `/problems/[id]` (Figma 8) → **Tạo kết nối bài toán** → popup "Chọn tư cách kết nối":
   - **Kết nối cá nhân**, hoặc
-  - **Kết nối theo nhóm** → chọn nhóm. *Chỉ Trưởng nhóm được đại diện nhóm*; nhóm mình chỉ là Thành viên bị mờ.
-  → **Gửi yêu cầu kết nối**.
+  - **Kết nối theo nhóm** → chọn nhóm. _Chỉ Trưởng nhóm được đại diện nhóm_; nhóm mình chỉ là Thành viên bị mờ.
+    → **Gửi yêu cầu kết nối**.
 - **Kết quả:** thông báo nổi "Yêu cầu kết nối đã được gửi…", nút đổi thành **Đã gửi kết nối · Xem tiến trình**. DN nhận thông báo; yêu cầu nằm ở tab **Lời mời** của DN và tab **Yêu cầu** của SV.
 
 **b) DN → sản phẩm của SV**
+
 - **Điều kiện:** đăng nhập DN, sản phẩm đã duyệt, chưa có yêu cầu đang mở.
 - **Các bước:** `/products/[id]` (Figma 9) → **Tạo kết nối sản phẩm** → xác nhận → gửi tới nhóm sở hữu sản phẩm.
 - **Kết quả:** tương tự, mọi thành viên nhóm nhận thông báo.
@@ -95,7 +97,7 @@ Có **hai chiều**:
 ## 6. Chỉnh sửa nội dung yêu cầu kết nối
 
 - **Ai:** bên gửi, khi yêu cầu còn **Chờ phản hồi**.
-- **Các bước:** mở yêu cầu → ⋮ → **Chỉnh sửa yêu cầu** → sửa *Bối cảnh & Mục tiêu hợp tác*, *Đề xuất kỹ thuật & Proposal*, *Tài nguyên & Hỗ trợ* → **Lưu thay đổi**.
+- **Các bước:** mở yêu cầu → ⋮ → **Chỉnh sửa yêu cầu** → sửa _Bối cảnh & Mục tiêu hợp tác_, _Đề xuất kỹ thuật & Proposal_, _Tài nguyên & Hỗ trợ_ → **Lưu thay đổi**.
 - **Kết quả:** nội dung tab Mô tả được cập nhật. Sau khi bên nhận đã chấp nhận thì không sửa được nữa.
 - **Code:** `features/connections/components/edit-request-modal.tsx`, `api/connections.ts → updateConnectionRequest`.
 
@@ -103,13 +105,14 @@ Có **hai chiều**:
 
 Kết nối đang triển khai đi qua 3 giai đoạn (tab **Tiến trình**, Figma 11):
 
-| Giai đoạn | Ai thao tác | Nút |
-|---|---|---|
-| 1. Chờ phê duyệt | DN | **Phê duyệt** proposal (→ giai đoạn 2) hoặc **Từ chối** (→ Đã từ chối, popup lý do) |
-| 2. Thực hiện | SV (người gửi / Trưởng nhóm) | **Báo cáo đạt 25% / 50% / 75% / 100%** → **Hoàn tất giai đoạn thực hiện** |
-| 3. Kết thúc | DN | **Hoàn tất** → popup "Hoàn thành kết nối" (Figma 14) |
+| Giai đoạn        | Ai thao tác                                                                                  | Nút                                                                                 |
+| ---------------- | -------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| 1. Chờ phê duyệt | DN                                                                                           | **Phê duyệt** proposal (→ giai đoạn 2) hoặc **Từ chối** (→ Đã từ chối, popup lý do) |
+| 2. Thực hiện     | Chỉ **Trưởng nhóm** (kết nối của nhóm) hoặc chính sinh viên đó (kết nối cá nhân). DN chỉ xem | **Báo cáo đạt 25% / 50% / 75% / 100%** → **Hoàn tất giai đoạn thực hiện**           |
+| 3. Kết thúc      | DN                                                                                           | **Hoàn tất** → popup "Hoàn thành kết nối" (Figma 14)                                |
 
-- Bên còn lại thấy nút xám ("Chờ phê duyệt", "Chờ nhóm sinh viên cập nhật tiến độ", "Chờ doanh nghiệp xác nhận hoàn tất").
+- Bên còn lại thấy nút xám: "Chờ phê duyệt", "Chờ doanh nghiệp xác nhận hoàn tất". Ở giai đoạn 2: thành viên không phải trưởng nhóm thấy "Chờ trưởng nhóm cập nhật tiến độ"; DN thấy "Chờ nhóm sinh viên cập nhật tiến độ" (hoặc "Chờ sinh viên…" nếu là kết nối cá nhân).
+- Quyền cập nhật tiến độ: `api/connections.ts → canReportProgress`.
 - **Popup Hoàn thành kết nối:** Điểm đánh giá đối tác 1–5*, Tên sản phẩm bàn giao*, Kết quả đạt được, Nhận xét về nhóm → **Kết thúc**.
 - **Kết quả:** trạng thái **Đã hoàn thành**, kết nối chuyển sang tab **Khác**, tab Mô tả hiện đánh giá; SV nhận thông báo kèm số sao.
 - **Code:** `features/connections/components/connection-detail-modal.tsx`, `complete-connection-modal.tsx`, `api/connections.ts → approveProposal / reportProgress / completeConnection`.
@@ -133,11 +136,10 @@ Add thành viên nhóm sv vào thông tin project/product/paper tương ứng
   1. Chọn **Loại nội dung**: Project / Product / Paper.
   2. Tải tệp đính kèm (JPG, PNG, PDF, ≤ 10MB/tệp).
   3. Thông tin chung: Tiêu đề*, Mô tả sản phẩm*, Mô tả tóm tắt* (UCAI tự điền câu đầu của mô tả khi rời ô mô tả, sửa lại được), Kết quả nổi bật*, Lĩnh vực*, Công nghệ sử dụng*, Link demo/GitHub/bài báo, Giảng viên hướng dẫn.
-  4. **Nhóm thực hiện**: chọn nhóm sở hữu, hoặc *Tạo nhóm mới cho sản phẩm này* (người tạo là Trưởng nhóm).
-  5. **Thêm thành viên nhóm** → popup chọn thành viên đứng tên: thành viên sẵn có của nhóm + tìm sinh viên khác. Người tạo luôn được chọn.
-  6. **Đăng tải** (hoặc **Lưu nháp** → thông báo "Bài đăng đã được lưu vào nháp", mở lại form sẽ tự điền).
-- **Kết quả:** sản phẩm ở trạng thái **Chờ duyệt**, hiện trong Quản lý bài đăng; sinh viên được chọn mà chưa thuộc nhóm sẽ nhận **lời mời vào nhóm**. Chỉ hiện công khai sau khi GV duyệt (luồng 16).
-- **Code:** `features/management/components/product-form.tsx`, `product-members-modal.tsx`, `api/products.ts → createProduct`.
+  4. **Nhóm thực hiện**: chỉ chọn được nhóm mình là **Trưởng nhóm**. Chưa có nhóm thì form hiện thông báo kèm nút **Tạo nhóm**.
+  5. **Đăng tải** (hoặc **Lưu nháp** → thông báo "Bài đăng đã được lưu vào nháp", mở lại form sẽ tự điền).
+- **Kết quả:** sản phẩm ở trạng thái **Chờ duyệt**, hiện trong Quản lý bài đăng; tác giả là các thành viên hiện tại của nhóm (thêm thành viên thì làm ở trang **Nhóm**). Chỉ hiện công khai sau khi GV duyệt (luồng 16).
+- **Code:** `features/management/components/product-form.tsx`, `api/products.ts → createProduct`.
 
 ## 10. Thêm bài toán/vấn đề của doanh nghiệp
 
@@ -163,6 +165,7 @@ Add thành viên nhóm sv vào thông tin project/product/paper tương ứng
 ## 13. Publish lại
 
 Có ba trường hợp:
+
 - **Bài bị từ chối, không cần sửa:** ⋮ → **Gửi duyệt lại** → về **Chờ duyệt**, số lần gửi +1, GV nhận thông báo. (Chỉ có khi GV tick "Cho phép tác giả chỉnh sửa và gửi duyệt lại".)
 - **Bài bị từ chối, cần sửa:** ⋮ → **Xem lý do từ chối** / **Chỉnh sửa & gửi lại** → sửa trong form → **Lưu & gửi duyệt** → **Chờ duyệt**, lần gửi +1.
 - **Bài đã ẩn:** ⋮ → **Hiển thị lại** → **Đã duyệt** ngay, không cần duyệt lại (nội dung không đổi).
@@ -197,26 +200,26 @@ Có ba trường hợp:
 
 ## Các luồng phụ khác
 
-| Luồng | Ai | Nơi | Ghi chú |
-|---|---|---|---|
-| Tạo nhóm | SV | `/groups` → **Tạo nhóm mới** | Nhập tên + mô tả ngay trong danh sách → **Tạo nhóm**. Người tạo là Trưởng nhóm. |
-| Mời thành viên | Trưởng nhóm | Popup Chi tiết nhóm → tab **Mời tham gia** | Tìm theo tên/email → **Mời**; hoặc gửi liên kết mời. **Thu hồi** lời mời đang chờ. |
-| Nhận lời mời | SV | `/groups?tab=invites` | **Đồng ý** → thành viên; **Từ chối** → xoá lời mời. |
-| Gắn sản phẩm vào nhóm | Trưởng nhóm | Popup Chi tiết nhóm → tab **Sản phẩm** | **Thêm** sản phẩm của thành viên vào nhóm. |
-| Rời nhóm | Thành viên | Popup Chi tiết nhóm → ⋮ → **Rời nhóm** | Trưởng nhóm không rời được khi nhóm còn người khác. |
-| Chỉnh sửa hồ sơ | SV / DN | `/settings/student`, `/settings/company` | Đổi ảnh (≤ 1MB), thông tin, kỹ năng (thêm/xoá thẻ), thành tích, kinh nghiệm, đại diện kết nối. |
-| Xem thông báo | Cả 3 | `/notifications` | Tab theo loại (khác nhau theo vai trò), nhóm Hôm nay / Tuần này / Trước đó. Bấm để đánh dấu đã đọc và mở trang liên quan. |
-| Xem hồ sơ người khác | Mọi người | `/profiles/student/[id]`, `/profiles/company/[id]`, `/groups/[id]` | Hồ sơ của mình có thêm nút Thêm bài / Chỉnh sửa hồ sơ. |
+| Luồng                 | Ai          | Nơi                                                                | Ghi chú                                                                                                                   |
+| --------------------- | ----------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- |
+| Tạo nhóm              | SV          | `/groups` → **Tạo nhóm mới**                                       | Nhập tên + mô tả ngay trong danh sách → **Tạo nhóm**. Người tạo là Trưởng nhóm.                                           |
+| Mời thành viên        | Trưởng nhóm | Popup Chi tiết nhóm → tab **Mời tham gia**                         | Tìm theo tên/email → **Mời**; hoặc gửi liên kết mời. **Thu hồi** lời mời đang chờ.                                        |
+| Nhận lời mời          | SV          | `/groups?tab=invites`                                              | **Đồng ý** → thành viên; **Từ chối** → xoá lời mời.                                                                       |
+| Gắn sản phẩm vào nhóm | Trưởng nhóm | Popup Chi tiết nhóm → tab **Sản phẩm**                             | **Thêm** sản phẩm của thành viên vào nhóm.                                                                                |
+| Rời nhóm              | Thành viên  | Popup Chi tiết nhóm → ⋮ → **Rời nhóm**                             | Trưởng nhóm không rời được khi nhóm còn người khác.                                                                       |
+| Chỉnh sửa hồ sơ       | SV / DN     | `/settings/student`, `/settings/company`                           | Đổi ảnh (≤ 1MB), thông tin, kỹ năng (thêm/xoá thẻ), thành tích, kinh nghiệm, đại diện kết nối.                            |
+| Xem thông báo         | Cả 3        | `/notifications`                                                   | Tab theo loại (khác nhau theo vai trò), nhóm Hôm nay / Tuần này / Trước đó. Bấm để đánh dấu đã đọc và mở trang liên quan. |
+| Xem hồ sơ người khác  | Mọi người   | `/profiles/student/[id]`, `/profiles/company/[id]`, `/groups/[id]` | Hồ sơ của mình có thêm nút Thêm bài / Chỉnh sửa hồ sơ.                                                                    |
 
 ## Bảng phân quyền route
 
-| Route | Khách | SV | DN | GV |
-|---|:-:|:-:|:-:|:-:|
-| `/`, `/problems`, `/products` và trang chi tiết | ✓ | ✓ | ✓ | ✓ |
-| `/profiles/*/[id]`, `/groups/[id]`, `/guides/*`, `/privacy`, `/terms` | ✓ | ✓ | ✓ | ✓ |
-| `/login`, `/register/*`, `/forgot-password` | ✓ | → trang chính | → trang chính | → trang chính |
-| `/profiles/student`, `/groups`, `/forms/product`, `/manage/student-posts`, `/settings/student` | → login | ✓ | → `/products` | → `/review` |
-| `/profiles/company`, `/forms/problem`, `/manage/company-posts`, `/settings/company` | → login | → `/problems` | ✓ | → `/review` |
-| `/connections` | → login | ✓ | ✓ | → `/review` |
-| `/review` | → login | → `/problems` | → `/products` | ✓ |
-| `/notifications` | → login | ✓ | ✓ | ✓ |
+| Route                                                                                          |  Khách  |      SV       |      DN       |      GV       |
+| ---------------------------------------------------------------------------------------------- | :-----: | :-----------: | :-----------: | :-----------: |
+| `/`, `/problems`, `/products` và trang chi tiết                                                |    ✓    |       ✓       |       ✓       |       ✓       |
+| `/profiles/*/[id]`, `/groups/[id]`, `/guides/*`, `/privacy`, `/terms`                          |    ✓    |       ✓       |       ✓       |       ✓       |
+| `/login`, `/register/*`, `/forgot-password`                                                    |    ✓    | → trang chính | → trang chính | → trang chính |
+| `/profiles/student`, `/groups`, `/forms/product`, `/manage/student-posts`, `/settings/student` | → login |       ✓       | → `/products` |  → `/review`  |
+| `/profiles/company`, `/forms/problem`, `/manage/company-posts`, `/settings/company`            | → login | → `/problems` |       ✓       |  → `/review`  |
+| `/connections`                                                                                 | → login |       ✓       |       ✓       |  → `/review`  |
+| `/review`                                                                                      | → login | → `/problems` | → `/products` |       ✓       |
+| `/notifications`                                                                               | → login |       ✓       |       ✓       |       ✓       |

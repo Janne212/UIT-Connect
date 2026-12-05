@@ -1,10 +1,14 @@
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import PageContainer from '@/components/shared/page-container/page-container'
 import ActivityStepCard from '@/components/ui/activity-step-card/activity-step-card'
 import AchievementCard from '@/components/ui/card/achievement'
 import FacultyCard from '@/components/ui/card/faculty'
 import TestimonialCard from '@/components/ui/card/testimonial'
 import ProjectShowcaseCard from '@/components/ui/content-card/project-showcase'
+import Carousel from '@/components/ui/carousel/carousel'
 import Icon from '@/components/ui/icon/icon'
+import Marquee from '@/components/ui/marquee/marquee'
 import PlatformStats from '@/components/ui/stats-grp/platform'
 import {
   ACHIEVEMENTS,
@@ -14,79 +18,76 @@ import {
   PLATFORM_STATS,
   SHOWCASE_PROJECTS,
   TESTIMONIALS,
+  PARTNERS,
 } from '@/constants/home'
 import { HeroActions, JoinBanner } from '@/features/home/components/home-cta'
 import LatestPosts from '@/features/home/components/latest-posts'
+import HeroSlider from '@/features/home/components/hero-slider'
 import PartnerStrip from '@/features/home/components/partner-strip'
 
 /** Trang giới thiệu (Figma: 1. Trang giới thiệu (Khách)) */
+/** Chỉ dùng logo khi file đã có trong public/, chưa có thì hiện chữ viết tắt */
+function partnersWithLogos() {
+  return PARTNERS.map((p) => ({
+    ...p,
+    logoUrl: p.logoUrl && existsSync(path.join(process.cwd(), 'public', p.logoUrl)) ? p.logoUrl : undefined,
+  }))
+}
+
 export default function HomePage() {
   return (
     <PageContainer className="flex flex-col gap-20">
-      {/* ---- Hero ---- */}
-      <section className="relative">
-        <div className="grid items-stretch gap-6 rounded-[28px] bg-white/90 p-8 shadow-card lg:grid-cols-[1fr_1fr] lg:p-12">
-          <div className="flex flex-col justify-center">
-            <span className="self-start rounded-pill bg-brand-soft px-3 py-1 text-micro font-bold tracking-wide text-brand uppercase">
-              {HERO.eyebrow}
-            </span>
-            <h1 className="mt-8 text-[36px] leading-[46px] sm:text-hero sm:leading-[68px]">
-              {HERO.lines.map((l) => (
-                <span key={l} className="block">
-                  {l}
-                </span>
-              ))}
-            </h1>
-            <p className="mt-6 max-w-[460px] text-subtitle font-normal text-text-2">{HERO.description}</p>
-            <HeroActions />
-          </div>
-          <div className="relative min-h-[260px] overflow-hidden rounded-card border border-brand/50 bg-cover-placeholder">
-            {/* Khung trình chiếu (Figma để trống, chờ ảnh thật) */}
-            <div className="absolute inset-6 flex flex-col justify-end gap-3">
-              <div className="w-3/4 rounded-card bg-white/90 p-4 shadow-pop">
-                <p className="text-caption font-semibold text-brand">Kết nối mới</p>
-                <p className="mt-1 text-body font-semibold text-ink">FPT Software × Nhóm NestTech</p>
-                <p className="text-caption text-text-3">Tối ưu hệ thống gợi ý sản phẩm</p>
-              </div>
-              <div className="ml-auto w-2/3 rounded-card bg-white/90 p-4 shadow-pop">
-                <p className="flex items-center gap-1.5 text-caption font-semibold text-success">
-                  <Icon name="check-circle" size={14} /> Hoàn thành
-                </p>
-                <p className="mt-1 text-body font-semibold text-ink">Recall@20 tăng 18%</p>
-              </div>
-            </div>
-            <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5">
-              <span className="h-1.5 w-4 rounded-pill bg-white" />
-              <span className="size-1.5 rounded-full bg-white/60" />
-              <span className="size-1.5 rounded-full bg-white/60" />
-            </div>
+      {/* ---- Hero: khung trắng hình chữ L, số liệu nằm dưới khung ảnh (giống Figma) ---- */}
+      <section className="grid gap-x-0 lg:grid-cols-2 lg:grid-rows-[auto_auto]">
+        <div className="flex flex-col justify-center rounded-t-[24px] bg-white/90 p-6 shadow-card sm:p-10 lg:row-span-2 lg:rounded-l-[24px] lg:rounded-tr-none lg:rounded-br-[24px] lg:pr-6">
+          <span className="inline-flex h-[25px] items-center self-start rounded-[12px] bg-[#aae4fe] px-3 text-[11px] leading-none font-bold tracking-[0.4px] whitespace-nowrap text-brand uppercase">
+            {HERO.eyebrow}
+          </span>
+          <h1 className="mt-6 text-[30px] leading-[40px] sm:text-hero sm:leading-[56px]">
+            {HERO.lines.map((l) => (
+              <span key={l} className="block">
+                {l}
+              </span>
+            ))}
+          </h1>
+          <p className="mt-5 max-w-[440px] text-subtitle font-normal text-text-2">{HERO.description}</p>
+          <HeroActions />
+        </div>
+        <div className="bg-white/90 px-6 pb-6 shadow-card sm:px-10 lg:rounded-tr-[24px] lg:rounded-br-[24px] lg:p-6 lg:shadow-[8px_-4px_16px_rgba(29,78,216,0.04)]">
+          <div className="aspect-[16/10] lg:aspect-auto lg:h-[300px]">
+            <HeroSlider />
           </div>
         </div>
-        <div className="mt-6 lg:ml-[52%]">
+        <div className="relative rounded-b-[24px] bg-white/90 px-6 pt-2 pb-6 shadow-card sm:px-10 lg:rounded-none lg:bg-transparent lg:pt-6 lg:pr-2 lg:pb-0 lg:pl-6 lg:shadow-none">
+          {/* Góc bo lõm nơi khung chữ và khung ảnh gặp nhau (giống Figma) */}
+          <span
+            aria-hidden
+            className="pointer-events-none absolute top-0 left-0 hidden size-6 bg-[radial-gradient(circle_at_100%_100%,transparent_23.5px,rgb(255_255_255/0.9)_24px)] lg:block"
+          />
           <PlatformStats items={PLATFORM_STATS} />
         </div>
       </section>
 
       {/* ---- Đối tác ---- */}
       <section id="tin-tuc">
-        <h2 className="mb-8 text-section">Doanh nghiệp đã hợp tác với UIT</h2>
-        <PartnerStrip />
+        <h2 className="mb-6 text-section">Doanh nghiệp đã hợp tác với UIT</h2>
+        <PartnerStrip partners={partnersWithLogos()} />
       </section>
 
       {/* ---- Dự án đã hoàn thành ---- */}
-      <section>
-        <h2 className="mb-6 text-section">Dự án hợp tác đã hoàn thành</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-          {SHOWCASE_PROJECTS.map((p) => (
-            <ProjectShowcaseCard key={p.title} {...p} />
-          ))}
-        </div>
-      </section>
+      <Carousel
+        label="Dự án hợp tác đã hoàn thành"
+        title={<h2 className="text-section">Dự án hợp tác đã hoàn thành</h2>}
+      >
+        {SHOWCASE_PROJECTS.map((p) => (
+          <ProjectShowcaseCard key={p.title} {...p} />
+        ))}
+      </Carousel>
 
       {/* ---- Nhận xét ---- */}
       <section>
         <h2 className="mb-6 text-section">Doanh nghiệp nói gì về sinh viên UIT?</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
           {TESTIMONIALS.map((t) => (
             <TestimonialCard key={t.name} {...t} />
           ))}
@@ -95,22 +96,21 @@ export default function HomePage() {
 
       {/* ---- Năng lực sinh viên ---- */}
       <section className="-mx-4 rounded-[28px] bg-gradient-to-br from-brand-softer via-white/60 to-[#e6faf4] px-4 py-14 sm:-mx-8 sm:px-8">
-        <span className="rounded-pill bg-brand-soft px-3 py-1 text-micro font-bold tracking-wide text-brand uppercase">
-          Năng lực sinh viên UIT
-        </span>
-        <h2 className="mt-4 mb-6 text-section">Thành tích đã ghi nhận</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+        <h2 className="mb-6 text-section">Thành tích đã ghi nhận</h2>
+        <Marquee label="Thành tích đã ghi nhận" duration={60}>
           {ACHIEVEMENTS.map((a) => (
-            <AchievementCard key={a.title} {...a} />
+            <div key={a.title} className="w-[300px] sm:w-[340px]">
+              <AchievementCard {...a} />
+            </div>
           ))}
-        </div>
+        </Marquee>
 
         <h2 className="mt-16 mb-6 text-section">Năng lực theo từng khoa</h2>
         <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
           {FACULTIES.map((f) => (
             <FacultyCard key={f.code} {...f} />
           ))}
-          <div className="flex flex-col justify-center rounded-card border border-line bg-brand-softer p-6">
+          <div className="card-hover flex flex-col justify-center rounded-card border border-line bg-brand-softer p-6">
             <p className="font-heading text-title font-bold text-brand">340+</p>
             <p className="mt-1 text-body text-text-2">sản phẩm đã qua vòng duyệt của giảng viên</p>
           </div>
@@ -120,12 +120,12 @@ export default function HomePage() {
       {/* ---- Cách hoạt động ---- */}
       <section id="cach-hoat-dong" className="scroll-mt-24">
         <h2 className="mb-6 text-section">Cách hoạt động</h2>
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] lg:items-center lg:gap-3">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-[1fr_auto_1fr_auto_1fr_auto_1fr] lg:gap-3">
           {HOW_IT_WORKS.map((s, i) => (
             <div key={s.title} className="contents">
               <ActivityStepCard step={i + 1} {...s} />
               {i < HOW_IT_WORKS.length - 1 && (
-                <Icon name="arrow-right" size={20} className="hidden text-brand lg:block" />
+                <Icon name="arrow-right" size={20} className="hidden self-center text-brand lg:block" />
               )}
             </div>
           ))}

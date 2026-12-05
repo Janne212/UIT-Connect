@@ -20,7 +20,7 @@ export default function FacultyCard({
   countClass = 'text-brand',
 }: FacultyCardProps) {
   return (
-    <article className="flex h-full flex-col rounded-card border border-line bg-white p-5 shadow-card">
+    <article className="card-hover flex h-full flex-col rounded-card border border-line bg-white p-5 shadow-card">
       <Avatar initials={code} name={name} shape="rounded" size="md" tone={tone} />
       <h3 className="mt-4 text-subtitle">{name}</h3>
       <p className="mt-1 flex-1 text-body text-text-3">{description}</p>

@@ -1,4 +1,5 @@
 import type { Group } from '@/types'
+import { normalize } from '@/lib/format'
 import { ApiError } from './auth'
 import { delay, newId, read, todayISO, write } from './mock/db'
 import { pushNotification } from './notifications'
@@ -29,9 +30,17 @@ export function isLeader(group: Group, studentId: string) {
   return group.members.some((m) => m.studentId === studentId && m.role === 'leader')
 }
 
-/** Tạo nhóm: người tạo là Trưởng nhóm */
+/** Tên nhóm đã có người dùng chưa (không phân biệt hoa thường, dấu) */
+export function isGroupNameTaken(name: string) {
+  const n = normalize(name.trim())
+  return !!n && read().groups.some((g) => normalize(g.name) === n)
+}
+
+/** Tạo nhóm: người tạo là Trưởng nhóm. Tên nhóm không được trùng. */
 export async function createGroup(studentId: string, name: string, description: string) {
   if (!name.trim()) throw new ApiError('Vui lòng nhập tên nhóm.', 'name')
+  if (isGroupNameTaken(name))
+    throw new ApiError(`Tên nhóm “${name.trim()}” đã tồn tại, vui lòng chọn tên khác.`, 'name')
   const id = newId('g')
   write((db) => {
     db.groups.unshift({

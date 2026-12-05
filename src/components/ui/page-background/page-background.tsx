@@ -7,6 +7,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
  * Tái tạo đúng công thức shader "Soft mesh and rings" trong Figma
  * (các màn hình đều dùng chung một bộ thông số, nên đã đặt làm mặc định).
  *
+ * Nền vẽ theo kích thước MÀN HÌNH (không theo chiều cao trang) và đứng yên khi cuộn,
+ * nên mọi trang có cùng độ dày, khoảng cách vân; đổi trang hay đổi form không bị nhảy.
+ *
  * Cách dùng:
  *   <PageBackground className="min-h-screen">...nội dung trang...</PageBackground>
  */
@@ -62,19 +65,15 @@ interface Props {
 
 export default function PageBackground({ className = '', children, config, showRings = true }: Props) {
   const cfg: PageBackgroundConfig = { ...FIGMA_BACKGROUND, ...config }
-  const wrapRef = useRef<HTMLDivElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const [size, setSize] = useState({ w: 0, h: 0 })
 
-  // Theo dõi kích thước khung để vẽ lại khi đổi cỡ màn hình
+  // Kích thước màn hình (vẽ lại khi đổi cỡ cửa sổ)
   useEffect(() => {
-    const el = wrapRef.current
-    if (!el) return
-    const update = () => setSize({ w: el.clientWidth, h: el.clientHeight })
+    const update = () => setSize({ w: document.documentElement.clientWidth, h: window.innerHeight })
     update()
-    const ro = new ResizeObserver(update)
-    ro.observe(el)
-    return () => ro.disconnect()
+    window.addEventListener('resize', update)
+    return () => window.removeEventListener('resize', update)
   }, [])
 
   // Vẽ lớp mesh theo từng điểm ảnh (cùng công thức với shader), độ phân giải thấp vì nền rất mờ
@@ -140,10 +139,10 @@ export default function PageBackground({ className = '', children, config, showR
   const [rr, rg, rb] = ring.color.map((v) => Math.round(v * 255))
 
   return (
-    <div ref={wrapRef} className={`relative overflow-hidden ${className}`}>
-      <canvas ref={canvasRef} aria-hidden className="pointer-events-none absolute inset-0 h-full w-full" />
+    <div className={`relative bg-[#f4f7ff] ${className}`}>
+      <canvas ref={canvasRef} aria-hidden className="pointer-events-none fixed inset-0 h-lvh w-full" />
       {rings.length > 0 && (
-        <svg aria-hidden width={size.w} height={size.h} className="pointer-events-none absolute inset-0">
+        <svg aria-hidden width={size.w} height={size.h} className="pointer-events-none fixed inset-0">
           {rings.map((r, i) => (
             <circle
               key={i}

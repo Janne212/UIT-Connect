@@ -30,15 +30,21 @@ export default function ProfileHero({
 }: ProfileHeroProps) {
   return (
     <section
-      className={`flex flex-col gap-6 rounded-card border border-line bg-white px-6 py-8 shadow-card sm:flex-row sm:items-center sm:px-12 sm:py-10 ${className}`}
+      className={`flex flex-col items-center gap-4 rounded-card border border-line bg-white px-5 py-6 text-center shadow-card sm:flex-row sm:items-center sm:gap-6 sm:px-10 sm:py-8 sm:text-left ${className}`}
     >
       <ProfileMedia name={name} initials={initials} src={avatarSrc} tone={avatarTone} shape={avatarShape} />
       <div className="min-w-0 flex-1">
-        <h1 className="text-title">{name}</h1>
+        <h1 className="text-title max-sm:text-[22px] max-sm:leading-8">{name}</h1>
         {subtitle && <p className="mt-1 text-body text-text">{subtitle}</p>}
-        {actions && <div className="mt-5 flex flex-wrap gap-3">{actions}</div>}
+        {actions && (
+          <div className="mt-4 flex justify-center gap-2 sm:justify-start sm:gap-3 [&>*]:max-sm:h-8 [&>*]:max-sm:px-3 [&>*]:max-sm:text-caption">
+            {actions}
+          </div>
+        )}
       </div>
-      {contacts.length > 0 && <ProfileContact items={contacts} className="sm:min-w-56" />}
+      {contacts.length > 0 && (
+        <ProfileContact items={contacts} className="self-stretch text-left sm:min-w-52 sm:self-auto" />
+      )}
     </section>
   )
 }

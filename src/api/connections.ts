@@ -27,6 +27,17 @@ export function canActForStudentSide(c: Connection, s: Session) {
   return !!g?.members.some((m) => m.studentId === s.userId && m.role === 'leader')
 }
 
+/**
+ * Ai được cập nhật tiến độ: kết nối của nhóm -> chỉ Trưởng nhóm; kết nối cá nhân -> chính sinh viên đó.
+ * Doanh nghiệp chỉ xem.
+ */
+export function canReportProgress(c: Connection, s: Session) {
+  if (s.role !== 'student') return false
+  if (!c.student.groupId) return c.student.studentId === s.userId
+  const g = read().groups.find((x) => x.id === c.student.groupId)
+  return !!g?.members.some((m) => m.studentId === s.userId && m.role === 'leader')
+}
+
 export function isParticipant(c: Connection, s: Session) {
   return isCompanySide(c, s) || isStudentSide(c, s)
 }
@@ -341,6 +352,7 @@ export async function approveProposal(id: string, session: Session) {
 export async function reportProgress(id: string, session: Session) {
   mutate(id, session, (c, db) => {
     if (c.status !== 'in_progress' || c.stage !== 2) return
+    if (!canReportProgress(c, session)) throw new ApiError('Chỉ Trưởng nhóm được cập nhật tiến độ.')
     if (c.progress >= 100) {
       c.stage = 3
       notifyOtherSide(

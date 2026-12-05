@@ -73,13 +73,20 @@ export default function GroupDetailModal({
   }
 
   return (
-    <Modal open={!!groupId} onClose={onClose} title="Chi tiết nhóm" size="lg" bodyClassName="px-0 pb-0">
-      <div className="flex items-start gap-4 px-6 pt-2">
-        <span className="grid size-[72px] shrink-0 place-items-center rounded-card border border-brand-soft bg-brand-softer text-brand">
-          <Icon name="bot" size={32} strokeWidth={1.8} />
+    <Modal
+      open={!!groupId}
+      onClose={onClose}
+      title="Chi tiết nhóm"
+      size="lg"
+      fixedHeight
+      bodyClassName="!px-0 !pb-0"
+    >
+      <div className="flex items-start gap-3.5 px-4 pt-1 sm:px-5">
+        <span className="grid size-14 shrink-0 place-items-center rounded-card border border-brand-soft bg-brand-softer text-brand">
+          <Icon name="bot" size={26} strokeWidth={1.8} />
         </span>
         <div className="min-w-0 flex-1">
-          <p className="font-heading text-[22px] leading-8 font-bold text-ink">{group.name}</p>
+          <p className="font-heading text-heading font-bold text-ink">{group.name}</p>
           <p className="text-body text-text-2">{group.type}</p>
           <p className="text-body font-medium text-brand">{group.members.length} thành viên</p>
         </div>
@@ -96,7 +103,7 @@ export default function GroupDetailModal({
           ]}
         />
       </div>
-      <div className="mt-4 border-b border-line px-6">
+      <div className="mt-3 border-b border-line px-4 sm:px-5">
         <TabBar
           variant="underline"
           className="border-0"
@@ -110,7 +117,7 @@ export default function GroupDetailModal({
         />
       </div>
 
-      <div className="px-6 py-5">
+      <div className="px-4 py-4 sm:px-5">
         <SearchInput
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -143,7 +150,7 @@ export default function GroupDetailModal({
                       >
                         <Avatar name={s?.name} size="md" />
                         <span>
-                          <span className="block text-subtitle font-medium text-text">{s?.name}</span>
+                          <span className="block text-body font-medium text-text">{s?.name}</span>
                           <span className="block text-micro font-bold text-brand uppercase">Sinh viên</span>
                         </span>
                       </Link>
@@ -153,7 +160,9 @@ export default function GroupDetailModal({
                         {m.role === 'leader' ? 'Trưởng nhóm' : 'Thành viên'}
                       </StatusBadge>
                     </td>
-                    <td className="py-3 text-right text-body text-text-3">{timeAgo(m.joinedAt)}</td>
+                    <td className="py-3 pl-2 text-right text-caption whitespace-nowrap text-text-3">
+                      {timeAgo(m.joinedAt)}
+                    </td>
                   </tr>
                 ))}
             </tbody>
@@ -168,10 +177,7 @@ export default function GroupDetailModal({
                   <li className="px-3 py-2 text-small text-text-3">Không tìm thấy sinh viên phù hợp.</li>
                 ) : (
                   candidates.data!.map((s) => (
-                    <li
-                      key={s.id}
-                      className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 hover:bg-surface-2"
-                    >
+                    <li key={s.id} className="flex items-center justify-between gap-3 rounded-lg px-3 py-2">
                       <span className="flex items-center gap-3">
                         <Avatar name={s.name} size="sm" />
                         <span className="text-body text-text">
@@ -245,7 +251,7 @@ export default function GroupDetailModal({
                         <span className="flex items-center gap-3">
                           <Avatar name={s?.name} size="md" />
                           <span>
-                            <span className="block text-subtitle font-medium text-text">{s?.name}</span>
+                            <span className="block text-body font-medium text-text">{s?.name}</span>
                             <span className="block text-caption text-text-3">
                               Đã gửi: {timeAgo(inv.sentAt)}
                             </span>

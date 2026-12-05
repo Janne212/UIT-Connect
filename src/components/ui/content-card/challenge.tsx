@@ -54,8 +54,22 @@ export default function ChallengeCard({
 
   return (
     <ContentCardShell
+      href={href}
       className={className}
       muted={expired}
+      mobileBadges={
+        <>
+          <StatusBadge tone={expired ? 'neutral' : 'info'} className="h-5 px-1.5 text-[9px]">
+            {field}
+          </StatusBadge>
+          <StatusBadge
+            tone={state === 'open' ? 'warning' : state === 'connected' ? 'info' : 'neutral'}
+            className="h-5 px-1.5 text-[9px]"
+          >
+            {state === 'open' ? `Còn ${daysLeft} ngày` : state === 'connected' ? 'Đã kết nối' : 'Đã hết hạn'}
+          </StatusBadge>
+        </>
+      }
       cover={
         <CardCover
           src={coverUrl}

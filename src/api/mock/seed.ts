@@ -967,3 +967,280 @@ export const notifications: AppNotification[] = [
     read: true,
   },
 ]
+
+/* ------------------------------------------------------------------ */
+/* Dữ liệu bổ sung (để các danh sách có nhiều trang)                    */
+/* ------------------------------------------------------------------ */
+
+const extraProblems: [string, string, string, string, string[], string][] = [
+  [
+    'p-ocr',
+    'c-vng',
+    'Trích xuất thông tin từ hóa đơn scan',
+    'Dữ liệu & Phân tích',
+    ['OCR', 'Python', 'Data'],
+    'Pipeline OCR kết hợp hậu xử lý để giảm thời gian nhập liệu kế toán.',
+  ],
+  [
+    'p-voice',
+    'c-zalo',
+    'Nhận dạng giọng nói tiếng Việt cho tổng đài',
+    'Trí tuệ nhân tạo',
+    ['NLP', 'Speech', 'PyTorch'],
+    'Chuyển giọng nói cuộc gọi thành văn bản, hỗ trợ phương ngữ ba miền.',
+  ],
+  [
+    'p-churn',
+    'c-mbb',
+    'Dự đoán khách hàng rời bỏ dịch vụ',
+    'Dữ liệu & Phân tích',
+    ['Machine Learning', 'Data'],
+    'Mô hình cảnh báo sớm khách hàng có nguy cơ ngừng sử dụng ứng dụng ngân hàng.',
+  ],
+  [
+    'p-iot-farm',
+    'c-tma',
+    'Giám sát nông trại thông minh bằng IoT',
+    'Hệ nhúng & IoT',
+    ['IoT', 'Mobile'],
+    'Cảm biến độ ẩm, nhiệt độ gửi dữ liệu về ứng dụng di động theo thời gian thực.',
+  ],
+  [
+    'p-pentest',
+    'c-kms',
+    'Tự động hóa kiểm thử bảo mật ứng dụng web',
+    'An toàn thông tin',
+    ['Security', 'Web'],
+    'Công cụ quét lỗ hổng phổ biến và xuất báo cáo theo chuẩn OWASP.',
+  ],
+  [
+    'p-face',
+    'c-technova',
+    'Xác thực khuôn mặt chống giả mạo',
+    'Thị giác máy tính',
+    ['Computer Vision', 'Mobile'],
+    'Phát hiện ảnh chụp lại, video phát lại khi xác thực eKYC.',
+  ],
+  [
+    'p-dashboard',
+    'c-vng',
+    'Dashboard theo dõi chỉ số người dùng game',
+    'Web / Mobile',
+    ['React', 'Data', 'Web'],
+    'Trang quản trị hiển thị chỉ số DAU, MAU và tỷ lệ giữ chân theo thời gian thực.',
+  ],
+  [
+    'p-route',
+    'c-tma',
+    'Tối ưu lịch trình xe đưa đón nhân viên',
+    'Dữ liệu & Phân tích',
+    ['Python', 'Data'],
+    'Sắp xếp tuyến xe theo địa chỉ nhân viên để giảm quãng đường và chi phí.',
+  ],
+  [
+    'p-chatbot-hr',
+    'c-mbb',
+    'Trợ lý nhân sự trả lời câu hỏi nội bộ',
+    'Trí tuệ nhân tạo',
+    ['NLP', 'Web'],
+    'Chatbot trả lời quy định nghỉ phép, phúc lợi dựa trên sổ tay nhân viên.',
+  ],
+]
+
+extraProblems.forEach(([id, companyId, title, field, tags, summary], i) =>
+  problems.push(
+    problem(id, companyId, title, {
+      field,
+      tags,
+      skills: tags.slice(0, 2),
+      summary,
+      postedAt: `2026-${String(8 + (i % 4)).padStart(2, '0')}-${String(10 + i).padStart(2, '0')}`,
+      deadline: `2027-0${1 + (i % 5)}-${String(12 + i).padStart(2, '0')}`,
+      views: 300 + i * 47,
+      review: approved('2026-09-01'),
+    }),
+  ),
+)
+
+const extraProducts: [string, string, string, Product['kind'], string, string[], string, string[]][] = [
+  [
+    'pr-parking',
+    'g-pioneers',
+    'Ứng dụng tìm chỗ gửi xe quanh trường',
+    'product',
+    'SE',
+    ['Mobile', 'Flutter', 'Maps'],
+    'Bản đồ chỗ gửi xe còn trống, đặt chỗ trước và thanh toán trong ứng dụng.',
+    ['s-huy', 's-mai'],
+  ],
+  [
+    'pr-plag',
+    'g-askuit',
+    'Phát hiện đạo văn trong báo cáo tiếng Việt',
+    'paper',
+    'CS',
+    ['NLP', 'Transformer'],
+    'So khớp ngữ nghĩa giữa các đoạn văn, phát hiện diễn đạt lại.',
+    ['s-binh', 's-minhc'],
+  ],
+  [
+    'pr-lab',
+    'g-k16',
+    'Hệ thống đặt lịch phòng thí nghiệm',
+    'project',
+    'IS',
+    ['Web', 'React', 'Node.js'],
+    'Sinh viên đặt lịch dùng phòng lab, giảng viên duyệt và thống kê tần suất.',
+    ['s-duy', 's-an'],
+  ],
+  [
+    'pr-traffic',
+    'g-horizon',
+    'Đếm lưu lượng xe từ camera giao thông',
+    'project',
+    'CS',
+    ['Computer Vision', 'YOLO'],
+    'Nhận diện và đếm xe theo làn từ video camera, xuất báo cáo theo giờ.',
+    ['s-tunganh', 's-tung'],
+  ],
+  [
+    'pr-ids',
+    'g-fintech',
+    'Phát hiện xâm nhập mạng bằng học sâu',
+    'paper',
+    'NC',
+    ['Security', 'Deep Learning'],
+    'Mô hình phát hiện tấn công trên tập dữ liệu CIC-IDS với độ chính xác cao.',
+    ['s-van', 's-tung'],
+  ],
+  [
+    'pr-cv-review',
+    'g-edubot',
+    'Chấm điểm CV tự động cho sinh viên',
+    'product',
+    'IS',
+    ['NLP', 'Web'],
+    'Phân tích CV, gợi ý cải thiện theo vị trí ứng tuyển.',
+    ['s-van', 's-binh'],
+  ],
+  [
+    'pr-iot-room',
+    'g-pioneers',
+    'Điều khiển thiết bị phòng học qua IoT',
+    'project',
+    'CE',
+    ['IoT', 'ESP32', 'MQTT'],
+    'Bật tắt đèn, quạt và đo nhiệt độ phòng học từ xa.',
+    ['s-huy'],
+  ],
+]
+
+extraProducts.forEach(([id, groupId, title, kind, faculty, tech, summary, authorIds], i) =>
+  products.push(
+    product(id, groupId, title, {
+      kind,
+      faculty,
+      tech,
+      summary,
+      authorIds,
+      postedAt: `2026-${String(8 + (i % 4)).padStart(2, '0')}-${String(5 + i * 2).padStart(2, '0')}`,
+      views: 200 + i * 61,
+    }),
+  ),
+)
+
+// Thêm bài toán của FPT cho trang Quản lý bài đăng
+;[
+  ['p-fpt-hr', 'Xây dựng hệ thống chấm công bằng nhận diện khuôn mặt', 'Thị giác máy tính'],
+  ['p-fpt-doc', 'Tóm tắt tài liệu kỹ thuật bằng mô hình ngôn ngữ', 'Trí tuệ nhân tạo'],
+  ['p-fpt-test', 'Sinh dữ liệu kiểm thử tự động cho ứng dụng di động', 'Web / Mobile'],
+].forEach(([id, title, field], i) =>
+  problems.push(
+    problem(id, 'c-fpt', title, {
+      field,
+      summary: 'Bài toán nội bộ cần nhóm sinh viên nghiên cứu và làm bản thử nghiệm.',
+      postedAt: `2026-11-${String(2 + i).padStart(2, '0')}`,
+      deadline: `2027-03-${String(10 + i).padStart(2, '0')}`,
+      review: approved('2026-11-05'),
+    }),
+  ),
+)
+
+// Thêm nhóm cho sinh viên Hoài
+;[
+  ['g-data', 'Data Science Club UIT', 'CLB khoa học dữ liệu, tổ chức cuộc thi Kaggle nội bộ.'],
+  ['g-hack', 'Hackathon 2026 Team', 'Đội thi Hackathon chuyển đổi số TP.HCM 2026.'],
+  ['g-research', 'Nhóm nghiên cứu Thị giác máy tính', 'Nghiên cứu phát hiện đối tượng trong ảnh y tế.'],
+  ['g-mobile', 'Mobile Dev Squad', 'Phát triển ứng dụng di động phục vụ sinh viên.'],
+].forEach(([id, name, description], i) =>
+  groups.push({
+    id,
+    name,
+    description,
+    type: 'Nhóm dự án',
+    members: [
+      { studentId: i % 2 ? 's-hoai' : 's-van', role: 'leader', joinedAt: '2026-10-01' },
+      { studentId: i % 2 ? 's-van' : 's-hoai', role: 'member', joinedAt: '2026-10-03' },
+      { studentId: 's-minhanh', role: 'member', joinedAt: '2026-10-05' },
+    ],
+    invites: [],
+    inviteCode: `UIT-${id.toUpperCase()}-${10 + i}`,
+    createdAt: '2026-10-01',
+  }),
+)
+
+// Thêm kết nối cho FPT và Hoài
+;[
+  ['cn-x1', 'Dashboard theo dõi chỉ số người dùng game', 'p-agile', 'g-pioneers', 'in_progress', 2, 75],
+  ['cn-x2', 'Trích xuất thông tin từ hóa đơn scan', 'p-siem', 'g-k16', 'rejected', 1, 0],
+  ['cn-x3', 'Hệ thống chấm công bằng nhận diện khuôn mặt', 'p-fpt-hr', 'g-horizon', 'pending', 1, 0],
+  [
+    'cn-x4',
+    'Tóm tắt tài liệu kỹ thuật bằng mô hình ngôn ngữ',
+    'p-fpt-doc',
+    'g-nesttech',
+    'completed',
+    3,
+    100,
+  ],
+].forEach(([id, title, problemId, groupId, status, stage, progress]) =>
+  connections.push(
+    connection(id as string, {
+      title: title as string,
+      problemId: problemId as string,
+      student: { groupId: groupId as string },
+      status: status as Connection['status'],
+      stage: stage as Connection['stage'],
+      progress: progress as number,
+      createdAt: '2026-11-10',
+      updatedAt: '2026-11-18',
+      rejectReason: status === 'rejected' ? 'Nguồn lực / thời gian hiện tại chưa phù hợp' : undefined,
+      completion:
+        status === 'completed'
+          ? { rating: 4, deliverable: 'Bản thử nghiệm v1', result: '', comment: '' }
+          : undefined,
+    }),
+  ),
+)
+
+// Thêm thông báo cũ cho Hoài
+for (let i = 0; i < 8; i++) {
+  notifications.push({
+    id: `n-old-${i}`,
+    userId: 's-hoai',
+    category: (['review', 'connection', 'group', 'system'] as const)[i % 4],
+    badge: ['OK', 'KN', 'NH', 'HT'][i % 4],
+    tone: (['success', 'info', 'info', 'neutral'] as const)[i % 4],
+    title: ['Bài đăng đã được duyệt', 'Cập nhật tiến độ kết nối', 'Thành viên mới', 'Bảo trì hệ thống'][
+      i % 4
+    ],
+    body: [
+      'Sản phẩm của nhóm đã hiển thị công khai.',
+      'Kết nối đã đạt 50% tiến độ.',
+      'Lê Minh Anh đã tham gia nhóm NestTech.',
+      'Hệ thống bảo trì từ 22:00 đến 23:00 thứ Bảy.',
+    ][i % 4],
+    createdAt: `2026-11-${String(10 + i).padStart(2, '0')}T09:00:00`,
+    read: true,
+  })
+}

@@ -12,6 +12,7 @@ import ListPanel from '@/components/ui/list-panel/list-panel'
 import type { MenuItem } from '@/components/ui/menu/menu'
 import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
 import Modal from '@/components/ui/modal/modal'
+import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import ManagementStats from '@/components/ui/stats-grp/management'
@@ -162,12 +163,14 @@ export default function PostsManager() {
       <PageSectionHeader
         title="Quản lý bài đăng"
         action={
-          <LinkButton href={isCompany ? '/forms/problem' : '/forms/product'} variant="accent">
-            {isCompany ? 'Thêm bài toán mới' : 'Thêm sản phẩm mới'}
-          </LinkButton>
+          <AddButton
+            href={isCompany ? '/forms/problem' : '/forms/product'}
+            label={isCompany ? 'Thêm bài toán mới' : 'Thêm sản phẩm mới'}
+          />
         }
       />
       <ManagementStats
+        className="max-sm:hidden"
         items={[
           {
             value: stats.total,
@@ -210,7 +213,6 @@ export default function PostsManager() {
         footer={
           paged.total > 0 && (
             <Pagination
-              className="!p-0"
               page={paged.page}
               totalPages={paged.totalPages}
               onPageChange={setPage}
