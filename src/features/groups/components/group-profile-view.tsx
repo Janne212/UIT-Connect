@@ -1,0 +1,105 @@
+'use client'
+
+import { useState } from 'react'
+import PageContainer from '@/components/shared/page-container/page-container'
+import MemberCard from '@/components/ui/card/member'
+import ContentCardGrid from '@/components/ui/content-card-grid/grp-product'
+import EmptyState from '@/components/ui/empty-state/empty-state'
+import MemberCarouselControls from '@/components/ui/member-carousel-controls/member-carousel-controls'
+import GroupProfileHero from '@/components/ui/pagehero/grp-profile'
+import Pagination from '@/components/ui/pagination/pagination'
+import { getGroup } from '@/api/groups'
+import { listProductsByGroup } from '@/api/products'
+import { getStudentSync } from '@/api/users'
+import { useApi } from '@/hooks/use-api'
+import { paginate } from '@/lib/format'
+import DetailSkeleton from '@/features/marketplace/components/detail-skeleton'
+import ProductCardItem from '@/features/marketplace/components/product-card-item'
+
+const MEMBERS_PER_PAGE = 4
+const PRODUCTS_PER_PAGE = 6
+
+/** Hồ sơ nhóm công khai (Figma: 14. Hồ sơ nhóm) */
+export default function GroupProfileView({ id }: { id: string }) {
+  const { data: group, loading } = useApi(() => getGroup(id), [id])
+  const products = useApi(() => listProductsByGroup(id), [id])
+  const [memberPage, setMemberPage] = useState(1)
+  const [productPage, setProductPage] = useState(1)
+
+  if (loading && group === undefined) return <DetailSkeleton />
+  if (!group) {
+    return (
+      <PageContainer>
+        <EmptyState
+          variant="card"
+          title="Không tìm thấy nhóm"
+          description="Nhóm không tồn tại hoặc đã giải tán."
+        />
+      </PageContainer>
+    )
+  }
+
+  const members = paginate(group.members, memberPage, MEMBERS_PER_PAGE)
+  const prods = paginate(products.data ?? [], productPage, PRODUCTS_PER_PAGE)
+  const short = group.name.replace(/^Nhóm\s+/i, '')
+
+  return (
+    <PageContainer className="flex flex-col gap-8">
+      <GroupProfileHero
+        name={group.name}
+        memberCount={group.members.length}
+        description={group.description}
+      />
+      <section>
+        <div className="mb-4 flex items-end justify-between">
+          <h2 className="text-heading">Thành viên nhóm</h2>
+          <span className="text-caption font-semibold text-brand">{group.members.length} thành viên</span>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {members.items.map((m) => (
+            <MemberCard
+              key={m.studentId}
+              name={getStudentSync(m.studentId)?.name ?? m.studentId}
+              roleLabel={m.role === 'leader' ? 'Nhóm trưởng' : 'Thành viên'}
+              href={`/profiles/student/${m.studentId}`}
+            />
+          ))}
+        </div>
+        <MemberCarouselControls
+          className="mt-5"
+          page={members.page}
+          totalPages={members.totalPages}
+          onChange={setMemberPage}
+        />
+      </section>
+      <ContentCardGrid
+        title={`Các sản phẩm của ${short}`}
+        aside={`${prods.total} sản phẩm`}
+        footer={
+          prods.total > 0 && (
+            <Pagination
+              page={prods.page}
+              totalPages={prods.totalPages}
+              onPageChange={setProductPage}
+              totalItems={prods.total}
+              pageSize={PRODUCTS_PER_PAGE}
+              itemLabel="sản phẩm"
+            />
+          )
+        }
+      >
+        {prods.total === 0 ? (
+          <div className="col-span-full">
+            <EmptyState
+              variant="card"
+              title="Chưa có sản phẩm nào"
+              description="Nhóm chưa có sản phẩm được công khai."
+            />
+          </div>
+        ) : (
+          prods.items.map((p) => <ProductCardItem key={p.id} product={p} />)
+        )}
+      </ContentCardGrid>
+    </PageContainer>
+  )
+}

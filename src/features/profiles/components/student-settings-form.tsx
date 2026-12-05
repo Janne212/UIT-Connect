@@ -1,0 +1,324 @@
+'use client'
+
+import { useEffect, useState, type FormEvent } from 'react'
+import { useRouter } from 'next/navigation'
+import PageContainer from '@/components/shared/page-container/page-container'
+import Button from '@/components/ui/button/button'
+import EditableTagList from '@/components/ui/edit-profile-panel/editable-tag-list'
+import FormField from '@/components/ui/formfield/formfield'
+import Icon from '@/components/ui/icon/icon'
+import TextInput from '@/components/ui/input/text'
+import Textarea from '@/components/ui/input/textarea'
+import PageSectionHeader from '@/components/ui/pagehero/section'
+import ProfileSidebarCard, { SidebarAchievement } from '@/components/ui/card/profile-sidebar'
+import { useToast } from '@/components/ui/toast/toast'
+import { getStudentSync, updateStudent } from '@/api/users'
+import { useAction, useDbVersion } from '@/hooks/use-api'
+import { useRequiredSession } from '@/hooks/use-session'
+import { hasErrors, isEmail, isPhone, type Errors } from '@/lib/validate'
+import type { Achievement, Experience, Student } from '@/types'
+import { AvatarPicker, SettingsCard, SettingsLayout } from './settings-shared'
+
+type Field = 'name' | 'email' | 'phone'
+
+/** Chỉnh sửa hồ sơ sinh viên (Figma: 13. Chỉnh sửa hồ sơ (SV)) */
+export default function StudentSettingsForm() {
+  const session = useRequiredSession()
+  const router = useRouter()
+  const toast = useToast()
+  const version = useDbVersion()
+  const [form, setForm] = useState<Student | null>(null)
+  const [newAch, setNewAch] = useState<Achievement>({ title: '', year: '' })
+  const [newExp, setNewExp] = useState<Experience>({
+    period: '',
+    title: '',
+    organization: '',
+    description: '',
+  })
+  const [errors, setErrors] = useState<Errors<Field>>({})
+  const save = useAction(updateStudent)
+
+  // Nạp dữ liệu hiện tại (kể cả sau khi dữ liệu localStorage được nạp)
+  useEffect(() => {
+    if (!form || version <= 1) setForm(structuredClone(getStudentSync(session.userId)))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session.userId, version])
+
+  if (!form) return null
+  const set = <K extends keyof Student>(k: K, v: Student[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
+
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    const next: Errors<Field> = {
+      name: !form.name.trim() ? 'Vui lòng nhập họ và tên.' : undefined,
+      email: !isEmail(form.email) ? 'Email không hợp lệ.' : undefined,
+      phone: !isPhone(form.phone) ? 'Số điện thoại không hợp lệ.' : undefined,
+    }
+    setErrors(next)
+    if (hasErrors(next)) return
+    const achievements = newAch.title.trim() ? [...form.achievements, newAch] : form.achievements
+    const experiences = newExp.title.trim() ? [...form.experiences, newExp] : form.experiences
+    const res = await save.run(session.userId, { ...form, achievements, experiences })
+    if (res) {
+      toast.show('Đã lưu thông tin hồ sơ.')
+      router.push(`/profiles/student/${session.userId}`)
+    }
+  }
+
+  return (
+    <PageContainer>
+      <PageSectionHeader title="Thông tin tài khoản" className="mb-8" />
+      <form onSubmit={submit} noValidate>
+        <SettingsLayout
+          aside={
+            <>
+              <AvatarPicker
+                name={form.name}
+                src={form.avatarUrl}
+                tone="brand"
+                onChange={(url) => set('avatarUrl', url)}
+                onError={(m) => toast.show(m, 'danger')}
+              />
+              <ProfileSidebarCard title="Thành tích & Giải thưởng" className="w-full">
+                <ul className="flex flex-col gap-4">
+                  {form.achievements.map((a, i) => (
+                    <li key={i} className="group flex items-start justify-between gap-2">
+                      <SidebarAchievement {...a} />
+                      <button
+                        type="button"
+                        aria-label={`Xoá ${a.title}`}
+                        onClick={() =>
+                          set(
+                            'achievements',
+                            form.achievements.filter((_, j) => j !== i),
+                          )
+                        }
+                        className="rounded p-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-danger focus:opacity-100"
+                      >
+                        <Icon name="x" size={14} />
+                      </button>
+                    </li>
+                  ))}
+                  <li className="flex gap-3">
+                    <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft/60 text-accent-text/60">
+                      <Icon name="award" size={13} />
+                    </span>
+                    <span className="flex flex-1 flex-col">
+                      <input
+                        value={newAch.title}
+                        onChange={(e) => setNewAch((a) => ({ ...a, title: e.target.value }))}
+                        placeholder="Thêm thành tích"
+                        aria-label="Tên thành tích mới"
+                        className="bg-transparent text-body text-text outline-none placeholder:text-text-3"
+                      />
+                      <input
+                        value={newAch.year}
+                        onChange={(e) => setNewAch((a) => ({ ...a, year: e.target.value }))}
+                        placeholder="Thêm năm"
+                        aria-label="Năm đạt thành tích"
+                        className="bg-transparent text-caption text-text outline-none placeholder:text-muted"
+                      />
+                    </span>
+                  </li>
+                </ul>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!newAch.title.trim()) return
+                    set('achievements', [...form.achievements, newAch])
+                    setNewAch({ title: '', year: '' })
+                  }}
+                  className="mt-4 flex items-center gap-3 text-body font-medium text-text hover:text-brand"
+                >
+                  <Icon name="plus" size={16} /> Thêm thành tích
+                </button>
+              </ProfileSidebarCard>
+            </>
+          }
+        >
+          <SettingsCard
+            title="Thông tin sinh viên"
+            footer={
+              <>
+                <Button variant="outline" onClick={() => router.back()}>
+                  Hủy
+                </Button>
+                <Button type="submit" disabled={save.pending}>
+                  {save.pending ? 'Đang lưu…' : 'Lưu thông tin'}
+                </Button>
+              </>
+            }
+          >
+            <FormField label="Họ và tên" htmlFor="name" error={errors.name}>
+              <TextInput
+                id="name"
+                inputSize="sm"
+                value={form.name}
+                onChange={(e) => set('name', e.target.value)}
+                invalid={!!errors.name}
+              />
+            </FormField>
+            <FormField label="Mô tả ngắn" htmlFor="headline">
+              <TextInput
+                id="headline"
+                inputSize="sm"
+                value={form.headline}
+                onChange={(e) => set('headline', e.target.value)}
+              />
+            </FormField>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <FormField label="Email" htmlFor="email" error={errors.email}>
+                <TextInput
+                  id="email"
+                  inputSize="sm"
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => set('email', e.target.value)}
+                  invalid={!!errors.email}
+                  placeholder="email@gmail.com"
+                />
+              </FormField>
+              <FormField label="Số điện thoại" htmlFor="phone" error={errors.phone}>
+                <TextInput
+                  id="phone"
+                  inputSize="sm"
+                  value={form.phone}
+                  onChange={(e) => set('phone', e.target.value)}
+                  invalid={!!errors.phone}
+                  placeholder="+84"
+                />
+              </FormField>
+              <FormField label="Github" htmlFor="github">
+                <TextInput
+                  id="github"
+                  inputSize="sm"
+                  value={form.github}
+                  onChange={(e) => set('github', e.target.value)}
+                  placeholder="Link Github (nếu có)"
+                />
+              </FormField>
+              <FormField label="Portfolio" htmlFor="portfolio">
+                <TextInput
+                  id="portfolio"
+                  inputSize="sm"
+                  value={form.portfolio}
+                  onChange={(e) => set('portfolio', e.target.value)}
+                  placeholder="Link portfolio (nếu có)"
+                />
+              </FormField>
+            </div>
+            <FormField label="Giới thiệu" htmlFor="bio">
+              <Textarea
+                id="bio"
+                rows={6}
+                value={form.bio.join('\n\n')}
+                onChange={(e) =>
+                  set(
+                    'bio',
+                    e.target.value
+                      .split(/\n{2,}/)
+                      .map((p) => p.trim())
+                      .filter(Boolean),
+                  )
+                }
+                placeholder="Tóm tắt định hướng nghiên cứu và phát triển ứng dụng của bạn."
+              />
+            </FormField>
+            <div>
+              <p className="mb-3 text-caption font-semibold text-text-2">Kỹ năng</p>
+              <div className="flex flex-col gap-4">
+                <EditableTagList
+                  label="Ngôn ngữ lập trình"
+                  value={form.skills.languages}
+                  onChange={(v) => set('skills', { ...form.skills, languages: v })}
+                />
+                <EditableTagList
+                  label="Công nghệ & Kỹ thuật"
+                  value={form.skills.tools}
+                  onChange={(v) => set('skills', { ...form.skills, tools: v })}
+                />
+                <EditableTagList
+                  label="Ngoại ngữ"
+                  value={form.skills.foreign}
+                  onChange={(v) => set('skills', { ...form.skills, foreign: v })}
+                />
+              </div>
+            </div>
+            <div>
+              <p className="mb-1 text-caption font-semibold text-text-2">Kinh nghiệm & Hoạt động</p>
+              {form.experiences.map((x, i) => (
+                <div
+                  key={i}
+                  className="group grid gap-2 border-t border-line-2 py-4 sm:grid-cols-[130px_minmax(0,1fr)_auto] sm:gap-6"
+                >
+                  <p className="text-caption font-bold text-text-strong uppercase">{x.period}</p>
+                  <div>
+                    <p className="font-heading text-subtitle font-semibold text-ink">{x.title}</p>
+                    <p className="text-small text-text-2">{x.organization}</p>
+                    <p className="mt-2 text-small leading-6 text-text-3">{x.description}</p>
+                  </div>
+                  <button
+                    type="button"
+                    aria-label={`Xoá ${x.title}`}
+                    onClick={() =>
+                      set(
+                        'experiences',
+                        form.experiences.filter((_, j) => j !== i),
+                      )
+                    }
+                    className="self-start rounded p-1 text-muted hover:text-danger"
+                  >
+                    <Icon name="trash" size={16} />
+                  </button>
+                </div>
+              ))}
+              <div className="grid gap-2 border-t border-line-2 py-4 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-6">
+                <input
+                  value={newExp.period}
+                  onChange={(e) => setNewExp((x) => ({ ...x, period: e.target.value }))}
+                  placeholder="Thêm thời gian"
+                  aria-label="Thời gian hoạt động mới"
+                  className="h-7 bg-transparent text-caption font-bold text-text outline-none placeholder:font-semibold placeholder:text-muted"
+                />
+                <div className="flex flex-col gap-1">
+                  <input
+                    value={newExp.title}
+                    onChange={(e) => setNewExp((x) => ({ ...x, title: e.target.value }))}
+                    placeholder="Tên hoạt động"
+                    aria-label="Tên hoạt động mới"
+                    className="bg-transparent font-heading text-subtitle font-semibold text-ink outline-none placeholder:text-text-3"
+                  />
+                  <input
+                    value={newExp.organization}
+                    onChange={(e) => setNewExp((x) => ({ ...x, organization: e.target.value }))}
+                    placeholder="Tên đơn vị"
+                    aria-label="Đơn vị"
+                    className="bg-transparent text-small text-text outline-none placeholder:text-muted"
+                  />
+                  <input
+                    value={newExp.description}
+                    onChange={(e) => setNewExp((x) => ({ ...x, description: e.target.value }))}
+                    placeholder="Mô tả ngắn"
+                    aria-label="Mô tả hoạt động"
+                    className="bg-transparent text-small text-text outline-none placeholder:text-muted"
+                  />
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (!newExp.title.trim()) return
+                  set('experiences', [...form.experiences, newExp])
+                  setNewExp({ period: '', title: '', organization: '', description: '' })
+                }}
+                className="flex items-center gap-3 text-body font-medium text-text hover:text-brand"
+              >
+                <Icon name="plus" size={16} /> Thêm hoạt động mới
+              </button>
+            </div>
+          </SettingsCard>
+        </SettingsLayout>
+      </form>
+    </PageContainer>
+  )
+}
