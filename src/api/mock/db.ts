@@ -32,7 +32,7 @@ export interface MockDB {
   notifications: AppNotification[]
 }
 
-const STORAGE_KEY = 'uit-connect:mock-db:v1'
+const STORAGE_KEY = 'uit-connect:mock-db:v2'
 
 function createSeed(): MockDB {
   // structuredClone để không sửa trực tiếp vào seed

@@ -125,6 +125,7 @@ export default function ReviewView() {
     <PageContainer className="flex flex-col gap-6">
       <PageSectionHeader title="Duyệt bài đăng" />
       <ManagementStats
+        className="max-sm:hidden"
         items={[
           {
             value: stats.pending,
@@ -172,7 +173,6 @@ export default function ReviewView() {
         footer={
           paged.total > 0 && (
             <Pagination
-              className="!p-0"
               page={paged.page}
               totalPages={paged.totalPages}
               onPageChange={setPage}

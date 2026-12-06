@@ -13,8 +13,6 @@ export interface PageSectionHeaderProps {
 
 /**
  * Đầu trang: tiêu đề + mô tả + nút hành động.
- * (Trước đây file này chứa thanh tab hồ sơ; phần đó đã chuyển sang
- *  features/profiles/components/profile-tabs.tsx)
  */
 export default function PageSectionHeader({
   title,
@@ -24,9 +22,13 @@ export default function PageSectionHeader({
   className = '',
 }: PageSectionHeaderProps) {
   return (
-    <div className={`flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between ${className}`}>
+    <div className={`flex items-center justify-between gap-3 sm:items-end ${className}`}>
       <div className="min-w-0">
-        <h1 className={size === 'display' ? 'text-display' : 'text-title'}>{title}</h1>
+        <h1
+          className={`max-sm:text-[24px] max-sm:leading-8 ${size === 'display' ? 'text-display' : 'text-title'}`}
+        >
+          {title}
+        </h1>
         {description && <p className="mt-1.5 text-body text-text-2">{description}</p>}
       </div>
       {action && <div className="flex shrink-0 items-center gap-3">{action}</div>}

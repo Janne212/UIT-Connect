@@ -46,12 +46,11 @@ export default function ConnectProblemModal({ open, onClose, problemId, session 
     <Modal
       open={open}
       onClose={onClose}
-      title={<span className="font-heading text-[22px] font-bold text-ink">Chọn tư cách kết nối</span>}
+      title="Chọn tư cách kết nối"
       size="md"
-      className="max-w-[560px]"
       footer={
         <>
-          <Button variant="outline" onClick={onClose} className="min-w-[90px]">
+          <Button variant="secondary" onClick={onClose} className="min-w-[90px]">
             Hủy
           </Button>
           <Button

@@ -2,7 +2,7 @@
 
 import EmptyState from '@/components/ui/empty-state/empty-state'
 import FilterPanel from '@/components/ui/filter-panel/active'
-import LinkButton from '@/components/ui/button/link-button'
+import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import PageContainer from '@/components/shared/page-container/page-container'
@@ -10,7 +10,6 @@ import { listProducts, type ProductFilters } from '@/api/products'
 import { can } from '@/constants/roles'
 import {
   FIELD_OPTIONS,
-  FIELDS,
   PAGE_SIZE,
   PRODUCT_KIND_OPTIONS,
   SKILL_OPTIONS,
@@ -33,7 +32,7 @@ const SELECTS = [
 /** Trang Danh sách sản phẩm (Figma: 7) */
 export default function ProductListView() {
   const { session } = useSession()
-  const f = useMarketplaceFilters({ field: '', skill: '', kind: '', sort: 'newest' })
+  const f = useMarketplaceFilters({ field: '', skill: '', kind: '', sort: '' })
   const { data, loading } = useApi(
     () =>
       listProducts({
@@ -42,18 +41,22 @@ export default function ProductListView() {
         skill: f.applied.skill,
         kind: f.applied.kind as ProductFilters['kind'],
         sort: (f.applied.sort || 'newest') as ProductFilters['sort'],
-        fields: f.chips,
       }),
-    [f.applied, f.chips],
+    [f.applied],
   )
   const paged = paginate(data ?? [], f.page, PAGE_SIZE)
 
   const appliedLabels = [
+    f.applied.query && { key: 'query', label: `“${f.applied.query}”` },
     f.applied.field && { key: 'field', label: f.applied.field },
     f.applied.skill && { key: 'skill', label: f.applied.skill },
     f.applied.kind && {
       key: 'kind',
       label: PRODUCT_KIND_OPTIONS.find((o) => o.value === f.applied.kind)?.label ?? '',
+    },
+    f.applied.sort && {
+      key: 'sort',
+      label: SORT_OPTIONS.find((o) => o.value === f.applied.sort)?.label ?? '',
     },
   ].filter(Boolean) as { key: string; label: string }[]
 
@@ -61,13 +64,8 @@ export default function ProductListView() {
     <PageContainer className="flex flex-col gap-6">
       <PageSectionHeader
         title="Sản phẩm sinh viên"
-        description="Sản phẩm của các nhóm sinh viên đã được giảng viên duyệt, từ 7 khoa và bộ môn."
         action={
-          can(session?.role, 'createProduct') && (
-            <LinkButton href="/forms/product" variant="accent">
-              Thêm sản phẩm mới
-            </LinkButton>
-          )
+          can(session?.role, 'createProduct') && <AddButton href="/forms/product" label="Thêm sản phẩm mới" />
         }
       />
       <FilterPanel
@@ -77,9 +75,6 @@ export default function ProductListView() {
         selects={SELECTS}
         values={f.draft}
         onValueChange={f.setDraftValue}
-        quickChips={FIELDS}
-        activeChips={f.chips}
-        onToggleChip={f.toggleChip}
         appliedLabels={appliedLabels}
         onRemoveApplied={f.removeApplied}
         onApply={f.apply}
@@ -95,6 +90,11 @@ export default function ProductListView() {
         />
       ) : (
         <>
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+            {paged.items.map((p) => (
+              <ProductCardItem key={p.id} product={p} />
+            ))}
+          </div>
           <Pagination
             page={paged.page}
             totalPages={paged.totalPages}
@@ -103,11 +103,6 @@ export default function ProductListView() {
             pageSize={PAGE_SIZE}
             itemLabel="sản phẩm"
           />
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {paged.items.map((p) => (
-              <ProductCardItem key={p.id} product={p} />
-            ))}
-          </div>
         </>
       )}
     </PageContainer>

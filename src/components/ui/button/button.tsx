@@ -30,10 +30,10 @@ const variants: Record<ButtonVariant, string> = {
 }
 
 const sizes: Record<ButtonSize, string> = {
-  xs: 'h-8 px-3 text-caption',
-  sm: 'h-9 px-4 text-small',
-  md: 'h-11 px-5 text-body',
-  lg: 'h-12 px-6 text-subtitle',
+  xs: 'h-7 px-2.5 text-caption',
+  sm: 'h-8 px-3.5 text-small',
+  md: 'h-10 px-4 text-body',
+  lg: 'h-11 px-5 text-subtitle',
 }
 
 /** Class của nút - dùng lại cho LinkButton (thẻ <a>) */

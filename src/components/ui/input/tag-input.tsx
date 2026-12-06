@@ -1,14 +1,18 @@
 'use client'
 
-import { useId, useState, type KeyboardEvent } from 'react'
+import { useCallback, useRef, useState, type KeyboardEvent } from 'react'
+import { createPortal } from 'react-dom'
 import Tag from '../badge/tag'
+import Icon from '../icon/icon'
+import { dropdownItemClass, dropdownPanelClass, useFloating } from '../menu/use-floating'
+import { normalize } from '@/lib/format'
 import { inputStateClass } from './text'
 
 export interface TagInputProps {
   value: string[]
   onChange: (value: string[]) => void
   placeholder?: string
-  /** Gợi ý để chọn nhanh (hiện khi gõ) */
+  /** Gợi ý để chọn nhanh (bấm mũi tên hoặc gõ để lọc) */
   suggestions?: string[]
   invalid?: boolean
   id?: string
@@ -17,8 +21,9 @@ export interface TagInputProps {
 }
 
 /**
- * Ô nhập dạng thẻ (Figma form: "Lĩnh vực", "Công nghệ sử dụng", "Kỹ năng mong muốn").
+ * Ô nhập dạng thẻ (form: "Lĩnh vực", "Công nghệ sử dụng", "Kỹ năng mong muốn").
  * Gõ rồi Enter / dấu phẩy để thêm, Backspace khi ô trống để xoá thẻ cuối.
+ * Danh sách gợi ý dùng chung khung với ô chọn (Select).
  */
 export default function TagInput({
   value,
@@ -29,65 +34,138 @@ export default function TagInput({
   id,
   max,
 }: TagInputProps) {
-  const autoId = useId()
   const [text, setText] = useState('')
-  const listId = `${id ?? autoId}-list`
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const boxRef = useRef<HTMLDivElement>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const panelRef = useRef<HTMLUListElement>(null)
+  const close = useCallback(() => setOpen(false), [])
+  const style = useFloating(open, boxRef, panelRef, 'bottom-start', close)
+  const full = !!max && value.length >= max
+
+  const filtered = suggestions.filter(
+    (s) => !value.includes(s) && normalize(s).includes(normalize(text.trim())),
+  )
 
   const add = (raw: string) => {
     const tag = raw.trim().replace(/,$/, '')
-    if (!tag || value.includes(tag) || (max && value.length >= max)) return
+    if (!tag || value.includes(tag) || full) return
     onChange([...value, tag])
     setText('')
+    setActive(0)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter' || e.key === ',') {
+    if (e.key === 'ArrowDown') {
       e.preventDefault()
-      add(text)
+      setOpen(true)
+      setActive((i) => Math.min(filtered.length - 1, i + 1))
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      setActive((i) => Math.max(0, i - 1))
+    } else if (e.key === 'Enter' || e.key === ',') {
+      e.preventDefault()
+      add(open && filtered[active] && (text === '' || e.key === 'Enter') ? filtered[active] : text)
     } else if (e.key === 'Backspace' && !text && value.length) {
       onChange(value.slice(0, -1))
     }
   }
 
   return (
-    <div
-      className={`flex min-h-11 w-full flex-wrap items-center gap-1.5 rounded-control border bg-white px-2 py-1.5 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 ${inputStateClass(invalid)}`}
-    >
-      {value.map((t) => (
-        <Tag
-          key={t}
-          variant="active"
-          onRemove={() => onChange(value.filter((x) => x !== t))}
-          removeLabel={`Xoá ${t}`}
-        >
-          {t}
-        </Tag>
-      ))}
-      <input
-        id={id}
-        list={suggestions.length ? listId : undefined}
-        value={text}
-        onChange={(e) => {
-          const v = e.target.value
-          // chọn từ danh sách gợi ý thì thêm luôn
-          if (suggestions.includes(v)) add(v)
-          else setText(v)
-        }}
-        onKeyDown={onKeyDown}
-        onBlur={() => add(text)}
-        placeholder={value.length ? '' : placeholder}
-        aria-invalid={invalid || undefined}
-        className="h-7 min-w-[120px] flex-1 border-0 bg-transparent px-1.5 text-body text-text outline-none placeholder:text-muted"
-      />
-      {suggestions.length > 0 && (
-        <datalist id={listId}>
-          {suggestions
-            .filter((s) => !value.includes(s))
-            .map((s) => (
-              <option key={s} value={s} />
+    <>
+      <div
+        ref={boxRef}
+        onClick={() => inputRef.current?.focus()}
+        className={`flex min-h-10 w-full cursor-text flex-wrap items-center gap-1.5 rounded-control border bg-white py-1.5 pr-2 pl-2 transition-colors focus-within:border-brand focus-within:ring-2 focus-within:ring-brand/20 ${inputStateClass(invalid)}`}
+      >
+        {value.map((t) => (
+          <Tag
+            key={t}
+            variant="active"
+            onRemove={() => onChange(value.filter((x) => x !== t))}
+            removeLabel={`Xoá ${t}`}
+          >
+            {t}
+          </Tag>
+        ))}
+        <input
+          ref={inputRef}
+          id={id}
+          value={text}
+          disabled={full}
+          onChange={(e) => {
+            setText(e.target.value)
+            setActive(0)
+            if (suggestions.length) setOpen(true)
+          }}
+          onFocus={() => suggestions.length && setOpen(true)}
+          onKeyDown={onKeyDown}
+          onBlur={() => {
+            // chờ lượt bấm vào gợi ý xử lý xong
+            setTimeout(() => {
+              if (!panelRef.current?.contains(document.activeElement)) add(text)
+            }, 120)
+          }}
+          placeholder={value.length ? '' : placeholder}
+          aria-invalid={invalid || undefined}
+          aria-expanded={open}
+          role={suggestions.length ? 'combobox' : undefined}
+          className="h-6 min-w-[100px] flex-1 border-0 bg-transparent px-1 text-body text-text outline-none placeholder:text-muted disabled:cursor-not-allowed"
+        />
+        {suggestions.length > 0 && !full && (
+          <button
+            type="button"
+            tabIndex={-1}
+            aria-label={open ? 'Đóng gợi ý' : 'Mở gợi ý'}
+            onClick={(e) => {
+              e.stopPropagation()
+              setOpen((v) => !v)
+              inputRef.current?.focus()
+            }}
+            className="ml-auto inline-flex size-6 items-center justify-center text-text-3"
+          >
+            <Icon
+              name="chevron-down"
+              size={15}
+              className={`transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
+            />
+          </button>
+        )}
+      </div>
+      {open &&
+        !full &&
+        filtered.length > 0 &&
+        createPortal(
+          <ul
+            ref={panelRef}
+            role="listbox"
+            style={
+              style
+                ? { top: style.top, left: style.left, minWidth: style.minWidth, maxHeight: style.maxHeight }
+                : { visibility: 'hidden' }
+            }
+            className={dropdownPanelClass}
+          >
+            {filtered.map((s, i) => (
+              <li key={s} role="option" aria-selected={i === active}>
+                <button
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => {
+                    add(s)
+                    inputRef.current?.focus()
+                  }}
+                  className={dropdownItemClass(i === active)}
+                >
+                  {s}
+                </button>
+              </li>
             ))}
-        </datalist>
-      )}
-    </div>
+          </ul>,
+          document.body,
+        )}
+    </>
   )
 }

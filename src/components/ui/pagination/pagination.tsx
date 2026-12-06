@@ -121,9 +121,17 @@ export default function Pagination({
   jumpLabel = 'Đi tới trang',
   className = '',
 }: PaginationProps) {
+  const rootRef = useRef<HTMLDivElement>(null)
+
+  // Chuyển trang xong thì cuộn về đầu danh sách (phần tử cha có data-scroll-anchor)
   const go = (p: number) => {
-    const next = Math.min(Math.max(1, p), totalPages)
-    if (next !== page) onPageChange(next)
+    const next = Math.min(Math.max(1, p), Math.max(1, totalPages))
+    if (next === page) return
+    onPageChange(next)
+    const anchor = (rootRef.current?.closest('[data-scroll-anchor]') as HTMLElement | null) ?? null
+    const top = anchor ? anchor.getBoundingClientRect().top + window.scrollY - 96 : 0
+    if (!anchor || anchor.getBoundingClientRect().top < 80)
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })
   }
 
   let text: ReactNode = summary
@@ -134,10 +142,10 @@ export default function Pagination({
   }
 
   return (
-    <div className={`flex flex-wrap items-center justify-between gap-3 px-7 py-3 ${className}`}>
+    <div ref={rootRef} className={`flex flex-wrap items-center justify-between gap-3 py-3 ${className}`}>
       <p className="text-caption text-text-3">{text}</p>
 
-      {totalPages > 1 && (
+      {totalPages >= 1 && (
         <nav aria-label="Phân trang" className="flex items-center gap-2">
           <button
             type="button"

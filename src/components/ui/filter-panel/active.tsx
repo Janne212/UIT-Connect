@@ -22,18 +22,18 @@ export interface FilterPanelProps {
   selects: FilterSelect[]
   values: Record<string, string>
   onValueChange: (key: string, value: string) => void
-  /** Chip lĩnh vực chọn nhanh ở dòng "Đang lọc" */
-  quickChips: string[]
-  activeChips: string[]
-  onToggleChip: (chip: string) => void
-  /** Nhãn của các bộ lọc đang bật (hiện thành chip có nút x) */
+  /** Các bộ lọc ĐÃ áp dụng (hiện thành thẻ có nút x ở dòng "Đang lọc") */
   appliedLabels: { key: string; label: string }[]
   onRemoveApplied: (key: string) => void
   onApply: () => void
   className?: string
 }
 
-/** Khung tìm kiếm + bộ lọc (Figma: section · Tìm kiếm trên trang Danh sách bài toán / sản phẩm) */
+/**
+ * Khung tìm kiếm + bộ lọc (trang Danh sách bài toán / sản phẩm).
+ * Dòng "Đang lọc" chỉ hiện những bộ lọc người dùng đã áp dụng.
+ * Trên điện thoại chỉ còn ô tìm kiếm (Enter để tìm).
+ */
 export default function FilterPanel({
   query,
   onQueryChange,
@@ -41,9 +41,6 @@ export default function FilterPanel({
   selects,
   values,
   onValueChange,
-  quickChips,
-  activeChips,
-  onToggleChip,
   appliedLabels,
   onRemoveApplied,
   onApply,
@@ -57,9 +54,9 @@ export default function FilterPanel({
     <form
       onSubmit={submit}
       role="search"
-      className={`rounded-card border border-line bg-white p-5 shadow-card ${className}`}
+      className={`rounded-card border border-line bg-white p-3 shadow-card sm:p-4 ${className}`}
     >
-      <FormField label="Tìm kiếm" htmlFor="filter-q">
+      <FormField label="Tìm kiếm" htmlFor="filter-q" className="[&_label]:sr-only sm:[&_label]:not-sr-only">
         <SearchInput
           id="filter-q"
           inputSize="sm"
@@ -68,49 +65,34 @@ export default function FilterPanel({
           placeholder={searchPlaceholder}
         />
       </FormField>
-      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mt-3 hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-4">
         {selects.map((s) => (
           <FormField key={s.key} label={s.label} htmlFor={`filter-${s.key}`}>
             <Select
               id={`filter-${s.key}`}
               inputSize="sm"
-              options={[{ value: '', label: s.placeholder }, ...s.options]}
+              placeholder={s.placeholder}
+              options={s.options}
               value={values[s.key] ?? ''}
               onChange={(e) => onValueChange(s.key, e.target.value)}
-              className={values[s.key] ? '' : 'text-muted'}
             />
           </FormField>
         ))}
       </div>
-      <div className="mt-4 flex flex-col gap-3 border-t border-line-2 pt-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-2">
+      <div className="mt-3 hidden flex-col gap-3 border-t border-line-2 pt-3 sm:flex lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex min-h-8 flex-wrap items-center gap-2">
           <span className="mr-1 text-caption font-semibold text-text-2">Đang lọc</span>
-          {appliedLabels.map((a) => (
-            <Tag
-              key={a.key}
-              variant="active"
-              size="md"
-              onRemove={() => onRemoveApplied(a.key)}
-              className="bg-brand-soft"
-            >
-              {a.label}
-            </Tag>
-          ))}
-          {quickChips
-            .filter((c) => !appliedLabels.some((a) => a.label === c))
-            .map((c) => (
-              <Tag
-                key={c}
-                size="md"
-                variant={activeChips.includes(c) ? 'active' : 'default'}
-                onClick={() => onToggleChip(c)}
-                onRemove={activeChips.includes(c) ? () => onToggleChip(c) : undefined}
-              >
-                {c}
+          {appliedLabels.length === 0 ? (
+            <span className="text-caption text-muted">Chưa áp dụng bộ lọc nào</span>
+          ) : (
+            appliedLabels.map((a) => (
+              <Tag key={a.key} variant="active" size="md" onRemove={() => onRemoveApplied(a.key)}>
+                {a.label}
               </Tag>
-            ))}
+            ))
+          )}
         </div>
-        <Button type="submit" className="shrink-0">
+        <Button type="submit" size="sm" className="shrink-0">
           Áp dụng bộ lọc
         </Button>
       </div>

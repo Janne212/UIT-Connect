@@ -54,14 +54,14 @@ export default function Footer({
   className = '',
 }: FooterProps) {
   return (
-    <footer className={`relative isolate min-h-[404px] ${className}`}>
+    <footer className={`relative isolate ${className}`}>
       {/* Lớp nền mờ 25px như Figma (xanh nhạt trên -> đào dưới) */}
       <div
         aria-hidden="true"
         className="absolute inset-0 -z-10 bg-gradient-to-b from-[#dce8ff] to-[#ffe9d6] blur-[25px]"
       />
 
-      <div className="page-container flex flex-col gap-10 py-8 pt-16">
+      <div className="page-container flex flex-col gap-8 pt-14 pb-5">
         <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-[1.4fr_1fr_1fr_1.4fr] lg:gap-12">
           {/* Thương hiệu */}
           <div className="flex flex-col gap-4">
@@ -138,7 +138,7 @@ export default function Footer({
         </div>
 
         {copyright && (
-          <p className="border-t border-line-strong/70 pt-6 text-caption text-ink-2">{copyright}</p>
+          <p className="border-t border-line-strong/70 pt-4 text-caption text-ink-2">{copyright}</p>
         )}
       </div>
     </footer>

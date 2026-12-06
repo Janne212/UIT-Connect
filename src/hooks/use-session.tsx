@@ -2,13 +2,16 @@
 
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@/types'
-import { writeSessionCookie } from '@/lib/session'
+import { markWelcome, writeSessionCookie } from '@/lib/session'
 import { ROLE_HOME } from '@/constants/roles'
 
 interface SessionContextValue {
   session: Session | null
   /** Đăng nhập xong: ghi cookie, chuyển tới `next` hoặc trang chủ của vai trò */
-  signIn: (session: Session, options?: { remember?: boolean; next?: string | null }) => void
+  signIn: (
+    session: Session,
+    options?: { remember?: boolean; next?: string | null; welcome?: 'back' | 'new' | false },
+  ) => void
   signOut: () => void
 }
 
@@ -25,6 +28,7 @@ export function SessionProvider({
 
   const signIn = useCallback<SessionContextValue['signIn']>((next, options = {}) => {
     writeSessionCookie(next, options.remember ?? true)
+    if (options.welcome !== false) markWelcome(options.welcome ?? 'back')
     // Chỉ cho phép chuyển trong nội bộ trang (tránh open redirect)
     const target =
       options.next && options.next.startsWith('/') && !options.next.startsWith('//')

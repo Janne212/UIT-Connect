@@ -24,7 +24,7 @@ export default function DevRoleSwitcher() {
   const accounts = listDemoAccounts()
 
   return (
-    <div className="fixed right-4 bottom-4 z-[70] flex flex-col items-end font-sans">
+    <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end font-sans">
       {open && (
         <div className="mb-2 w-[280px] animate-pop-in rounded-card border border-line bg-white p-3 shadow-modal">
           <p className="px-1 pb-2 text-caption font-semibold text-text-3 uppercase">

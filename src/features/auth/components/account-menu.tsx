@@ -80,28 +80,30 @@ export default function AccountMenu({ session }: { session: Session }) {
             <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-danger-strong ring-2 ring-white" />
           )}
         </span>
-        <span className="hidden text-body font-semibold text-text sm:inline">{user.name}</span>
+        <span className="hidden max-w-[160px] truncate text-body font-semibold text-text sm:inline">
+          {user.name}
+        </span>
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Tài khoản"
-          className="absolute top-full right-0 z-40 mt-2 w-[300px] animate-pop-in rounded-card bg-white py-2 shadow-modal"
+          className="absolute top-full right-0 z-40 mt-2 w-[248px] animate-pop-in rounded-card border border-line bg-white py-1.5 shadow-pop"
         >
-          <div className="flex items-center gap-3 border-b border-surface-2 px-4 pt-2 pb-3">
-            <Avatar name={user.name} initials={user.initials} tone={tone} size="lg" />
-            <span className="min-w-0 flex-1 truncate text-subtitle font-semibold text-text">{user.name}</span>
+          <div className="flex items-center gap-2.5 border-b border-surface-2 px-3 pt-1.5 pb-2.5">
+            <Avatar name={user.name} initials={user.initials} tone={tone} size="md" />
+            <span className="min-w-0 flex-1 truncate text-body font-semibold text-text">{user.name}</span>
             <button
               type="button"
               onClick={() => setOpen(false)}
               aria-label="Đóng"
-              className="inline-flex size-8 items-center justify-center rounded-full text-text-2 hover:bg-surface"
+              className="inline-flex size-7 items-center justify-center rounded-full text-text-2 hover:bg-surface"
             >
-              <Icon name="x" size={18} />
+              <Icon name="x" size={16} />
             </button>
           </div>
-          <ul className="py-1.5">
+          <ul className="py-1">
             {ACCOUNT_MENU[session.role].map((item) => {
               const href = item.key === 'profile' && user.profileHref ? user.profileHref : item.href
               const badge = item.badge ? badgeText(item.badge, session) : null
@@ -109,12 +111,12 @@ export default function AccountMenu({ session }: { session: Session }) {
                 <li key={item.key}>
                   <Link
                     href={href}
-                    className="flex items-center justify-between gap-3 px-4 py-2.5 text-subtitle font-medium text-text transition-colors hover:bg-brand-softer"
+                    className="flex items-center justify-between gap-3 px-3 py-2 text-body font-medium text-text transition-colors hover:bg-brand-softer"
                   >
                     {item.label}
                     {badge && (
                       <span
-                        className={`rounded-pill px-2 py-0.5 text-caption font-semibold ${
+                        className={`rounded-pill px-2 py-0.5 text-micro font-semibold ${
                           badge.tone === 'danger' ? 'bg-[#f87171] text-text' : 'bg-brand-soft text-brand'
                         }`}
                       >
@@ -126,17 +128,17 @@ export default function AccountMenu({ session }: { session: Session }) {
               )
             })}
           </ul>
-          <div className="mx-4 border-t border-surface-2" />
+          <div className="mx-3 border-t border-surface-2" />
           <button
             type="button"
             onClick={() => {
               setOpen(false)
               setConfirmLogout(true)
             }}
-            className="mt-1.5 flex w-full items-center gap-3 px-4 py-2.5 text-subtitle font-medium text-danger-strong transition-colors hover:bg-danger-soft"
+            className="mt-1 flex w-full items-center gap-2.5 px-3 py-2 text-body font-medium text-danger-strong transition-colors hover:bg-danger-soft"
           >
-            <span className="grid size-8 place-items-center rounded-lg bg-danger-soft">
-              <Icon name="log-out" size={16} />
+            <span className="grid size-7 place-items-center rounded-lg bg-danger-soft">
+              <Icon name="log-out" size={14} />
             </span>
             Đăng xuất
           </button>

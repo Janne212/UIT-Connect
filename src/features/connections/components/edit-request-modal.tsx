@@ -39,7 +39,7 @@ export default function EditRequestModal({
       persistent
       footer={
         <>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="secondary" onClick={onClose}>
             Hủy
           </Button>
           <Button disabled={pending || !v.context.trim()} onClick={() => onSubmit(v)}>

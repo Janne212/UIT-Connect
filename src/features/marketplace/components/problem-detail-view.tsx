@@ -157,7 +157,7 @@ export default function ProblemDetailView({ id }: { id: string }) {
           <BenefitsCard items={problem.benefits} />
         </div>
       </div>
-      {similar.data && similar.data.length > 0 && (
+      {problem.status === 'approved' && similar.data && similar.data.length > 0 && (
         <ContentCardGrid
           className="mt-10"
           title="Các bài toán tương tự từ Doanh nghiệp"

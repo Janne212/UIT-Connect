@@ -17,6 +17,7 @@ import { useRequiredSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, isPhone, isUrl, type Errors } from '@/lib/validate'
 import type { Company } from '@/types'
 import { AvatarPicker, SettingsCard, SettingsLayout } from './settings-shared'
+import { CapabilitiesEditor, DirectionsEditor } from './company-extra-fields'
 
 type Field = 'name' | 'email' | 'phone' | 'website'
 
@@ -52,7 +53,11 @@ export default function CompanySettingsForm() {
     }
     setErrors(next)
     if (hasErrors(next)) return
-    const res = await save.run(session.userId, form)
+    const res = await save.run(session.userId, {
+      ...form,
+      capabilities: form.capabilities.filter((c) => c.label.trim() || c.items.length),
+      directions: form.directions.filter((d) => d.title.trim()),
+    })
     if (res) {
       toast.show('Đã lưu thông tin doanh nghiệp.')
       router.push(`/profiles/company/${session.userId}`)
@@ -114,7 +119,7 @@ export default function CompanySettingsForm() {
             title="Thông tin doanh nghiệp"
             footer={
               <>
-                <Button variant="outline" onClick={() => router.back()}>
+                <Button variant="secondary" onClick={() => router.back()}>
                   Hủy
                 </Button>
                 <Button type="submit" disabled={save.pending}>
@@ -188,6 +193,8 @@ export default function CompanySettingsForm() {
                 }
               />
             </FormField>
+            <CapabilitiesEditor value={form.capabilities} onChange={(v) => set('capabilities', v)} />
+            <DirectionsEditor value={form.directions} onChange={(v) => set('directions', v)} />
           </SettingsCard>
         </SettingsLayout>
       </form>

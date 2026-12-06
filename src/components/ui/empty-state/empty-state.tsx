@@ -24,12 +24,12 @@ export default function EmptyState({
   return (
     <section
       aria-label={title}
-      className={`flex min-h-[280px] flex-col items-center justify-center px-6 py-12 text-center ${
+      className={`flex min-h-[220px] flex-col items-center justify-center px-6 py-10 text-center ${
         variant === 'card' ? 'rounded-card border border-line bg-white shadow-card' : ''
       } ${className}`}
     >
-      <div className="mb-4 grid size-20 place-items-center rounded-card bg-brand-softer text-brand">
-        <Icon name={icon} size={32} strokeWidth={1.6} />
+      <div className="mb-3 grid size-14 place-items-center rounded-card bg-brand-softer text-brand">
+        <Icon name={icon} size={26} strokeWidth={1.6} />
       </div>
       <h2 className="text-subtitle">{title}</h2>
       {description && <p className="mt-1.5 max-w-md text-body text-text-3">{description}</p>}

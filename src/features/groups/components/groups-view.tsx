@@ -8,6 +8,7 @@ import EmptyState from '@/components/ui/empty-state/empty-state'
 import GroupInviteItem from '@/components/ui/list-item/grp-invite'
 import GroupListItem from '@/components/ui/list-item/grp'
 import ListPanel from '@/components/ui/list-panel/grp'
+import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import { useToast } from '@/components/ui/toast/toast'
@@ -18,6 +19,7 @@ import {
   isLeader,
   listGroupInvites,
   listMyGroups,
+  isGroupNameTaken,
 } from '@/api/groups'
 import { getStudentSync } from '@/api/users'
 import { useAction, useApi, useHydrated } from '@/hooks/use-api'
@@ -89,7 +91,11 @@ export default function GroupsView() {
           aria-label="Mô tả nhóm"
           className="bg-transparent text-body text-text outline-none placeholder:text-muted"
         />
-        {create.error && <p className="text-caption text-danger">{create.error.message}</p>}
+        {isGroupNameTaken(draft.name) ? (
+          <p className="text-caption text-danger">Tên nhóm đã tồn tại, vui lòng chọn tên khác.</p>
+        ) : (
+          create.error && <p className="text-caption text-danger">{create.error.message}</p>
+        )}
       </div>
       <div className="flex gap-2">
         <Button size="xs" variant="ghost" onClick={() => setCreating(false)}>
@@ -108,7 +114,10 @@ export default function GroupsView() {
 
   return (
     <PageContainer className="flex flex-col gap-6">
-      <PageSectionHeader title="Nhóm" action={<Button onClick={startCreate}>Tạo nhóm mới</Button>} />
+      <PageSectionHeader
+        title="Nhóm"
+        action={<AddButton onClick={startCreate} label="Tạo nhóm mới" variant="primary" />}
+      />
       <ListPanel
         tabs={[
           { key: 'mine', label: 'Nhóm của tôi' },
@@ -124,7 +133,6 @@ export default function GroupsView() {
         footer={
           filtered.length > 0 && (
             <Pagination
-              className="!p-0"
               page={paged.page}
               totalPages={paged.totalPages}
               onPageChange={setPage}
@@ -143,7 +151,7 @@ export default function GroupsView() {
               icon="users"
               title={query ? 'Không tìm thấy nhóm' : 'Chưa có nhóm nào'}
               description="Bạn chưa tham gia hoặc tạo nhóm nghiên cứu nào. Hãy tạo nhóm mới hoặc tìm kiếm và tham gia nhóm hiện có để bắt đầu cộng tác."
-              action={<Button onClick={startCreate}>Tạo nhóm mới</Button>}
+              action={<AddButton onClick={startCreate} label="Tạo nhóm mới" variant="primary" />}
             />
           ) : (
             <EmptyState
@@ -178,7 +186,7 @@ export default function GroupsView() {
                     <>
                       <Button
                         size="xs"
-                        variant="ghost"
+                        variant="danger-outline"
                         onClick={() => declineGroupInvite(g.id, session.userId)}
                       >
                         Từ chối

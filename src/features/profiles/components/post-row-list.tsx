@@ -48,7 +48,7 @@ export default function PostRowList({
         ))}
       </div>
       <Pagination
-        className="mt-3 !px-2"
+        className="mt-2"
         page={paged.page}
         totalPages={paged.totalPages}
         onPageChange={setPage}

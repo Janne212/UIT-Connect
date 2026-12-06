@@ -9,7 +9,6 @@ import FormField from '@/components/ui/formfield/formfield'
 import PasswordInput from '@/components/ui/input/password'
 import Select from '@/components/ui/input/select'
 import TextInput from '@/components/ui/input/text'
-import { useToast } from '@/components/ui/toast/toast'
 import { ApiError, registerCompany, registerStudent } from '@/api/auth'
 import { COHORT_OPTIONS, FACULTY_OPTIONS } from '@/constants/options'
 import { useAction } from '@/hooks/use-api'
@@ -22,7 +21,6 @@ type Field = 'name' | 'email' | 'faculty' | 'cohort' | 'phone' | 'website' | 'pa
 export default function RegisterForm({ type }: { type: AccountType }) {
   const isStudent = type === 'student'
   const { signIn } = useSession()
-  const toast = useToast()
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -80,8 +78,7 @@ export default function RegisterForm({ type }: { type: AccountType }) {
     if (hasErrors(next)) return
     const session = await action.run()
     if (session) {
-      toast.show('Đăng ký thành công. Chào mừng bạn đến với UIT Connect!')
-      signIn(session, { next: isStudent ? '/settings/student' : '/settings/company' })
+      signIn(session, { next: isStudent ? '/settings/student' : '/settings/company', welcome: 'new' })
     }
   }
 

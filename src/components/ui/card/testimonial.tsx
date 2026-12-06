@@ -10,7 +10,7 @@ export interface TestimonialCardProps {
 /** Thẻ "Doanh nghiệp nói gì về sinh viên UIT?" ở trang chủ */
 export default function TestimonialCard({ quote, name, role, initials }: TestimonialCardProps) {
   return (
-    <figure className="flex h-full flex-col rounded-card border border-line bg-white p-6 shadow-card">
+    <figure className="card-hover flex h-full flex-col rounded-card border border-line bg-white p-6 shadow-card">
       <span
         aria-hidden="true"
         className="grid size-8 place-items-center rounded-lg bg-brand-softer font-heading text-subtitle text-brand"

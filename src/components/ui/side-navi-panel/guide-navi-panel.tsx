@@ -38,14 +38,14 @@ export default function GuideNaviPanel({
           .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top)
         if (visible[0]) setActive(visible[0].target.id)
       },
-      { rootMargin: '-80px 0px -60% 0px' },
+      { rootMargin: '-80px 0px -55% 0px' },
     )
     els.forEach((el) => observer.observe(el))
     return () => observer.disconnect()
   }, [items])
 
   return (
-    <aside className={`flex flex-col gap-4 lg:sticky lg:top-24 ${className}`}>
+    <aside className={`flex flex-col gap-4 lg:sticky lg:top-6 ${className}`}>
       <nav aria-label={title} className="rounded-card bg-white p-4 shadow-card">
         <p className="mb-2 px-2 text-caption font-semibold tracking-wide text-text-strong uppercase">
           {title}

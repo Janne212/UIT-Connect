@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState, type FormEvent } from 'react'
+import type React from 'react'
 import { useRouter } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
@@ -46,6 +47,24 @@ export default function StudentSettingsForm() {
 
   if (!form) return null
   const set = <K extends keyof Student>(k: K, v: Student[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
+
+  // Thêm vào danh sách (chưa lưu hồ sơ). Enter trong các ô này chỉ thêm, không gửi form.
+  const addAchievement = () => {
+    if (!newAch.title.trim()) return
+    set('achievements', [...form.achievements, { title: newAch.title.trim(), year: newAch.year.trim() }])
+    setNewAch({ title: '', year: '' })
+  }
+  const addExperience = () => {
+    if (!newExp.title.trim()) return
+    set('experiences', [...form.experiences, newExp])
+    setNewExp({ period: '', title: '', organization: '', description: '' })
+  }
+  const enterTo = (fn: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter') {
+      e.preventDefault()
+      fn()
+    }
+  }
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -93,7 +112,7 @@ export default function StudentSettingsForm() {
                             form.achievements.filter((_, j) => j !== i),
                           )
                         }
-                        className="rounded p-1 text-muted opacity-0 transition-opacity group-hover:opacity-100 hover:text-danger focus:opacity-100"
+                        className="inline-flex size-6 shrink-0 items-center justify-center rounded-full text-muted transition-colors hover:bg-danger-soft hover:text-danger"
                       >
                         <Icon name="x" size={14} />
                       </button>
@@ -107,6 +126,7 @@ export default function StudentSettingsForm() {
                       <input
                         value={newAch.title}
                         onChange={(e) => setNewAch((a) => ({ ...a, title: e.target.value }))}
+                        onKeyDown={enterTo(addAchievement)}
                         placeholder="Thêm thành tích"
                         aria-label="Tên thành tích mới"
                         className="bg-transparent text-body text-text outline-none placeholder:text-text-3"
@@ -114,6 +134,7 @@ export default function StudentSettingsForm() {
                       <input
                         value={newAch.year}
                         onChange={(e) => setNewAch((a) => ({ ...a, year: e.target.value }))}
+                        onKeyDown={enterTo(addAchievement)}
                         placeholder="Thêm năm"
                         aria-label="Năm đạt thành tích"
                         className="bg-transparent text-caption text-text outline-none placeholder:text-muted"
@@ -123,11 +144,7 @@ export default function StudentSettingsForm() {
                 </ul>
                 <button
                   type="button"
-                  onClick={() => {
-                    if (!newAch.title.trim()) return
-                    set('achievements', [...form.achievements, newAch])
-                    setNewAch({ title: '', year: '' })
-                  }}
+                  onClick={addAchievement}
                   className="mt-4 flex items-center gap-3 text-body font-medium text-text hover:text-brand"
                 >
                   <Icon name="plus" size={16} /> Thêm thành tích
@@ -140,7 +157,7 @@ export default function StudentSettingsForm() {
             title="Thông tin sinh viên"
             footer={
               <>
-                <Button variant="outline" onClick={() => router.back()}>
+                <Button variant="secondary" onClick={() => router.back()}>
                   Hủy
                 </Button>
                 <Button type="submit" disabled={save.pending}>
@@ -266,9 +283,9 @@ export default function StudentSettingsForm() {
                         form.experiences.filter((_, j) => j !== i),
                       )
                     }
-                    className="self-start rounded p-1 text-muted hover:text-danger"
+                    className="inline-flex size-6 shrink-0 items-center justify-center self-start rounded-full text-muted transition-colors hover:bg-danger-soft hover:text-danger"
                   >
-                    <Icon name="trash" size={16} />
+                    <Icon name="x" size={14} />
                   </button>
                 </div>
               ))}
@@ -276,6 +293,7 @@ export default function StudentSettingsForm() {
                 <input
                   value={newExp.period}
                   onChange={(e) => setNewExp((x) => ({ ...x, period: e.target.value }))}
+                  onKeyDown={enterTo(addExperience)}
                   placeholder="Thêm thời gian"
                   aria-label="Thời gian hoạt động mới"
                   className="h-7 bg-transparent text-caption font-bold text-text outline-none placeholder:font-semibold placeholder:text-muted"
@@ -284,6 +302,7 @@ export default function StudentSettingsForm() {
                   <input
                     value={newExp.title}
                     onChange={(e) => setNewExp((x) => ({ ...x, title: e.target.value }))}
+                    onKeyDown={enterTo(addExperience)}
                     placeholder="Tên hoạt động"
                     aria-label="Tên hoạt động mới"
                     className="bg-transparent font-heading text-subtitle font-semibold text-ink outline-none placeholder:text-text-3"
@@ -291,6 +310,7 @@ export default function StudentSettingsForm() {
                   <input
                     value={newExp.organization}
                     onChange={(e) => setNewExp((x) => ({ ...x, organization: e.target.value }))}
+                    onKeyDown={enterTo(addExperience)}
                     placeholder="Tên đơn vị"
                     aria-label="Đơn vị"
                     className="bg-transparent text-small text-text outline-none placeholder:text-muted"
@@ -298,6 +318,7 @@ export default function StudentSettingsForm() {
                   <input
                     value={newExp.description}
                     onChange={(e) => setNewExp((x) => ({ ...x, description: e.target.value }))}
+                    onKeyDown={enterTo(addExperience)}
                     placeholder="Mô tả ngắn"
                     aria-label="Mô tả hoạt động"
                     className="bg-transparent text-small text-text outline-none placeholder:text-muted"
@@ -306,11 +327,7 @@ export default function StudentSettingsForm() {
               </div>
               <button
                 type="button"
-                onClick={() => {
-                  if (!newExp.title.trim()) return
-                  set('experiences', [...form.experiences, newExp])
-                  setNewExp({ period: '', title: '', organization: '', description: '' })
-                }}
+                onClick={addExperience}
                 className="flex items-center gap-3 text-body font-medium text-text hover:text-brand"
               >
                 <Icon name="plus" size={16} /> Thêm hoạt động mới

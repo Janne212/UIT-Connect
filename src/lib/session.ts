@@ -32,3 +32,25 @@ export function writeSessionCookie(session: Session | null, remember = true) {
   const maxAge = remember ? `; max-age=${60 * 60 * 24 * 30}` : ''
   document.cookie = `${SESSION_COOKIE}=${encodeSession(session)}; path=/${maxAge}; samesite=lax`
 }
+
+const WELCOME_KEY = 'uc_welcome'
+
+/** Đánh dấu để trang sau khi tải lại hiện lời chào ('back' = đăng nhập, 'new' = vừa đăng ký) */
+export function markWelcome(kind: 'back' | 'new') {
+  try {
+    window.sessionStorage.setItem(WELCOME_KEY, kind)
+  } catch {
+    /* bỏ qua */
+  }
+}
+
+/** Đọc rồi xoá dấu chào mừng */
+export function consumeWelcome(): 'back' | 'new' | null {
+  try {
+    const v = window.sessionStorage.getItem(WELCOME_KEY)
+    window.sessionStorage.removeItem(WELCOME_KEY)
+    return v === 'back' || v === 'new' ? v : null
+  } catch {
+    return null
+  }
+}

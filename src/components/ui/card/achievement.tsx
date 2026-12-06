@@ -9,7 +9,7 @@ export interface AchievementCardProps {
 /** Thẻ "Thành tích đã ghi nhận" ở trang chủ */
 export default function AchievementCard({ title, description, meta }: AchievementCardProps) {
   return (
-    <article className="flex h-full flex-col rounded-card border border-line bg-white p-6 shadow-card">
+    <article className="card-hover flex h-full flex-col rounded-card border border-line bg-white p-6 shadow-card">
       <span className="grid size-9 place-items-center rounded-lg bg-accent-soft text-accent-text">
         <Icon name="award" size={18} />
       </span>

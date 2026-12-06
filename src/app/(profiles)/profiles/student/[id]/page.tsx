@@ -3,5 +3,5 @@ import StudentProfileView from '@/features/profiles/components/student-profile-v
 /** Hồ sơ sinh viên - tab Giới thiệu */
 export default async function StudentIntroPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return <StudentProfileView id={id} tab="intro" />
+  return <StudentProfileView id={id} initialTab="intro" />
 }

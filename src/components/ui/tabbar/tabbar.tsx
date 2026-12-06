@@ -39,7 +39,7 @@ export default function TabBar({
   const itemClass = (active: boolean, disabled?: boolean) =>
     [
       'inline-flex items-center justify-center whitespace-nowrap transition-colors duration-150',
-      isPill ? 'text-body rounded-pill px-6 py-3' : 'text-subtitle border-b-2 px-1 pb-3',
+      isPill ? 'text-body rounded-pill px-5 py-2.5' : 'text-body border-b-2 px-0.5 pt-1 pb-2.5',
       active
         ? isPill
           ? 'bg-brand-soft font-semibold text-brand shadow-[0_0_5px_rgba(29,78,216,0.15)]'
@@ -51,8 +51,8 @@ export default function TabBar({
     ].join(' ')
 
   const containerClass = isPill
-    ? 'inline-flex items-center gap-5 rounded-pill bg-white p-[5px]'
-    : 'flex items-center gap-8 border-b border-line'
+    ? 'inline-flex items-center gap-2 rounded-pill bg-white p-1'
+    : 'flex items-center gap-4 border-b border-line sm:gap-7'
 
   return (
     <div

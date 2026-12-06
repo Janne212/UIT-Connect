@@ -31,7 +31,7 @@
   --color-accent-soft: #ffe8d6; /* avatar / logo doanh nghiệp */
   --color-accent-text: #c2410c; /* chữ trên nền cam nhạt */
 
-  /* ---- Xanh ngọc (popup: khung thông tin, lựa chọn đang chọn) - MỚI THÊM ---- */
+  /* ---- Xanh ngọc (popup: khung thông tin, lựa chọn đang chọn) ---- */
   --color-info-soft: #d6f0fb; /* khung "BÀI TOÁN / DOANH NGHIỆP / NHÓM" trong popup */
   --color-info-softer: #eaf8fe; /* thẻ radio đang chọn trong popup */
 
@@ -61,46 +61,47 @@
   --color-success: #15803d;
   --color-success-soft: #dcfce7;
 
-  /* ---- Cỡ chữ (px) - số lần dùng trong Figma: 14 (749), 12 (598), 16 (308), 13 (178), 11 (141), 32 (48), 20 (39), 24 (20) ---- */
-  --text-micro: 11px; /* nhãn trạng thái (badge) */
-  --text-micro--line-height: 16px;
-  --text-caption: 12px; /* nhãn form, tag, ghi chú, bản quyền, phân trang */
-  --text-caption--line-height: 18px;
-  --text-small: 13px; /* chữ trong nút nhỏ, avatar, checkbox */
-  --text-small--line-height: 20px;
-  --text-body: 14px; /* NỘI DUNG THƯỜNG (đoạn mô tả, link, nút, ô nhập) */
+  /* ---- Cỡ chữ (px) ---- */
+  --text-micro: 10px; /* nhãn trạng thái (badge) */
+  --text-micro--line-height: 14px;
+  --text-caption: 11px; /* nhãn form, tag, ghi chú, bản quyền, phân trang */
+  --text-caption--line-height: 16px;
+  --text-small: 12px; /* chữ trong nút nhỏ, avatar, checkbox */
+  --text-small--line-height: 18px;
+  --text-body: 13px; /* NỘI DUNG THƯỜNG (đoạn mô tả, link, nút, ô nhập) */
   --text-body--line-height: 20px;
-  --text-article: 15px; /* đoạn văn trang Hướng dẫn / Chính sách / Điều khoản - MỚI THÊM */
-  --text-article--line-height: 26px;
-  --text-subtitle: 16px; /* TIÊU ĐỀ TAB, tiêu đề card, tiêu đề cột footer */
-  --text-subtitle--line-height: 24px;
-  --text-heading: 20px; /* TIÊU ĐỀ CỦA NỘI DUNG (Giới thiệu doanh nghiệp) */
-  --text-heading--line-height: 28px;
-  --text-section: 24px; /* tiêu đề khối lớn, con số thống kê */
-  --text-section--line-height: 32px;
-  --text-title: 32px; /* TIÊU ĐỀ TRANG (Bài toán doanh nghiệp, Sản phẩm sinh viên...) */
-  --text-title--line-height: 40px;
-  --text-display: 36px; /* tiêu đề trang Hướng dẫn - MỚI THÊM */
-  --text-display--line-height: 44px;
-  --text-hero: 48px; /* tiêu đề lớn ở trang chủ */
-  --text-hero--line-height: 56px;
+  --text-article: 14px; /* đoạn văn trang Hướng dẫn / Chính sách / Điều khoản */
+  --text-article--line-height: 24px;
+  --text-subtitle: 15px; /* tiêu đề tab, tiêu đề card, tiêu đề cột footer */
+  --text-subtitle--line-height: 22px;
+  --text-heading: 18px; /* tiêu đề của nội dung, tiêu đề popup */
+  --text-heading--line-height: 26px;
+  --text-section: 22px; /* tiêu đề khối lớn, con số thống kê */
+  --text-section--line-height: 30px;
+  --text-title: 28px; /* tiêu đề trang */
+  --text-title--line-height: 36px;
+  --text-display: 32px; /* tiêu đề trang Hướng dẫn */
+  --text-display--line-height: 40px;
+  --text-hero: 44px; /* tiêu đề lớn ở trang chủ */
+  --text-hero--line-height: 54px;
 
   /* Đoạn văn dài: chiều cao dòng 1.7 như Figma (leading-prose) */
   --leading-prose: 1.7;
 
   /* ---- Bo góc ---- */
-  --radius-control: 10px; /* button, input, select (cao 44px) */
-  --radius-card: 14px;
-  --radius-modal: 20px; /* popup - MỚI THÊM */
+  --radius-control: 8px; /* button, input, select (cao 40px) */
+  --radius-card: 12px;
+  --radius-modal: 16px; /* popup */
   --radius-pill: 9999px; /* tag, badge, tab */
 
   /* ---- Bóng ---- */
   --shadow-card: 0 1px 2px rgba(29, 78, 216, 0.04), 0 4px 16px rgba(29, 78, 216, 0.04);
   --shadow-pop: 0 8px 24px rgba(15, 41, 114, 0.12);
-  --shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.18); /* MỚI THÊM */
+  --shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.18);
 
   /* ---- Layout ---- */
-  --container-page: 1200px;
+  --container-page: 1120px;
+  --header-h: 64px; /* chiều cao header dính trên cùng */
 
   /* ---- Hiệu ứng ---- */
   --animate-fade-in: fade-in 150ms ease-out;
@@ -122,6 +123,22 @@
     }
     to {
       opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
       transform: none;
     }
   }
@@ -155,7 +172,37 @@
     font-size: var(--text-body);
     line-height: var(--text-body--line-height);
     -webkit-font-smoothing: antialiased;
-    overflow-x: hidden;
+    /* clip (không phải hidden) để position: sticky vẫn hoạt động */
+    overflow-x: clip;
+  }
+
+  /* Thanh cuộn mảnh, chỉ đậm lên khi rê chuột */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(29 78 216 / 0.22) transparent;
+  }
+  *:hover {
+    scrollbar-color: rgb(29 78 216 / 0.45) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(29 78 216 / 0.22);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(29 78 216 / 0.45);
+  }
+
+  /* Ẩn nút hiện mật khẩu / xoá chữ có sẵn của Edge (đã có nút riêng) */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
   }
 
   h1,
@@ -167,6 +214,17 @@
     font-weight: 700;
     letter-spacing: -0.2px;
     margin: 0;
+    /* Chia đều các dòng của tiêu đề, không để 1 chữ rơi xuống dòng cuối */
+    text-wrap: balance;
+  }
+
+  /* Đoạn văn: tránh dòng cuối chỉ còn 1 từ */
+  p,
+  li,
+  dd,
+  blockquote,
+  figcaption {
+    text-wrap: pretty;
   }
 
   /* Cỡ mặc định theo vai trò (ghi đè được bằng class text-*) */
@@ -214,6 +272,19 @@
   }
 }
 
+/* Hiệu ứng bóng đổ nhẹ khi rê chuột qua một khối (thẻ trên trang chủ, danh sách...) */
+@utility card-hover {
+  transition:
+    box-shadow 200ms ease,
+    transform 200ms ease,
+    border-color 200ms ease;
+  &:hover {
+    box-shadow: 0 12px 28px -8px rgba(29, 78, 216, 0.16);
+    border-color: rgb(29 78 216 / 0.22);
+    transform: translateY(-2px);
+  }
+}
+
 @layer components {
   /* Panel bên trái màn đăng nhập/đăng ký (đúng giá trị Figma, node "aside · UC") */
   .bg-auth-panel {
@@ -237,9 +308,20 @@
   /* Khung chứa nội dung trang (căn giữa, rộng tối đa 1200px) */
   .page-container {
     width: 100%;
-    max-width: var(--container-page);
+    max-width: calc(var(--container-page) + 2 * var(--page-gutter));
     margin-inline: auto;
-    padding-inline: 16px;
+    padding-inline: var(--page-gutter);
+    --page-gutter: 20px;
+  }
+  @media (min-width: 640px) {
+    .page-container {
+      --page-gutter: 40px;
+    }
+  }
+  @media (min-width: 1280px) {
+    .page-container {
+      --page-gutter: 64px;
+    }
   }
 
   /* Đoạn văn dài (trang Hướng dẫn, Chính sách, Điều khoản, mô tả chi tiết) */

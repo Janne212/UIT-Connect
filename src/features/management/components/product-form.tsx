@@ -1,10 +1,10 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
-import Avatar from '@/components/ui/avatar/avatar'
 import Button from '@/components/ui/button/button'
+import LinkButton from '@/components/ui/button/link-button'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
 import FormField from '@/components/ui/formfield/formfield'
 import Select from '@/components/ui/input/select'
@@ -14,19 +14,16 @@ import Textarea from '@/components/ui/input/textarea'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import RadioCard from '@/components/ui/radio-card/radio-card'
 import { useToast } from '@/components/ui/toast/toast'
-import { createGroup, inviteToGroup, listMyGroupsSync } from '@/api/groups'
+import { listMyGroupsSync } from '@/api/groups'
 import { createProduct, updateProduct } from '@/api/products'
-import { getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
 import { FIELDS, PRODUCT_KIND_LABEL, SKILLS } from '@/constants/options'
 import { useAction, useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { isUrl, hasErrors, type Errors } from '@/lib/validate'
 import type { Attachment, ProductKind } from '@/types'
-import { clearDraft, fakeSummarize, FormSection, loadDraft, saveDraft, UcaiHint } from './form-shared'
-import ProductMembersModal from './product-members-modal'
-
-const NEW_GROUP = '__new__'
+import { clearDraft, FormSection, loadDraft, saveDraft } from './form-shared'
+import UcaiSummaryField from './ucai-summary-field'
 
 interface Values {
   kind: ProductKind
@@ -43,7 +40,7 @@ interface Values {
   authorIds: string[]
 }
 
-type Field = 'title' | 'description' | 'summary' | 'highlightsText' | 'fields' | 'tech' | 'link'
+type Field = 'title' | 'description' | 'summary' | 'highlightsText' | 'fields' | 'tech' | 'link' | 'groupId'
 
 /** Form đăng / sửa sản phẩm (Figma: 18. Form thêm sản phẩm (SV)) - Luồng 9, 12, 13, 15 */
 export default function ProductForm() {
@@ -55,7 +52,10 @@ export default function ProductForm() {
   const editId = params.get('edit')
   const version = useDbVersion()
   const draftKey = `uit-connect:draft:product:${session.userId}`
-  const myGroups = listMyGroupsSync(session.userId)
+  // Chỉ đăng sản phẩm cho nhóm mình là Trưởng nhóm. Chưa có nhóm thì phải tạo ở trang Nhóm trước.
+  const leaderGroups = listMyGroupsSync(session.userId).filter((g) =>
+    g.members.some((m) => m.studentId === session.userId && m.role === 'leader'),
+  )
   const empty: Values = {
     kind: 'project',
     attachments: [],
@@ -67,31 +67,20 @@ export default function ProductForm() {
     tech: [],
     link: '',
     advisor: '',
-    groupId:
-      myGroups.find((g) => g.members.some((m) => m.studentId === session.userId && m.role === 'leader'))
-        ?.id ?? NEW_GROUP,
+    groupId: leaderGroups[0]?.id ?? '',
     authorIds: [session.userId],
   }
   const [v, setV] = useState<Values>(empty)
   const [errors, setErrors] = useState<Errors<Field>>({})
-  const [membersOpen, setMembersOpen] = useState(false)
+  const [ucaiTrigger, setUcaiTrigger] = useState(0)
+  const setSummary = useCallback((summary: string) => setV((x) => ({ ...x, summary })), [])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
   const save = useAction(async (values: Values) => {
-    let groupId = values.groupId
-    if (groupId === NEW_GROUP) {
-      groupId = await createGroup(
-        session.userId,
-        `Nhóm ${values.title.split(' ').slice(0, 3).join(' ')}`,
-        values.summary,
-      )
-    }
-    // Sinh viên đứng tên nhưng chưa thuộc nhóm -> gửi lời mời vào nhóm
+    const groupId = values.groupId
+    // Sản phẩm thuộc về cả nhóm: tác giả là các thành viên hiện tại của nhóm
     const group = read().groups.find((g) => g.id === groupId)
-    for (const id of values.authorIds) {
-      if (group && !group.members.some((m) => m.studentId === id))
-        await inviteToGroup(groupId, id, session.userId)
-    }
+    const authorIds = editId ? values.authorIds : (group?.members.map((m) => m.studentId) ?? [session.userId])
     const input = {
       kind: values.kind,
       title: values.title,
@@ -103,7 +92,7 @@ export default function ProductForm() {
       field: values.fields[0],
       tech: [...values.tech, ...values.fields.slice(1)],
       groupId,
-      authorIds: values.authorIds,
+      authorIds,
       advisor: values.advisor,
       attachments: values.attachments,
       highlightsText: values.highlightsText,
@@ -141,7 +130,6 @@ export default function ProductForm() {
   }, [editId, version])
 
   const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((x) => ({ ...x, [k]: val }))
-  const editing = editId ? read().products.find((x) => x.id === editId) : null
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -153,6 +141,7 @@ export default function ProductForm() {
       fields: v.fields.length === 0 ? 'Vui lòng chọn lĩnh vực.' : undefined,
       tech: v.tech.length === 0 ? 'Vui lòng thêm ít nhất một công nghệ.' : undefined,
       link: !isUrl(v.link) ? 'Liên kết không hợp lệ.' : undefined,
+      groupId: !v.groupId ? 'Vui lòng chọn nhóm sở hữu sản phẩm.' : undefined,
     }
     setErrors(next)
     if (hasErrors(next)) {
@@ -171,30 +160,16 @@ export default function ProductForm() {
     }
   }
 
-  const groupOptions = [
-    ...myGroups.map((g) => ({
-      value: g.id,
-      label: `${g.name}${g.members.some((m) => m.studentId === session.userId && m.role === 'leader') ? ' (Trưởng nhóm)' : ''}`,
-    })),
-    { value: NEW_GROUP, label: '+ Tạo nhóm mới cho sản phẩm này' },
-  ]
+  const groupOptions = leaderGroups.map((g) => ({
+    value: g.id,
+    label: `${g.name} · ${g.members.length} thành viên`,
+  }))
 
   if (!hydrated) return null
 
   return (
     <PageContainer width="narrow">
-      <PageSectionHeader
-        title={editId ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'}
-        description={
-          <>
-            Người tạo tự động được gán vai trò Trưởng nhóm. Nội dung được lưu ở trạng thái <em>Chờ duyệt</em>{' '}
-            sau khi gửi.
-            {editing?.status === 'approved' &&
-              ' Sản phẩm đang công khai sẽ tạm ẩn cho tới khi được duyệt lại.'}
-          </>
-        }
-        className="mb-4"
-      />
+      <PageSectionHeader title={editId ? 'Chỉnh sửa sản phẩm' : 'Thêm sản phẩm mới'} className="mb-4" />
       <form
         onSubmit={submit}
         noValidate
@@ -205,7 +180,6 @@ export default function ProductForm() {
             {(Object.keys(PRODUCT_KIND_LABEL) as ProductKind[]).map((k) => (
               <RadioCard
                 key={k}
-                tone="brand"
                 name="kind"
                 value={k}
                 checked={v.kind === k}
@@ -243,27 +217,21 @@ export default function ProductForm() {
               rows={6}
               value={v.description}
               onChange={(e) => set('description', e.target.value)}
-              onBlur={() => !v.summary.trim() && set('summary', fakeSummarize(v.description))}
+              onBlur={() =>
+                !v.summary.trim() && v.description.trim().length >= 20 && setUcaiTrigger((n) => n + 1)
+              }
               invalid={!!errors.description}
             />
           </FormField>
-          <FormField
-            label="Mô tả tóm tắt"
-            htmlFor="summary"
-            required
+          <UcaiSummaryField
+            id="summary"
+            value={v.summary}
+            onChange={setSummary}
+            source={v.description}
+            kind="product"
+            trigger={ucaiTrigger}
             error={errors.summary}
-            hint={<UcaiHint />}
-          >
-            <TextInput
-              id="summary"
-              inputSize="sm"
-              leftIcon="sparkles"
-              value={v.summary}
-              onChange={(e) => set('summary', e.target.value)}
-              placeholder="UCAI đang tóm tắt…"
-              invalid={!!errors.summary}
-            />
-          </FormField>
+          />
           <FormField
             label="Kết quả nổi bật"
             htmlFor="highlights"
@@ -324,27 +292,32 @@ export default function ProductForm() {
         </FormSection>
 
         <FormSection title="Nhóm thực hiện">
-          <FormField label="Nhóm sở hữu sản phẩm" htmlFor="group">
-            <Select
-              id="group"
-              inputSize="sm"
-              options={groupOptions}
-              value={v.groupId}
-              onChange={(e) => set('groupId', e.target.value)}
-            />
-          </FormField>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-caption font-semibold text-text-2">Đứng tên:</span>
-            {v.authorIds.map((id) => (
-              <span
-                key={id}
-                className="inline-flex items-center gap-1.5 rounded-pill bg-surface py-0.5 pr-2.5 pl-0.5 text-caption text-text-2"
-              >
-                <Avatar name={getStudentSync(id)?.name} size="xs" />
-                {getStudentSync(id)?.name}
-              </span>
-            ))}
-          </div>
+          {groupOptions.length === 0 ? (
+            <div className="flex flex-col gap-3 rounded-control border border-warning/30 bg-warning-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-body text-warning">
+                Bạn chưa là Trưởng nhóm của nhóm nào. Hãy tạo nhóm trước rồi quay lại đăng sản phẩm.
+              </p>
+              <LinkButton href="/groups" size="sm" variant="outline" className="shrink-0">
+                Tạo nhóm
+              </LinkButton>
+            </div>
+          ) : (
+            <FormField
+              label="Nhóm sở hữu sản phẩm"
+              htmlFor="group"
+              hint="Chỉ hiện các nhóm bạn là Trưởng nhóm."
+              error={errors.groupId}
+            >
+              <Select
+                id="group"
+                inputSize="sm"
+                options={groupOptions}
+                value={v.groupId}
+                onChange={(e) => set('groupId', e.target.value)}
+                invalid={!!errors.groupId}
+              />
+            </FormField>
+          )}
         </FormSection>
 
         <div className="flex flex-wrap justify-end gap-3 border-t border-line-2 pt-5">
@@ -356,22 +329,11 @@ export default function ProductForm() {
               Lưu nháp
             </Button>
           )}
-          <Button variant="secondary" onClick={() => setMembersOpen(true)} className="text-brand">
-            Thêm thành viên nhóm
-          </Button>
           <Button type="submit" disabled={save.pending}>
             {save.pending ? 'Đang đăng…' : editId ? 'Lưu & gửi duyệt' : 'Đăng tải'}
           </Button>
         </div>
       </form>
-      <ProductMembersModal
-        open={membersOpen}
-        onClose={() => setMembersOpen(false)}
-        groupId={v.groupId === NEW_GROUP ? '' : v.groupId}
-        ownerId={session.userId}
-        value={v.authorIds}
-        onChange={(ids) => set('authorIds', ids)}
-      />
     </PageContainer>
   )
 }

@@ -102,7 +102,6 @@ export default function ConnectionsView() {
         footer={
           paged.total > 0 && (
             <Pagination
-              className="!p-0"
               page={paged.page}
               totalPages={paged.totalPages}
               onPageChange={setPage}

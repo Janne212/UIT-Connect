@@ -80,7 +80,7 @@ export default function DocPage({ title, sections, faq, asideCard, supportBanner
           sections={sections.map((s) => ({ id: s.id, title: s.title, content: s.blocks.map(renderBlock) }))}
           footer={
             faq && (
-              <section id={faqId} className="mt-8 scroll-mt-24 border-t border-line-2 pt-8">
+              <section id={faqId} className="mt-8 scroll-mt-6 border-t border-line-2 pt-8">
                 <h2 className="text-[21px] leading-7">
                   {String(sections.length + 1).padStart(2, '0')}. Hỗ trợ & Giải đáp
                 </h2>

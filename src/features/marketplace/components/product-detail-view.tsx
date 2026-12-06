@@ -231,7 +231,7 @@ export default function ProductDetailView({ id }: { id: string }) {
           <AuthorCard authors={authors} />
         </div>
       </div>
-      {similar.data && similar.data.length > 0 && (
+      {product.status === 'approved' && similar.data && similar.data.length > 0 && (
         <ContentCardGrid
           className="mt-10"
           title="Các sản phẩm tương tự của sinh viên UIT"
@@ -247,7 +247,7 @@ export default function ProductDetailView({ id }: { id: string }) {
         onClose={() => setConfirmOpen(false)}
         onConfirm={sendConnection}
         loading={connect.pending}
-        tone="primary"
+        tone="accent"
         title="Tạo kết nối sản phẩm"
         message={`Gửi yêu cầu kết nối tới ${groupName} cho sản phẩm “${product.title}”?`}
         confirmLabel="Gửi yêu cầu"

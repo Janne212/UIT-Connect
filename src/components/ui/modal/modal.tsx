@@ -11,7 +11,7 @@ export interface ModalProps {
   onClose: () => void
   /** Tiêu đề trên cùng (ví dụ "Chi tiết kết nối", "Hủy kết nối") */
   title?: ReactNode
-  /** sm = 360px (xác nhận), md = 600px (form lý do), lg = 800px (chi tiết) */
+  /** sm = 320px (xác nhận), md = 520px (form lý do), lg = 680px (chi tiết) */
   size?: ModalSize
   /** Hàng nút dưới cùng (có viền trên) */
   footer?: ReactNode
@@ -19,15 +19,17 @@ export interface ModalProps {
   hideClose?: boolean
   /** Không đóng khi bấm nền mờ (form đang nhập dở) */
   persistent?: boolean
+  /** Giữ chiều cao cố định (popup có tab, đổi tab không bị co giãn) */
+  fixedHeight?: boolean
   children?: ReactNode
   className?: string
   bodyClassName?: string
 }
 
 const sizes: Record<ModalSize, string> = {
-  sm: 'max-w-[360px]',
-  md: 'max-w-[600px]',
-  lg: 'max-w-[800px]',
+  sm: 'max-w-[320px]',
+  md: 'max-w-[520px]',
+  lg: 'max-w-[680px]',
 }
 
 /**
@@ -42,6 +44,7 @@ export default function Modal({
   footer,
   hideClose = false,
   persistent = false,
+  fixedHeight = false,
   children,
   className = '',
   bodyClassName = '',
@@ -71,7 +74,7 @@ export default function Modal({
   if (!open || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
       <div
         aria-hidden="true"
         className="absolute inset-0 animate-fade-in bg-ink/30 backdrop-blur-[2px]"
@@ -83,12 +86,14 @@ export default function Modal({
         aria-modal="true"
         aria-labelledby={title ? titleId : undefined}
         tabIndex={-1}
-        className={`relative flex max-h-[calc(100vh-48px)] w-full animate-pop-in flex-col overflow-hidden rounded-modal bg-white shadow-modal outline-none ${sizes[size]} ${className}`}
+        className={`relative flex max-h-[calc(100dvh-24px)] w-full animate-pop-in flex-col overflow-hidden rounded-modal bg-white shadow-modal outline-none sm:max-h-[calc(100dvh-48px)] ${
+          fixedHeight ? 'h-[min(600px,calc(100dvh-24px))]' : ''
+        } ${sizes[size]} ${className}`}
       >
         {(title || !hideClose) && (
-          <div className="flex shrink-0 items-center justify-between gap-4 px-6 pt-5 pb-3">
+          <div className="flex shrink-0 items-center justify-between gap-4 px-4 pt-4 pb-2 sm:px-5">
             {title ? (
-              <h2 id={titleId} className="font-sans text-heading font-semibold text-text">
+              <h2 id={titleId} className="font-sans text-subtitle font-semibold text-text">
                 {title}
               </h2>
             ) : (
@@ -99,16 +104,16 @@ export default function Modal({
                 type="button"
                 onClick={onClose}
                 aria-label="Đóng"
-                className="-mr-2 inline-flex size-9 items-center justify-center rounded-full text-text-3 transition-colors hover:bg-surface hover:text-ink"
+                className="-mr-1.5 inline-flex size-8 items-center justify-center rounded-full text-text-3 transition-colors hover:bg-surface hover:text-ink"
               >
-                <Icon name="x" size={20} />
+                <Icon name="x" size={18} />
               </button>
             )}
           </div>
         )}
-        <div className={`min-h-0 flex-1 overflow-y-auto px-6 pb-6 ${bodyClassName}`}>{children}</div>
+        <div className={`min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-5 ${bodyClassName}`}>{children}</div>
         {footer && (
-          <div className="flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-line-2 px-6 py-4">
+          <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line-2 px-4 py-3 sm:px-5">
             {footer}
           </div>
         )}

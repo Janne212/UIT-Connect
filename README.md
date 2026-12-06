@@ -19,15 +19,44 @@ npm run dev        # chạy chế độ phát triển -> http://localhost:3000
 
 Các lệnh khác:
 
-| Lệnh              | Tác dụng                                                       |
-| ------------------ | ---------------------------------------------------------------- |
-| `npm run dev`    | Chạy dev, tự tải lại khi sửa code                           |
+| Lệnh             | Tác dụng                                                   |
+| ---------------- | ---------------------------------------------------------- |
+| `npm run dev`    | Chạy dev, tự tải lại khi sửa code                          |
 | `npm run build`  | Build bản production (kiểm tra lỗi trước khi nộp / deploy) |
 | `npm run start`  | Chạy bản đã build (sau `npm run build`)                    |
-| `npm run lint`   | Kiểm tra lỗi TypeScript (`tsc --noEmit`)                     |
-| `npm run format` | Định dạng lại code bằng Prettier                            |
+| `npm run lint`   | Kiểm tra lỗi TypeScript (`tsc --noEmit`)                   |
+| `npm run format` | Định dạng lại code bằng Prettier                           |
 
 Font Inter và Plus Jakarta Sans được cài qua npm (`@fontsource-variable/...`), không cần mạng khi build.
+
+### UCAI – tóm tắt bằng AI (tuỳ chọn)
+
+Ô **Mô tả tóm tắt** trong form đăng bài toán / sản phẩm được UCAI viết tự động sau khi nhập xong phần mô tả.
+Không cấu hình gì thì UCAI chạy **chế độ thử**: tự rút gọn câu đầu của mô tả, không gọi AI thật.
+
+Muốn dùng AI thật (mặc định Google Gemini, có gói miễn phí):
+
+```bash
+cp .env.example .env.local   # Windows PowerShell: copy .env.example .env.local
+```
+
+Mở `.env.local`, điền:
+
+| Biến          | Ý nghĩa                                                     |
+| ------------- | ----------------------------------------------------------- |
+| `AI_BASE_URL` | Địa chỉ API dạng OpenAI-compatible (để sẵn Gemini)          |
+| `AI_API_KEY`  | Khoá API, lấy tại https://aistudio.google.com/apikey        |
+| `AI_MODEL`    | Tên model đang có trên AI Studio (ví dụ `gemini-2.5-flash`) |
+
+Chạy lại `npm run dev`. Khoá chỉ nằm phía server (`src/app/api/ai/summarize/route.ts`), trình duyệt không thấy.
+**Không commit `.env.local`** (đã có trong `.gitignore`). Đổi sang nhà cung cấp khác (OpenAI, Groq, OpenRouter…) chỉ cần đổi 3 biến trên.
+
+> **Nhóm backend:** API AI hiện là bản tạm. Hợp đồng API và các việc cần làm khi ghép backend: **[docs/UCAI-BACKEND.md](docs/UCAI-BACKEND.md)**.
+
+### Ảnh trang chủ
+
+- Logo đối tác: đặt file vào `public/images/partners/` đúng tên `fpt.png, vng.png, tma.png, kms.png, mbbank.png, zalo.png, momo.png, viettel.png` (khai báo trong `src/constants/home.ts`). Thiếu file nào thì hiện chữ viết tắt thay thế.
+- Ảnh slider: `public/images/hero/slide-1.svg … slide-3.svg`, đổi đường dẫn trong `HERO_SLIDES` (`src/constants/home.ts`) nếu dùng ảnh khác.
 
 ---
 
@@ -37,14 +66,14 @@ Font Inter và Plus Jakarta Sans được cài qua npm (`@fontsource-variable/..
 
 Mật khẩu chung: **`12345678`**
 
-| Vai trò      | Email                      | Tên hiển thị                                       |
-| ------------- | -------------------------- | ----------------------------------------------------- |
+| Vai trò      | Email                    | Tên hiển thị                                    |
+| ------------ | ------------------------ | ----------------------------------------------- |
 | Sinh viên    | `24521981@gm.uit.edu.vn` | Nghiêm Thúy Hoài (Trưởng nhóm NestTech, EduBot) |
-| Sinh viên    | `s-van@gm.uit.edu.vn`    | Nguyễn Thị Vân                                     |
-| Sinh viên    | `s-huy@gm.uit.edu.vn`    | Trần Gia Huy                                         |
-| Doanh nghiệp | `quan.tran@fsoft.com.vn` | FPT Software                                          |
-| Doanh nghiệp | `contact@tma.vn`         | TMA Solutions                                         |
-| Giảng viên  | `hoangltb@uit.edu.vn`    | TS. Lê Thiên Bảo Hoàng                            |
+| Sinh viên    | `s-van@gm.uit.edu.vn`    | Nguyễn Thị Vân                                  |
+| Sinh viên    | `s-huy@gm.uit.edu.vn`    | Trần Gia Huy                                    |
+| Doanh nghiệp | `quan.tran@fsoft.com.vn` | FPT Software                                    |
+| Doanh nghiệp | `contact@tma.vn`         | TMA Solutions                                   |
+| Giảng viên   | `hoangltb@uit.edu.vn`    | TS. Lê Thiên Bảo Hoàng                          |
 
 ### Thanh đổi vai trò (chỉ khi `npm run dev`)
 
@@ -103,7 +132,7 @@ uit-connect/
 │   └── constants/              roles.ts (PHÂN QUYỀN), options, nội dung trang chủ, pháp lý...
 ├── database/                   (để trống cho nhóm backend)
 ├── design/                     tài liệu thiết kế
-└── docs/                       FLOW.md, THAY-DOI.md
+└── docs/                       FLOW.md (các luồng chạy theo vai trò), UCAI-BACKEND.md (ghép AI)
 ```
 
 ### Quy ước khi code tiếp
@@ -123,6 +152,7 @@ Toàn bộ dữ liệu đi qua các hàm trong `src/api/*.ts` (`listProblems`, `
 1. Giữ nguyên tên hàm và kiểu trả về (xem `src/types/index.ts`), thay phần thân bằng `fetch()` tới API thật.
 2. Xoá `src/api/mock/` và nút "Khôi phục dữ liệu mẫu" trong `components/shared/dev-role-switcher`.
 3. Phiên đăng nhập: thay cookie giả trong `src/lib/session.ts` bằng cookie httpOnly do server cấp; `proxy.ts` chỉ cần đọc vai trò từ token.
-4. Các hàm có hậu tố `Sync` (ví dụ `getStudentSync`) đang đọc thẳng dữ liệu giả để hiển thị nhanh; khi có backend nên chuyển sang dùng `useApi` hoặc trả kèm trong dữ liệu của trang.
+4. UCAI (tóm tắt bằng AI): làm theo [docs/UCAI-BACKEND.md](docs/UCAI-BACKEND.md).
+5. Các hàm có hậu tố `Sync` (ví dụ `getStudentSync`) đang đọc thẳng dữ liệu giả để hiển thị nhanh; khi có backend nên chuyển sang dùng `useApi` hoặc trả kèm trong dữ liệu của trang.
 
 Component không gọi `fetch` trực tiếp, nên đổi backend không phải sửa giao diện.

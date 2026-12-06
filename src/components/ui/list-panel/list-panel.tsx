@@ -36,9 +36,12 @@ export default function ListPanel({
   className = '',
 }: ListPanelProps) {
   return (
-    <section className={`overflow-hidden rounded-card border border-line bg-white shadow-card ${className}`}>
+    <section
+      data-scroll-anchor
+      className={`overflow-hidden rounded-card border border-line bg-white shadow-card ${className}`}
+    >
       {(tabs || onSearchChange || toolbar) && (
-        <div className="flex flex-col gap-3 border-b border-line px-5 pt-4 lg:flex-row lg:items-end lg:justify-between">
+        <div className="flex flex-col-reverse gap-2 border-b border-line px-4 pt-3 sm:px-5 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
           {tabs ? (
             <div className="-mb-px overflow-x-auto">
               <TabBar
@@ -52,7 +55,7 @@ export default function ListPanel({
           ) : (
             <span />
           )}
-          <div className="flex items-center gap-3 pb-3">
+          <div className="flex items-center gap-3 lg:pb-2">
             {toolbar}
             {onSearchChange && (
               <SearchInput
@@ -60,14 +63,14 @@ export default function ListPanel({
                 value={search ?? ''}
                 onChange={(e) => onSearchChange(e.target.value)}
                 placeholder={searchPlaceholder}
-                className="lg:w-[300px]"
+                containerClassName="lg:w-[280px]"
               />
             )}
           </div>
         </div>
       )}
       <div>{children}</div>
-      {footer && <div className="border-t border-line-2 px-5 py-4">{footer}</div>}
+      {footer && <div className="border-t border-line-2 px-4 py-1 sm:px-5">{footer}</div>}
     </section>
   )
 }

@@ -2,7 +2,7 @@
 
 import EmptyState from '@/components/ui/empty-state/empty-state'
 import FilterPanel from '@/components/ui/filter-panel/active'
-import LinkButton from '@/components/ui/button/link-button'
+import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import PageContainer from '@/components/shared/page-container/page-container'
@@ -10,7 +10,6 @@ import { listProblems, type ProblemFilters } from '@/api/problems'
 import { can } from '@/constants/roles'
 import {
   FIELD_OPTIONS,
-  FIELDS,
   PAGE_SIZE,
   PROBLEM_STATE_OPTIONS,
   SKILL_OPTIONS,
@@ -33,7 +32,7 @@ const SELECTS = [
 /** Trang Danh sách bài toán (Figma: 6) */
 export default function ProblemListView() {
   const { session } = useSession()
-  const f = useMarketplaceFilters({ field: '', skill: '', state: 'open', sort: 'newest' })
+  const f = useMarketplaceFilters({ field: '', skill: '', state: '', sort: '' })
   const { data, loading } = useApi(
     () =>
       listProblems({
@@ -42,18 +41,22 @@ export default function ProblemListView() {
         skill: f.applied.skill,
         state: f.applied.state as ProblemFilters['state'],
         sort: (f.applied.sort || 'newest') as ProblemFilters['sort'],
-        fields: f.chips,
       }),
-    [f.applied, f.chips],
+    [f.applied],
   )
   const paged = paginate(data ?? [], f.page, PAGE_SIZE)
 
   const appliedLabels = [
+    f.applied.query && { key: 'query', label: `“${f.applied.query}”` },
     f.applied.field && { key: 'field', label: f.applied.field },
     f.applied.skill && { key: 'skill', label: f.applied.skill },
     f.applied.state && {
       key: 'state',
       label: PROBLEM_STATE_OPTIONS.find((o) => o.value === f.applied.state)?.label ?? '',
+    },
+    f.applied.sort && {
+      key: 'sort',
+      label: SORT_OPTIONS.find((o) => o.value === f.applied.sort)?.label ?? '',
     },
   ].filter(Boolean) as { key: string; label: string }[]
 
@@ -62,11 +65,7 @@ export default function ProblemListView() {
       <PageSectionHeader
         title="Bài toán doanh nghiệp"
         action={
-          can(session?.role, 'createProblem') && (
-            <LinkButton href="/forms/problem" variant="accent">
-              Thêm bài toán mới
-            </LinkButton>
-          )
+          can(session?.role, 'createProblem') && <AddButton href="/forms/problem" label="Thêm bài toán mới" />
         }
       />
       <FilterPanel
@@ -75,9 +74,6 @@ export default function ProblemListView() {
         selects={SELECTS}
         values={f.draft}
         onValueChange={f.setDraftValue}
-        quickChips={FIELDS}
-        activeChips={f.chips}
-        onToggleChip={f.toggleChip}
         appliedLabels={appliedLabels}
         onRemoveApplied={f.removeApplied}
         onApply={f.apply}
@@ -93,7 +89,7 @@ export default function ProblemListView() {
         />
       ) : (
         <>
-          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
             {paged.items.map((p) => (
               <ProblemCardItem key={p.id} problem={p} />
             ))}

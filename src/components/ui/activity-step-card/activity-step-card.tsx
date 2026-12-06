@@ -10,7 +10,7 @@ export interface ActivityStepCardProps {
 /** Một bước trong khối "Cách hoạt động" ở trang chủ */
 export default function ActivityStepCard({ step, title, description, icon }: ActivityStepCardProps) {
   return (
-    <article className="min-w-0 rounded-card border border-line bg-white p-5 shadow-card">
+    <article className="card-hover flex h-full min-w-0 flex-col rounded-card border border-line bg-white p-5 shadow-card">
       <div className="flex items-center gap-2.5">
         <span className="grid size-7 shrink-0 place-items-center rounded-full bg-brand-softer text-body font-semibold text-brand">
           {step}
