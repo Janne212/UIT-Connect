@@ -1,20 +1,158 @@
-# UIT-Connect
-Website giới thiệu dự án, sản phẩm và paper của sinh viên UIT; doanh nghiệp gửi nhu cầu và chọn nhóm/dự án để kết nối giải quyết vấn đề.
+# UIT Connect – Frontend
 
+Nền tảng kết nối doanh nghiệp và sinh viên Trường Đại học Công nghệ Thông tin – ĐHQG-HCM.
+Giao diện dựng theo Figma **UIT Connect — UI Mockups**, dùng **Next.js 16 (App Router) + TypeScript + Tailwind CSS v4**.
 
+> Hiện chỉ có **frontend**. Dữ liệu là dữ liệu giả (mock) chạy trong trình duyệt, nên mọi luồng đều bấm thử được mà chưa cần backend.
+> Thư mục `database/` và `src/api/` để sẵn cho nhóm backend.
 
+---
 
+## 1. Cài đặt và chạy
 
+Yêu cầu: **Node.js 20.9 trở lên** (khuyên dùng Node 22), npm 10.
 
+```bash
+npm install        # cài thư viện (lần đầu)
+npm run dev        # chạy chế độ phát triển -> http://localhost:3000
+```
 
+Các lệnh khác:
 
+| Lệnh             | Tác dụng                                                   |
+| ---------------- | ---------------------------------------------------------- |
+| `npm run dev`    | Chạy dev, tự tải lại khi sửa code                          |
+| `npm run build`  | Build bản production (kiểm tra lỗi trước khi nộp / deploy) |
+| `npm run start`  | Chạy bản đã build (sau `npm run build`)                    |
+| `npm run lint`   | Kiểm tra lỗi TypeScript (`tsc --noEmit`)                   |
+| `npm run format` | Định dạng lại code bằng Prettier                           |
 
+Font Inter và Plus Jakarta Sans được cài qua npm (`@fontsource-variable/...`), không cần mạng khi build.
 
-## Thông tin nhóm thực hiện: 
-| STT | Họ và Tên | Gmail |
-|---|---|---|
-| 1 | Phan Thị Thùy Trang | 24521820@gm.uit.edu.vn |
-| 2 | Võ Kiều Oanh | 24521286@gm.uit.edu.vn |
-| 3 | Nguyễn Phi Nhung | 24521282@gm.uit.edu.vn |
-| 4 | Đặng Ngọc Khánh Vân | 24521975@gm.uit.edu.vn |
-| 5 | Nguyễn Ngọc Tường Vân | 24521981@gm.uit.edu.vn |
+### UCAI – tóm tắt bằng AI (tuỳ chọn)
+
+Ô **Mô tả tóm tắt** trong form đăng bài toán / sản phẩm được UCAI viết tự động sau khi nhập xong phần mô tả.
+Không cấu hình gì thì UCAI chạy **chế độ thử**: tự rút gọn câu đầu của mô tả, không gọi AI thật.
+
+Muốn dùng AI thật (mặc định Google Gemini, có gói miễn phí):
+
+```bash
+cp .env.example .env.local   # Windows PowerShell: copy .env.example .env.local
+```
+
+Mở `.env.local`, điền:
+
+| Biến          | Ý nghĩa                                                     |
+| ------------- | ----------------------------------------------------------- |
+| `AI_BASE_URL` | Địa chỉ API dạng OpenAI-compatible (để sẵn Gemini)          |
+| `AI_API_KEY`  | Khoá API, lấy tại https://aistudio.google.com/apikey        |
+| `AI_MODEL`    | Tên model đang có trên AI Studio (ví dụ `gemini-2.5-flash`) |
+
+Chạy lại `npm run dev`. Khoá chỉ nằm phía server (`src/app/api/ai/summarize/route.ts`), trình duyệt không thấy.
+**Không commit `.env.local`** (đã có trong `.gitignore`). Đổi sang nhà cung cấp khác (OpenAI, Groq, OpenRouter…) chỉ cần đổi 3 biến trên.
+
+> **Nhóm backend:** API AI hiện là bản tạm. Hợp đồng API và các việc cần làm khi ghép backend: **[docs/UCAI-BACKEND.md](docs/UCAI-BACKEND.md)**.
+
+### Ảnh trang chủ
+
+- Logo đối tác: đặt file vào `public/images/partners/` đúng tên `fpt.png, vng.png, tma.png, kms.png, mbbank.png, zalo.png, momo.png, viettel.png` (khai báo trong `src/constants/home.ts`). Thiếu file nào thì hiện chữ viết tắt thay thế.
+- Ảnh slider: `public/images/hero/slide-1.svg … slide-3.svg`, đổi đường dẫn trong `HERO_SLIDES` (`src/constants/home.ts`) nếu dùng ảnh khác.
+
+---
+
+## 2. Kiểm thử giao diện
+
+### Tài khoản test
+
+Mật khẩu chung: **`12345678`**
+
+| Vai trò      | Email                    | Tên hiển thị                                    |
+| ------------ | ------------------------ | ----------------------------------------------- |
+| Sinh viên    | `24521981@gm.uit.edu.vn` | Nghiêm Thúy Hoài (Trưởng nhóm NestTech, EduBot) |
+| Sinh viên    | `s-van@gm.uit.edu.vn`    | Nguyễn Thị Vân                                  |
+| Sinh viên    | `s-huy@gm.uit.edu.vn`    | Trần Gia Huy                                    |
+| Doanh nghiệp | `quan.tran@fsoft.com.vn` | FPT Software                                    |
+| Doanh nghiệp | `contact@tma.vn`         | TMA Solutions                                   |
+| Giảng viên   | `hoangltb@uit.edu.vn`    | TS. Lê Thiên Bảo Hoàng                          |
+
+### Thanh đổi vai trò (chỉ khi `npm run dev`)
+
+Góc **dưới bên phải** có nút đen ghi vai trò hiện tại (Khách / Sinh viên / Doanh nghiệp / Giảng viên). Bấm vào để:
+
+- **Đăng nhập nhanh** bằng bất kỳ tài khoản test nào (không cần gõ mật khẩu).
+- **Làm khách**: đăng xuất.
+- **Khôi phục dữ liệu mẫu**: xoá mọi thay đổi đã bấm thử, quay về dữ liệu ban đầu.
+
+Thanh này **không xuất hiện** trong bản `npm run build`.
+
+### Dữ liệu được lưu ở đâu?
+
+Mọi thay đổi (đăng bài, kết nối, duyệt bài, tạo nhóm…) được lưu vào **localStorage** của trình duyệt, F5 không mất.
+Muốn làm lại từ đầu: bấm **Khôi phục dữ liệu mẫu**, hoặc xoá localStorage của `localhost:3000`.
+Mỗi trình duyệt / cửa sổ ẩn danh có dữ liệu riêng → mở 2 trình duyệt để thử 2 vai trò cùng lúc **không** đồng bộ; hãy dùng thanh đổi vai trò trên cùng một trình duyệt.
+
+### Kịch bản thử nhanh (5 phút)
+
+1. **Khách** mở `/` → bấm **Bài toán doanh nghiệp** → mở 1 bài → nút "Đăng nhập để kết nối".
+2. Đổi sang **Sinh viên (Hoài)** → mở bài toán "Phát triển nền tảng quản lý dự án Agile" → **Tạo kết nối bài toán** → chọn nhóm → gửi.
+3. Đổi sang **Doanh nghiệp (FPT)** → **Tiến trình kết nối** → tab Lời mời → mở yêu cầu vừa gửi → **Chấp nhận** → **Phê duyệt**.
+4. Đổi lại **Sinh viên** → mở kết nối → bấm báo tiến độ tới 100% → **Hoàn tất giai đoạn thực hiện**.
+5. Đổi sang **Doanh nghiệp** → **Hoàn tất** → chấm điểm → **Kết thúc**.
+6. **Sinh viên** → avatar → **Quản lý bài đăng** → **Thêm sản phẩm mới** → đăng → trạng thái Chờ duyệt.
+7. Đổi sang **Giảng viên** → **Duyệt bài đăng** → ⋮ → **Duyệt** (hoặc **Từ chối** kèm lý do).
+8. **Sinh viên** → **Thông báo** xem kết quả.
+
+Chi tiết từng luồng (16 luồng + luồng phụ, bảng phân quyền): **[docs/FLOW.md](docs/FLOW.md)**.
+
+---
+
+## 3. Cấu trúc thư mục
+
+```
+uit-connect/
+├── public/                     logo, icon, ảnh tĩnh
+├── src/
+│   ├── app/                    route (mỗi thư mục = 1 trang, page.tsx là trang hiển thị)
+│   │   ├── layout.tsx          layout gốc: font, CSS, phiên đăng nhập
+│   │   ├── globals.css         biến thiết kế (màu, cỡ chữ, bo góc...) dùng chung
+│   │   ├── (home)/ (auth)/ (marketplace)/ (profiles)/ (groups)/
+│   │   ├── (management)/ (connections)/ (forms)/
+│   │   └── notifications/ guides/ privacy/ terms/
+│   ├── proxy.ts                chặn route theo vai trò (Next 16 đổi middleware.ts -> proxy.ts)
+│   ├── components/
+│   │   ├── ui/                 component giao diện dùng chung (button, input, card, modal...)
+│   │   └── shared/             khung trang: header theo vai trò, footer, site-shell, providers...
+│   ├── features/               component theo nghiệp vụ (auth, marketplace, profiles, groups,
+│   │                           connections, management, notifications, home)
+│   ├── api/                    hàm lấy / ghi dữ liệu  ← NHÓM BACKEND THAY Ở ĐÂY
+│   │   └── mock/               dữ liệu giả (seed.ts) + "database" trong trình duyệt (db.ts)
+│   ├── hooks/                  useApi, useAction, useSession...
+│   ├── lib/                    định dạng ngày, phân trang, kiểm tra form, cookie phiên
+│   ├── types/                  kiểu dữ liệu TypeScript dùng chung
+│   └── constants/              roles.ts (PHÂN QUYỀN), options, nội dung trang chủ, pháp lý...
+├── database/                   (để trống cho nhóm backend)
+├── design/                     tài liệu thiết kế
+└── docs/                       FLOW.md (các luồng chạy theo vai trò), UCAI-BACKEND.md (ghép AI)
+```
+
+### Quy ước khi code tiếp
+
+- **Phân quyền chỉ sửa ở `src/constants/roles.ts`**: menu header, popup tài khoản, route được vào, nút hành động (`can(role, 'createProblem')`…). Không viết `if (role === ...)` rải rác trong trang.
+- **Màu, cỡ chữ, bo góc** dùng token trong `globals.css` (`text-body`, `bg-brand`, `rounded-card`…), không viết `text-[13px]` nếu đã có token.
+- `page.tsx` chỉ gọi component trong `features/`; logic và giao diện nằm trong `features/` và `components/`.
+- Popup, dropdown, loading, empty state xử lý trong component, không tạo route riêng.
+- Component dùng chung ở `components/ui`, component riêng một nghiệp vụ ở `features/<nghiệp vụ>/components`.
+
+---
+
+## 4. Ghép backend
+
+Toàn bộ dữ liệu đi qua các hàm trong `src/api/*.ts` (`listProblems`, `createProblemConnection`, `approvePost`…). Mỗi hàm đã trả về `Promise`, nên khi có backend:
+
+1. Giữ nguyên tên hàm và kiểu trả về (xem `src/types/index.ts`), thay phần thân bằng `fetch()` tới API thật.
+2. Xoá `src/api/mock/` và nút "Khôi phục dữ liệu mẫu" trong `components/shared/dev-role-switcher`.
+3. Phiên đăng nhập: thay cookie giả trong `src/lib/session.ts` bằng cookie httpOnly do server cấp; `proxy.ts` chỉ cần đọc vai trò từ token.
+4. UCAI (tóm tắt bằng AI): làm theo [docs/UCAI-BACKEND.md](docs/UCAI-BACKEND.md).
+5. Các hàm có hậu tố `Sync` (ví dụ `getStudentSync`) đang đọc thẳng dữ liệu giả để hiển thị nhanh; khi có backend nên chuyển sang dùng `useApi` hoặc trả kèm trong dữ liệu của trang.
+
+Component không gọi `fetch` trực tiếp, nên đổi backend không phải sửa giao diện.

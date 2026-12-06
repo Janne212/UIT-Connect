@@ -1,0 +1,138 @@
+import Link from 'next/link'
+import type { ReactNode } from 'react'
+import Avatar, { type AvatarTone } from '../avatar/avatar'
+import Tag from '../badge/tag'
+import Icon from '../icon/icon'
+import { splitTags } from '@/lib/format'
+
+export interface ContentCardShellProps {
+  cover: ReactNode
+  ownerName: string
+  ownerInitials: string
+  ownerTone?: AvatarTone
+  ownerHref?: string
+  verified?: boolean
+  title: string
+  summary: string
+  tags: string[]
+  /** Ngày hiển thị ở chân thẻ */
+  footerText: string
+  action: ReactNode
+  muted?: boolean
+  /** Trang chi tiết - trên điện thoại cả thẻ là vùng bấm */
+  href?: string
+  /** Huy hiệu hiện trên thẻ dạng ngang (điện thoại) */
+  mobileBadges?: ReactNode
+  className?: string
+}
+
+/**
+ * Khung chung của thẻ Bài toán (challenge) và thẻ Sản phẩm (product):
+ * ảnh bìa -> logo chủ sở hữu đè lên ảnh -> tiêu đề -> mô tả -> tag -> chân thẻ.
+ */
+export default function ContentCardShell({
+  cover,
+  ownerName,
+  ownerInitials,
+  ownerTone = 'brand',
+  verified = true,
+  title,
+  summary,
+  tags,
+  footerText,
+  action,
+  muted = false,
+  href,
+  mobileBadges,
+  className = '',
+}: ContentCardShellProps) {
+  const { shown, rest } = splitTags(tags)
+
+  // Điện thoại: thẻ nằm ngang, gọn, bấm cả thẻ để mở (không có nút "Xem chi tiết")
+  const compactBody = (
+    <>
+      <Avatar
+        initials={ownerInitials}
+        name={ownerName}
+        shape="rounded"
+        size="lg"
+        tone={muted ? 'neutral' : ownerTone}
+        className="mt-0.5"
+      />
+      <div className="min-w-0 flex-1">
+        {mobileBadges && <div className="mb-1 flex flex-wrap gap-1">{mobileBadges}</div>}
+        <h3 className="line-clamp-2 text-body font-bold">{title}</h3>
+        <p className="mt-0.5 line-clamp-1 text-caption text-text-3">{summary}</p>
+        <p className="mt-1.5 flex items-center gap-1.5 text-caption text-muted">
+          <span className="truncate">{ownerName}</span>
+          <span aria-hidden="true">·</span>
+          <span className="shrink-0">{footerText}</span>
+        </p>
+      </div>
+      {href && !muted && <Icon name="chevron-right" size={16} className="mt-1 shrink-0 text-text-3" />}
+    </>
+  )
+  const compactCls = `flex items-start gap-3 rounded-card border border-line bg-white p-3 shadow-card sm:hidden ${muted ? 'opacity-80' : ''}`
+
+  return (
+    <>
+      {href && !muted ? (
+        <Link href={href} className={`${compactCls} active:bg-brand-softer`}>
+          {compactBody}
+        </Link>
+      ) : (
+        <div className={compactCls}>{compactBody}</div>
+      )}
+      <article
+        className={`group hidden flex-col sm:flex overflow-hidden rounded-card border border-line bg-white shadow-card card-hover ${
+          muted ? 'opacity-90' : ''
+        } ${className}`}
+      >
+        {cover}
+        <div className="flex flex-1 flex-col px-4 pb-4">
+          <div className="relative z-[1] -mt-5 flex items-end gap-2">
+            <Avatar
+              initials={ownerInitials}
+              name={ownerName}
+              shape="rounded"
+              size="lg"
+              tone={muted ? 'neutral' : ownerTone}
+              className="ring-4 ring-white"
+            />
+            <span className="mb-1 flex min-w-0 items-center gap-1 text-caption text-text-2">
+              <span className="truncate">{ownerName}</span>
+              {verified && (
+                <Icon
+                  name="verified"
+                  size={13}
+                  className={muted ? 'text-muted' : 'text-brand'}
+                  title="Đã xác minh"
+                />
+              )}
+            </span>
+          </div>
+          <h3 className="mt-3 line-clamp-2 text-subtitle">{title}</h3>
+          <p className="mt-1 line-clamp-2 min-h-10 text-caption leading-5 text-text-3">{summary}</p>
+          <ul className="mt-3 flex flex-wrap gap-1.5">
+            {shown.map((t) => (
+              <li key={t}>
+                <Tag>{t}</Tag>
+              </li>
+            ))}
+            {rest > 0 && (
+              <li>
+                <Tag variant="outline">+{rest} tags</Tag>
+              </li>
+            )}
+          </ul>
+          <div className="mt-auto pt-3">
+            <div className="flex items-center justify-between gap-3 border-t border-line-2 pt-3">
+              <span className="text-caption text-muted">{footerText}</span>
+              {action}
+            </div>
+          </div>
+        </div>
+      </article>
+    </>
+  )
+}

@@ -1,0 +1,178 @@
+'use client'
+
+import { useState } from 'react'
+import PageContainer from '@/components/shared/page-container/page-container'
+import LinkButton from '@/components/ui/button/link-button'
+import EmptyState from '@/components/ui/empty-state/empty-state'
+import ProfileHero from '@/components/ui/pagehero/profile'
+import ProfileSidebarCard, {
+  SidebarAchievement,
+  SidebarGroupItem,
+} from '@/components/ui/card/profile-sidebar'
+import { contactHref } from '@/components/ui/card/profile-contact'
+import { getInitials } from '@/components/ui/avatar/avatar'
+import { getStudent } from '@/api/users'
+import { listMyGroups } from '@/api/groups'
+import { listProductsByStudent } from '@/api/products'
+import { useApi } from '@/hooks/use-api'
+import { useSession } from '@/hooks/use-session'
+import DetailSkeleton from '@/features/marketplace/components/detail-skeleton'
+import PostRowList from './post-row-list'
+import ProfileTabs from './profile-tabs'
+import { LabeledTags, Paragraphs, ProfileSection, TimelineRow } from './profile-section'
+
+/** Hồ sơ sinh viên (Figma: 12. Hồ sơ sinh viên - tab Giới thiệu / Sản phẩm / empty) */
+export default function StudentProfileView({
+  id,
+  initialTab,
+}: {
+  id: string
+  initialTab: 'intro' | 'products'
+}) {
+  const { session } = useSession()
+  const [tab, setTab] = useState(initialTab)
+  const [query, setQuery] = useState('')
+  const { data: student, loading } = useApi(() => getStudent(id), [id])
+  const groups = useApi(() => listMyGroups(id), [id])
+  const isOwner = session?.role === 'student' && session.userId === id
+  const products = useApi(() => listProductsByStudent(id, !isOwner), [id, isOwner])
+
+  if (loading && student === undefined) return <DetailSkeleton />
+  if (!student) {
+    return (
+      <PageContainer>
+        <EmptyState
+          variant="card"
+          title="Không tìm thấy sinh viên"
+          description="Hồ sơ không tồn tại hoặc đã bị xoá."
+        />
+      </PageContainer>
+    )
+  }
+
+  const base = `/profiles/student/${id}`
+  return (
+    <PageContainer className="flex flex-col gap-6">
+      <ProfileHero
+        name={student.name}
+        subtitle={`${student.faculty} · Khóa ${student.cohort}`}
+        avatarSrc={student.avatarUrl}
+        contacts={[
+          { icon: 'mail', label: student.email, href: contactHref('mail', student.email) },
+          { icon: 'phone', label: student.phone, href: contactHref('phone', student.phone) },
+          {
+            icon: 'globe',
+            label: student.portfolio ? `${student.portfolio} (Portfolio)` : '',
+            href: contactHref('globe', student.portfolio),
+          },
+          { icon: 'code', label: student.github, href: contactHref('code', student.github) },
+        ]}
+        actions={
+          isOwner && (
+            <>
+              <LinkButton href="/forms/product" variant="accent" size="sm">
+                Thêm sản phẩm mới
+              </LinkButton>
+              <LinkButton href="/settings/student" variant="outline" size="sm">
+                Chỉnh sửa hồ sơ
+              </LinkButton>
+            </>
+          )
+        }
+      />
+      <div className="grid items-start gap-6 lg:grid-cols-[300px_minmax(0,1fr)]">
+        <div className="flex flex-col gap-5">
+          <ProfileSidebarCard title="Nhóm đang tham gia">
+            {groups.data && groups.data.length > 0 ? (
+              <div className="flex flex-col gap-1">
+                {groups.data.map((g) => {
+                  const me = g.members.find((m) => m.studentId === id)
+                  return (
+                    <SidebarGroupItem
+                      key={g.id}
+                      href={`/groups/${g.id}`}
+                      name={g.name}
+                      initials={getInitials(g.name.replace(/^Nhóm\s+/i, ''))}
+                      meta={`${me?.role === 'leader' ? 'Trưởng nhóm' : 'Thành viên'} · ${g.members.length} thành viên`}
+                    />
+                  )
+                })}
+              </div>
+            ) : (
+              <p className="text-body text-muted">Chưa tham gia nhóm nào.</p>
+            )}
+          </ProfileSidebarCard>
+          {student.achievements.length > 0 && (
+            <ProfileSidebarCard title="Thành tích & Giải thưởng">
+              <ul className="flex flex-col gap-4">
+                {student.achievements.map((a) => (
+                  <li key={a.title}>
+                    <SidebarAchievement {...a} />
+                  </li>
+                ))}
+              </ul>
+            </ProfileSidebarCard>
+          )}
+        </div>
+        <ProfileTabs
+          tabs={[
+            { key: 'intro', label: 'Giới thiệu', href: base },
+            { key: 'products', label: 'Sản phẩm', href: `${base}/products` },
+          ]}
+          activeKey={tab}
+          onTabChange={(k) => {
+            setTab(k as 'intro' | 'products')
+            setQuery('')
+          }}
+          search={query}
+          onSearchChange={tab === 'products' ? setQuery : undefined}
+        >
+          {tab === 'intro' ? (
+            <>
+              <ProfileSection title="Giới thiệu">
+                <Paragraphs items={student.bio} />
+              </ProfileSection>
+              <ProfileSection title="Kỹ năng">
+                <LabeledTags label="Ngôn ngữ lập trình" items={student.skills.languages} />
+                <LabeledTags label="Công nghệ & Công cụ" items={student.skills.tools} />
+                <LabeledTags label="Ngoại ngữ" items={student.skills.foreign} />
+                {!student.skills.languages.length && !student.skills.tools.length && (
+                  <p className="text-body text-muted">Chưa cập nhật.</p>
+                )}
+              </ProfileSection>
+              <ProfileSection title="Kinh nghiệm & Hoạt động">
+                {student.experiences.length === 0 ? (
+                  <p className="text-body text-muted">Chưa cập nhật.</p>
+                ) : (
+                  student.experiences.map((e) => (
+                    <TimelineRow
+                      key={e.title + e.period}
+                      label={e.period}
+                      title={e.title}
+                      subtitle={e.organization}
+                      description={e.description}
+                    />
+                  ))
+                )}
+              </ProfileSection>
+            </>
+          ) : (
+            <PostRowList
+              query={query}
+              itemLabel="sản phẩm"
+              emptyTitle="Chưa có sản phẩm nào"
+              emptyDescription="Hiện tại chưa có sản phẩm nào."
+              items={(products.data ?? []).map((p) => ({
+                id: p.id,
+                title: p.title,
+                summary: p.summary,
+                tags: p.tech,
+                href: `/products/${p.id}`,
+              }))}
+            />
+          )}
+        </ProfileTabs>
+      </div>
+    </PageContainer>
+  )
+}

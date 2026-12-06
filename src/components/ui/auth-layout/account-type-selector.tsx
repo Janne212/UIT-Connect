@@ -1,0 +1,47 @@
+'use client'
+
+import Link from 'next/link'
+import Icon from '../icon/icon'
+
+export type AccountType = 'student' | 'company'
+
+/** Công tắc "Sinh viên / Doanh nghiệp" trên màn Đăng ký (mỗi lựa chọn là một route riêng) */
+export default function AccountTypeSelector({ value }: { value: AccountType }) {
+  const items = [
+    {
+      key: 'student' as const,
+      label: 'Sinh viên',
+      icon: 'graduation-cap' as const,
+      href: '/register/student',
+    },
+    { key: 'company' as const, label: 'Doanh nghiệp', icon: 'building' as const, href: '/register/company' },
+  ]
+  return (
+    <div
+      role="tablist"
+      aria-label="Loại tài khoản"
+      className="grid grid-cols-2 gap-1 rounded-control bg-brand-softer p-1"
+    >
+      {items.map((i) => {
+        const active = i.key === value
+        return (
+          <Link
+            key={i.key}
+            href={i.href}
+            role="tab"
+            aria-selected={active}
+            replace
+            className={`inline-flex h-9 items-center justify-center gap-2 rounded-lg text-body transition-colors ${
+              active
+                ? 'bg-white font-semibold text-brand shadow-card'
+                : 'font-medium text-text-strong hover:text-brand'
+            }`}
+          >
+            <Icon name={i.icon} size={16} />
+            {i.label}
+          </Link>
+        )
+      })}
+    </div>
+  )
+}
