@@ -1,0 +1,303 @@
+import { z } from 'zod';
+
+// Mỗi schema phản chiếu CHECK của supabase/migrations/20261130000001_schema_v1_1_tables.sql.
+// Đổi CHECK trong DB (bằng migration mới) thì phải sửa ở đây. Database vẫn là chốt chặn cuối.
+
+// ô trống ('' từ FormData) -> undefined để .optional() hoạt động
+const blank = (v: unknown) => (typeof v === 'string' && v.trim() === '' ? undefined : v);
+const optionalText = (max: number, label: string) =>
+  z.preprocess(blank, z.string().trim().max(max, `${label} tối đa ${max} ký tự`).optional());
+const httpUrl = (label: string) =>
+  z.string().trim().regex(/^https?:\/\//i, `${label} phải bắt đầu bằng http:// hoặc https://`).max(2000);
+const optionalHttpUrl = (label: string) => z.preprocess(blank, httpUrl(label).optional());
+const emailField = (label: string) => z.email(`${label} không hợp lệ`).trim().max(254);
+const optionalEmail = (label: string) => z.preprocess(blank, emailField(label).optional());
+const optionalUuid = z.preprocess(blank, z.uuid('Mã không hợp lệ').optional());
+const optionalDate = z.preprocess(blank, z.iso.date('Ngày không hợp lệ').optional());
+const optionalInt = (min: number, max: number, label: string) =>
+  z.preprocess(blank, z.coerce.number(`${label} phải là số`).int(`${label} phải là số nguyên`)
+    .min(min, `${label} từ ${min} đến ${max}`).max(max, `${label} từ ${min} đến ${max}`).optional());
+const tagIds = z.array(z.coerce.number().int().positive()).max(20, 'Tối đa 20 nhãn').default([]);
+
+// Ô nhiều dòng -> danh sách mục nội dung; mỗi dòng "Tiêu đề | mô tả" (mô tả không bắt buộc)
+const lines = (v: unknown) =>
+  typeof v === 'string' ? v.split(/\r?\n/).map((l) => l.trim()).filter(Boolean) : v;
+const contentItem = z.object({
+  title: z.string().trim().min(1).max(200, 'Mỗi mục tối đa 200 ký tự'),
+  description: z.string().trim().max(1000, 'Mô tả mỗi mục tối đa 1000 ký tự').optional(),
+});
+const contentLines = z.preprocess((v) => {
+  const arr = lines(v);
+  if (!Array.isArray(arr)) return arr;
+  return arr.map((l) => {
+    if (typeof l !== 'string') return l;
+    const [title, ...rest] = l.split('|');
+    return { title: title.trim(), description: rest.join('|').trim() || undefined };
+  });
+}, z.array(contentItem).max(20, 'Tối đa 20 mục').default([]));
+
+// "92% | Độ chính xác | mô tả" -> kết quả nổi bật (metric bắt buộc, 1–30 ký tự)
+const highlightLines = z.preprocess((v) => {
+  const arr = lines(v);
+  if (!Array.isArray(arr)) return arr;
+  return arr.map((l) => {
+    if (typeof l !== 'string') return l;
+    const [metric, title, ...rest] = l.split('|').map((s) => s.trim());
+    return { metric_value: metric, title: title ?? '', description: rest.join(' | ') || undefined };
+  });
+}, z.array(contentItem.extend({
+  metric_value: z.string().trim().min(1, 'Thiếu chỉ số (vd 92%)').max(30, 'Chỉ số tối đa 30 ký tự'),
+})).max(20).default([]));
+
+// "Nhãn | https://…" hoặc chỉ "https://…" -> links jsonb [{type,label,url}], tối đa 10
+const linkLines = z.preprocess((v) => {
+  const arr = lines(v);
+  if (!Array.isArray(arr)) return arr;
+  return arr.map((l) => {
+    if (typeof l !== 'string') return l;
+    const parts = l.split('|').map((s) => s.trim());
+    const url = parts.pop() ?? '';
+    const label = parts.join(' | ') || url.replace(/^https?:\/\//, '').split('/')[0];
+    const type = /github\.com/i.test(url) ? 'github' : /drive\.google|docs\.google/i.test(url) ? 'drive' : 'link';
+    return { type, label, url };
+  });
+}, z.array(z.object({ type: z.string(), label: z.string().max(100), url: httpUrl('Liên kết') })).max(10, 'Tối đa 10 liên kết').default([]));
+
+// ---------------------------------------------------------------- Tài khoản
+export const loginSchema = z.object({
+  email: emailField('Email'),
+  password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
+});
+
+const phone40 = optionalText(40, 'Số điện thoại');
+export const companySchema = z.object({
+  name: z.string().trim().min(2, 'Tên doanh nghiệp từ 2 đến 200 ký tự').max(200, 'Tên doanh nghiệp từ 2 đến 200 ký tự'),
+  short_description: optionalText(200, 'Mô tả ngắn'),
+  contact_email: emailField('Email liên hệ'),
+  phone: phone40,
+  website: optionalHttpUrl('Website'),
+  description: optionalText(5000, 'Giới thiệu doanh nghiệp'),
+  logo_url: optionalHttpUrl('Logo'),
+  partner_since_year: optionalInt(1990, 2100, 'Năm hợp tác'),
+  representative_name: z.preprocess(blank, z.string().trim().min(2, 'Tên đại diện từ 2 đến 150 ký tự').max(150).optional()),
+  representative_title: optionalText(150, 'Chức vụ đại diện'),
+  representative_email: optionalEmail('Email đại diện'),
+  representative_phone: phone40,
+  representative_website: optionalHttpUrl('Website đại diện'),
+}).superRefine((v, ctx) => {
+  // ck_company_rep: có thông tin đại diện thì phải có tên đại diện
+  if (!v.representative_name && (v.representative_title || v.representative_email || v.representative_phone || v.representative_website))
+    ctx.addIssue({ code: 'custom', path: ['representative_name'], message: 'Nhập tên người đại diện' });
+});
+
+// Đăng ký: metadata gửi cho trigger handle_new_user của schema logic
+const registerBase = {
+  full_name: z.string().trim().min(1, 'Họ tên không được trống').max(120, 'Họ tên tối đa 120 ký tự'),
+  email: emailField('Email'),
+  password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'),
+  phone: z.preprocess(blank, z.string().trim().regex(/^\+?[0-9 .()-]{8,20}$/, 'Số điện thoại 8–20 ký tự số').optional()),
+  accepted_terms: z.preprocess((v) => v === 'on' || v === 'true' || v === true,
+    z.literal(true, 'Bạn cần đồng ý điều khoản sử dụng và chính sách bảo mật')),
+};
+export const registerSchema = z.discriminatedUnion('role', [
+  z.object({
+    role: z.literal('student'),
+    ...registerBase,
+    faculty_code: optionalText(20, 'Khoa'),
+    major: optionalText(120, 'Chuyên ngành'),
+    cohort: optionalText(20, 'Khóa'),
+  }),
+  z.object({
+    role: z.literal('company'),
+    ...registerBase,
+    // có tên doanh nghiệp thì trigger tạo luôn hồ sơ "Company"; để trống thì điền sau ở trang Hồ sơ doanh nghiệp
+    company_name: z.preprocess(blank, z.string().trim().min(2, 'Tên doanh nghiệp từ 2 đến 200 ký tự').max(200).optional()),
+    website: optionalHttpUrl('Website'),
+  }),
+], { error: 'Hãy chọn loại tài khoản Sinh viên hoặc Doanh nghiệp' });
+
+export const forgotPasswordSchema = z.object({ email: emailField('Email') });
+export const resetPasswordSchema = z
+  .object({ password: z.string().min(6, 'Mật khẩu tối thiểu 6 ký tự'), confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { message: 'Mật khẩu nhập lại không khớp', path: ['confirm'] });
+
+export const profileSchema = z.object({
+  full_name: z.string().trim().min(1, 'Họ tên không được trống').max(120, 'Họ tên tối đa 120 ký tự'),
+  avatar_url: optionalHttpUrl('Ảnh đại diện'),
+  headline: optionalText(160, 'Mô tả ngắn'),
+  bio: optionalText(2000, 'Giới thiệu'),
+  faculty_id: optionalInt(1, 1000, 'Khoa'),
+  major: optionalText(120, 'Chuyên ngành'),
+  cohort: optionalText(20, 'Khóa'),
+  academic_title: optionalText(30, 'Học hàm/học vị'),
+  contact_email: optionalEmail('Email liên hệ'),
+  phone: z.preprocess(blank, z.string().trim().regex(/^\+?[0-9 .()-]{8,20}$/, 'Số điện thoại 8–20 ký tự số').optional()),
+  github_url: optionalHttpUrl('GitHub'),
+  portfolio_url: optionalHttpUrl('Portfolio'),
+});
+
+// ---------------------------------------------------------------- Nhóm
+export const teamSchema = z.object({
+  name: z.string().trim().min(2, 'Tên nhóm từ 2 đến 100 ký tự').max(100, 'Tên nhóm từ 2 đến 100 ký tự'),
+  description: optionalText(3000, 'Mô tả nhóm'),
+});
+export const teamMemberRefSchema = z.object({ teamId: z.uuid(), profileId: z.uuid('Hãy chọn sinh viên') });
+export const joinCodeSchema = z.object({
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,40}$/, 'Mã tham gia gồm 6–40 ký tự chữ, số hoặc dấu gạch ngang'),
+});
+export const teamInvitationSchema = z.object({ teamId: z.uuid(), decision: z.enum(['accept', 'decline']) });
+
+// ---------------------------------------------------------------- Bài đăng (chung)
+const postBase = {
+  title: z.string().trim().min(3, 'Tiêu đề từ 3 đến 250 ký tự').max(250, 'Tiêu đề từ 3 đến 250 ký tự'),
+  summary: z.string().trim().min(10, 'Mô tả tóm tắt từ 10 đến 1000 ký tự').max(1000, 'Mô tả tóm tắt từ 10 đến 1000 ký tự'),
+  description: z.string().trim().min(30, 'Mô tả chi tiết tối thiểu 30 ký tự').max(20000),
+  tag_ids: tagIds,
+};
+
+// ---------------------------------------------------------------- Project / product / paper
+export const portfolioItemSchema = z
+  .object({
+    ...postBase,
+    post_type: z.enum(['project', 'product', 'paper'], 'Hãy chọn loại nội dung'),
+    team_id: z.uuid('Hãy chọn nhóm đăng'),
+    parent_id: optionalUuid,
+    project_form: z.preprocess(blank, z.enum(['graduation_project', 'course_project', 'research_project', 'other']).optional()),
+    cover_image_url: optionalHttpUrl('Ảnh bìa'),
+    started_on: optionalDate,
+    finished_on: optionalDate,
+    paper_application: optionalText(3000, 'Ứng dụng thực tiễn'),
+    advisor_id: optionalUuid,
+    links: linkLines,
+    member_ids: z.array(z.uuid()).max(30).default([]),
+    highlights: highlightLines,
+  })
+  .superRefine((v, ctx) => {
+    if (v.post_type === 'project' && v.parent_id)
+      ctx.addIssue({ code: 'custom', path: ['parent_id'], message: 'Project không có project cha' });
+    if (v.paper_application && v.post_type !== 'paper')
+      ctx.addIssue({ code: 'custom', path: ['paper_application'], message: 'Ứng dụng thực tiễn chỉ dành cho paper' });
+    if (v.advisor_id && v.post_type !== 'project')
+      ctx.addIssue({ code: 'custom', path: ['advisor_id'], message: 'Giảng viên hướng dẫn chỉ gắn cho project' });
+    if (v.project_form && v.post_type !== 'project')
+      ctx.addIssue({ code: 'custom', path: ['project_form'], message: 'Hình thức chỉ dành cho project' });
+    if (v.started_on && v.finished_on && v.finished_on < v.started_on)
+      ctx.addIssue({ code: 'custom', path: ['finished_on'], message: 'Ngày kết thúc không được trước ngày bắt đầu' });
+  });
+
+// ---------------------------------------------------------------- Bài toán doanh nghiệp
+export const problemSchema = z
+  .object({
+    ...postBase,
+    collaboration_type: z.enum(['research_funded', 'research_unfunded', 'internship', 'other'], 'Hãy chọn hình thức hợp tác'),
+    deadline_on: z.iso.date('Hãy chọn thời hạn'),
+    team_size_min: optionalInt(1, 50, 'Quy mô nhóm tối thiểu'),
+    team_size_max: optionalInt(1, 50, 'Quy mô nhóm tối đa'),
+    funding_amount_vnd: z.preprocess(blank, z.coerce.number('Kinh phí phải là số').int().min(0, 'Kinh phí không âm').optional()),
+    estimated_duration_days: optionalInt(1, 730, 'Ước lượng thời gian'),
+    extra: z.object({
+      background: optionalText(5000, 'Bối cảnh'),
+      constraints: optionalText(5000, 'Ràng buộc kỹ thuật'),
+    }).default({}),
+    requirements: contentLines,
+    deliverables: contentLines,
+    benefits: contentLines,
+  })
+  .superRefine((v, ctx) => {
+    const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10); // ngày hiện tại giờ VN
+    if (v.deadline_on < today) ctx.addIssue({ code: 'custom', path: ['deadline_on'], message: 'Thời hạn phải từ hôm nay trở đi' });
+    const min = v.team_size_min ?? 3;
+    const max = v.team_size_max ?? 5;
+    if (min > max) ctx.addIssue({ code: 'custom', path: ['team_size_max'], message: 'Quy mô tối đa phải ≥ tối thiểu' });
+  });
+
+export const postRefSchema = z.object({ id: z.uuid() });
+
+// ---------------------------------------------------------------- Kiểm duyệt
+export const reviewSchema = z
+  .object({
+    postId: z.uuid(),
+    decision: z.enum(['approve', 'reject'], 'Hãy chọn Duyệt hoặc Từ chối'),
+    reasonOptionId: z.preprocess(blank, z.coerce.number().int().positive().optional()),
+    reasonNote: optionalText(2000, 'Ghi chú'),
+    allowResubmit: z.preprocess((v) => v === 'on' || v === 'true' || v === true, z.boolean()),
+  })
+  .superRefine((v, ctx) => {
+    if (v.decision === 'reject' && !v.reasonOptionId)
+      ctx.addIssue({ code: 'custom', path: ['reasonOptionId'], message: 'Hãy chọn lý do từ chối' });
+    if (v.decision === 'reject' && !v.reasonNote)
+      ctx.addIssue({ code: 'custom', path: ['reasonNote'], message: 'Hãy ghi chú lý do từ chối' });
+  });
+
+// ---------------------------------------------------------------- Kết nối
+export const createConnectionSchema = z
+  .object({
+    problemId: z.uuid('Hãy chọn bài toán'),
+    applicantType: z.enum(['team', 'individual'], 'Hãy chọn kết nối theo nhóm hoặc cá nhân'),
+    teamId: optionalUuid,
+    applicantId: optionalUuid,
+    itemId: optionalUuid,
+    message: optionalText(3000, 'Thư ngỏ'),
+    contextGoal: optionalText(5000, 'Bối cảnh & mục tiêu hợp tác'),
+    technicalProposal: optionalText(5000, 'Đề xuất kỹ thuật'),
+    resourcesSupport: optionalText(3000, 'Tài nguyên & hỗ trợ'),
+    ttlDays: z.coerce.number('Hãy chọn thời hạn phản hồi').int().positive('Hãy chọn thời hạn phản hồi'),
+    attachmentUrl: optionalHttpUrl('Liên kết đề xuất'),
+  })
+  .superRefine((v, ctx) => {
+    if (v.applicantType === 'team' && !v.teamId) ctx.addIssue({ code: 'custom', path: ['teamId'], message: 'Hãy chọn nhóm' });
+  });
+
+const reasonFields = {
+  reasonOptionId: z.preprocess(blank, z.coerce.number().int().positive().optional()),
+  reasonNote: optionalText(2000, 'Ghi chú lý do'),
+};
+
+export const respondConnectionSchema = z
+  .object({ id: z.uuid('Yêu cầu không hợp lệ'), decision: z.enum(['accept', 'reject'], 'Hãy chọn Đồng ý hoặc Từ chối'), ...reasonFields })
+  .superRefine((v, ctx) => {
+    if (v.decision === 'reject' && !v.reasonOptionId) ctx.addIssue({ code: 'custom', path: ['reasonOptionId'], message: 'Hãy chọn lý do từ chối' });
+    if (v.decision === 'reject' && !v.reasonNote) ctx.addIssue({ code: 'custom', path: ['reasonNote'], message: 'Hãy ghi chú lý do' });
+  });
+
+export const endConnectionSchema = z
+  .object({
+    id: z.uuid('Kết nối không hợp lệ'),
+    outcome: z.enum(['completed', 'cancelled'], 'Hãy chọn Hoàn thành hoặc Dừng'),
+    ...reasonFields,
+    deliverableName: optionalText(200, 'Tên sản phẩm bàn giao'),
+    outcomeSummary: optionalText(3000, 'Kết quả đạt được'),
+    deliverableUrl: optionalHttpUrl('Liên kết bàn giao'),
+  })
+  .superRefine((v, ctx) => {
+    if (v.outcome === 'cancelled' && !v.reasonOptionId) ctx.addIssue({ code: 'custom', path: ['reasonOptionId'], message: 'Hãy chọn lý do dừng' });
+    if (v.outcome === 'cancelled' && !v.reasonNote) ctx.addIssue({ code: 'custom', path: ['reasonNote'], message: 'Hãy ghi chú lý do dừng' });
+    if (v.outcome === 'completed' && !v.deliverableName) ctx.addIssue({ code: 'custom', path: ['deliverableName'], message: 'Nhập tên sản phẩm bàn giao' });
+  });
+
+export const milestoneSchema = z.object({
+  milestoneId: z.uuid(),
+  connectionId: z.uuid(),
+  disbursementVnd: z.preprocess(blank, z.coerce.number('Số tiền phải là số').int().min(0).optional()),
+});
+
+
+export const attachmentRecordSchema = z.object({
+  target: z.enum(['post', 'connection']),
+  targetId: z.uuid(),
+  kind: z.enum(['post_file', 'proposal', 'deliverable', 'termination_agreement', 'handover_photo']),
+  storagePath: z.string().min(40).max(400),
+  fileName: z.string().trim().min(1).max(255),
+  mimeType: z.string().regex(/^[a-z]+\/[a-z0-9.+-]+$/, 'Định dạng tệp không hợp lệ'),
+  sizeBytes: z.coerce.number().int().min(1, 'Tệp rỗng').max(100 * 1024 * 1024),
+  label: z.string().trim().max(150).optional(),
+  isPublic: z.boolean().default(false),
+});
+
+// ---------------------------------------------------------------- Tìm kiếm
+export const searchParamsSchema = z.object({
+  q: z.preprocess(blank, z.string().max(200).optional()),
+  type: z.preprocess(blank, z.enum(['project', 'product', 'paper']).optional()),
+  tag: z.preprocess((v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]), z.array(z.coerce.number().int().positive()).max(20)),
+  page: z.preprocess(blank, z.coerce.number().int().min(1).max(1000).default(1)),
+});
