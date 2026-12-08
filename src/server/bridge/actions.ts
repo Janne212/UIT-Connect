@@ -73,7 +73,7 @@ function collaborationOf(label: string): CollaborationType {
 const lines = (text: string) => text.split('\n').map((l) => l.replace(/^[•\-\s]+/, '').trim()).filter(Boolean)
 const done = (...paths: string[]) => paths.forEach((p) => revalidatePath(p))
 
-// ---------------------------------------------------------------- Đăng nhập / đăng ký (B-01, C-01, C-03, L-23)
+// ---------------------------------------------------------------- Đăng nhập / đăng ký (B-01, C-01, C-04, L-23)
 export async function signInAction(email: string, password: string): Promise<BridgeResult<Session>> {
   const parsed = loginSchema.safeParse({ email, password })
   if (!parsed.success) return zodFail(parsed.error)
@@ -110,8 +110,9 @@ export type RegisterInput = {
   website?: string
 }
 
-// C-02: nhận mọi email. C-03: đăng ký xong không giữ phiên; trình duyệt chuyển về landing page (?registered=1|confirm).
-export async function registerAction(input: RegisterInput): Promise<BridgeResult<{ confirm: boolean }>> {
+// C-02: nhận mọi email. C-04 (thay C-03): đăng ký xong giữ phiên Supabase vừa tạo, trình duyệt vào thẳng trang hồ sơ.
+// Project bật xác nhận email thì Supabase không trả phiên: confirm = true, trình duyệt về /?registered=confirm.
+export async function registerAction(input: RegisterInput): Promise<BridgeResult<{ confirm: boolean; session: Session | null }>> {
   const supabase = await createClient()
   let facultyCode: string | undefined
   if (input.role === 'student' && input.faculty) {
@@ -142,8 +143,8 @@ export async function registerAction(input: RegisterInput): Promise<BridgeResult
     return { ok: false, error: 'Không đăng ký được. Hãy kiểm tra lại thông tin.' }
   }
   if (data.user && data.user.identities?.length === 0) return { ok: false, error: 'Email này đã được đăng ký.', field: 'email' }
-  if (data.session) await supabase.auth.signOut()
-  return { ok: true, data: { confirm: !data.session } }
+  if (!data.session || !data.user) return { ok: true, data: { confirm: true, session: null } }
+  return { ok: true, data: { confirm: false, session: { userId: data.user.id, role: d.role } } }
 }
 
 export async function requestPasswordResetAction(email: string): Promise<BridgeResult<true>> {

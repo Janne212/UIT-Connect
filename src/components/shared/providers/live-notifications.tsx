@@ -76,7 +76,8 @@ export default function LiveNotifications() {
     }
   }, [hydrated, session, version, toast])
 
-  // C-03: vừa đăng ký xong (không tự đăng nhập) -> trang chủ hiện hướng dẫn bước tiếp theo
+  // Vừa đăng ký xong mà chưa có phiên -> trang chủ hiện hướng dẫn bước tiếp theo. C-04: đăng ký thường đã tự đăng nhập,
+  // chỉ còn ?registered=confirm (project bật xác nhận email); ?registered=1 giữ cho link cũ của C-03
   useEffect(() => {
     if (!hydrated) return
     const url = new URL(window.location.href)
