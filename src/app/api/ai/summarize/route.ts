@@ -9,9 +9,11 @@
  *   AI_BASE_URL, AI_API_KEY, AI_MODEL
  * Chưa cấu hình AI_API_KEY -> chạy chế độ giả lập (lấy câu đầu của mô tả).
  *
- * BACKEND: đây là API tạm để frontend chạy được. Hợp đồng API và những việc phải làm
- * trước khi chạy thật (kiểm tra đăng nhập, giới hạn số lần gọi, giữ khoá API) xem docs/UCAI-BACKEND.md.
+ * T-06: có cấu hình Supabase thì bắt buộc đăng nhập (sinh viên / doanh nghiệp), tối đa 20 lần / 10 phút mỗi người,
+ * gọi nhà cung cấp AI tối đa 20 giây. Khoá API chỉ nằm ở server (AI_API_KEY, không có tiền tố NEXT_PUBLIC_).
  */
+import { getCurrentProfile } from '@/lib/auth/session'
+import { isSupabaseConfigured } from '@/lib/supabase/proxy'
 
 export const runtime = 'nodejs'
 
@@ -81,7 +83,38 @@ function relayOpenAIStream(upstream: ReadableStream<Uint8Array>) {
   })
 }
 
+// T-06: giới hạn số lần gọi theo người dùng (bộ nhớ của tiến trình server; đủ cho một máy chủ, nhiều máy chủ cần Redis)
+const RATE_WINDOW_MS = 10 * 60_000
+const RATE_MAX = 20
+const calls = new Map<string, number[]>()
+function overLimit(userId: string) {
+  const now = Date.now()
+  const recent = (calls.get(userId) ?? []).filter((t) => now - t < RATE_WINDOW_MS)
+  if (recent.length >= RATE_MAX) {
+    calls.set(userId, recent)
+    return true
+  }
+  recent.push(now)
+  calls.set(userId, recent)
+  if (calls.size > 5000) for (const [k, v] of calls) if (!v.some((t) => now - t < RATE_WINDOW_MS)) calls.delete(k)
+  return false
+}
+
+// T-06: có Supabase thì chỉ sinh viên / doanh nghiệp đang đăng nhập (người đăng bài) được gọi UCAI
+async function checkCaller(): Promise<Response | null> {
+  if (!isSupabaseConfigured()) return null
+  const profile = await getCurrentProfile()
+  if (!profile || !profile.is_active) return Response.json({ error: 'Hãy đăng nhập để dùng UCAI.' }, { status: 401 })
+  if (profile.role !== 'student' && profile.role !== 'company')
+    return Response.json({ error: 'UCAI chỉ dành cho người đăng bài.' }, { status: 403 })
+  if (overLimit(profile.id))
+    return Response.json({ error: 'Bạn đã dùng UCAI quá nhiều lần, thử lại sau ít phút.' }, { status: 429 })
+  return null
+}
+
 export async function POST(request: Request) {
+  const denied = await checkCaller()
+  if (denied) return denied
   let body: { text?: unknown; kind?: unknown }
   try {
     body = await request.json()

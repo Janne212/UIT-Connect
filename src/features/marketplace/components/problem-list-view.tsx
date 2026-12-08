@@ -6,7 +6,7 @@ import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import PageContainer from '@/components/shared/page-container/page-container'
-import { listProblems, type ProblemFilters } from '@/api/problems'
+import { searchProblems, type ProblemFilters } from '@/api/problems'
 import { can } from '@/constants/roles'
 import {
   FIELD_OPTIONS,
@@ -17,7 +17,6 @@ import {
 } from '@/constants/options'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
-import { paginate } from '@/lib/format'
 import CardGridSkeleton from './card-grid-skeleton'
 import ProblemCardItem from './problem-card-item'
 import { useMarketplaceFilters } from './use-marketplace-filters'
@@ -35,16 +34,27 @@ export default function ProblemListView() {
   const f = useMarketplaceFilters({ field: '', skill: '', state: '', sort: '' })
   const { data, loading } = useApi(
     () =>
-      listProblems({
+      searchProblems(
+        {
         query: f.applied.query,
         field: f.applied.field,
         skill: f.applied.skill,
         state: f.applied.state as ProblemFilters['state'],
         sort: (f.applied.sort || 'newest') as ProblemFilters['sort'],
-      }),
-    [f.applied],
+      },
+        f.page,
+        PAGE_SIZE,
+      ),
+    [f.applied, f.page],
   )
-  const paged = paginate(data ?? [], f.page, PAGE_SIZE)
+  // Phân trang ở server (dữ liệu thật có thể hàng chục nghìn bài): data = { items, total } của trang đang xem
+  const total = data?.total ?? 0
+  const paged = {
+    items: data?.items ?? [],
+    total,
+    page: f.page,
+    totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  }
 
   const appliedLabels = [
     f.applied.query && { key: 'query', label: `“${f.applied.query}”` },

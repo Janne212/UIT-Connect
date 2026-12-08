@@ -1,5 +1,4 @@
 import StatusBadge from '../badge/status-badge'
-import Button from '../button/button'
 import LinkButton from '../button/link-button'
 import Icon from '../icon/icon'
 import CardCover from './card-cover'
@@ -89,21 +88,16 @@ export default function ChallengeCard({
       summary={summary}
       tags={tags}
       footerText={state === 'connected' ? `Đăng ${date}` : date}
+      // U-05: bài đã hết hạn vẫn mở xem chi tiết được (chỉ không gửi kết nối được nữa)
       action={
-        expired ? (
-          <Button size="sm" disabled>
-            Đã hết hạn
-          </Button>
-        ) : (
-          <LinkButton
-            href={href}
-            variant="outline"
-            size="sm"
-            rightIcon={<Icon name="arrow-right" size={14} />}
-          >
-            Xem chi tiết
-          </LinkButton>
-        )
+        <LinkButton
+          href={href}
+          variant="outline"
+          size="sm"
+          rightIcon={<Icon name="arrow-right" size={14} />}
+        >
+          Xem chi tiết
+        </LinkButton>
       }
     />
   )

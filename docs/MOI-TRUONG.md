@@ -1,0 +1,120 @@
+# Môi trường, kiểm thử, dữ liệu mock — UIT Connect
+
+> Chi tiết của mục 4–6 trong `CLAUDE.md` (ở đó có bản tóm tắt và bảng biến môi trường): cài Supabase local, cấu hình project thật, chạy kiểm thử, kết quả gần nhất, tài khoản thử, dữ liệu mock.
+> Số mục đánh liên tục trong bộ tài liệu: 1–11 `CLAUDE.md`, 12–18 `docs/NGHIEP-VU.md`, 19 `docs/LUONG-CHUC-NANG.md`, 20–23 `docs/TRANG-THAI.md` (tra mã C/B/L/T/S/U/Q/D).
+
+## 4. Môi trường và Supabase
+
+Bảng biến môi trường và nơi ghi giá trị thật: `CLAUDE.md` mục 4.
+
+**Supabase local**
+1. Mở Docker Desktop, đợi trạng thái **Engine running**. Lỗi `failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine` nghĩa là Docker chưa mở xong.
+2. `npm install`, rồi `npx supabase start` (lần đầu tải image, vài phút). Máy yếu: `npx supabase start -x studio,postgres-meta,imgproxy,edge-runtime,logflare,vector,supavisor` (mất Studio). Dòng `Not linked.` của `npx supabase status` không phải lỗi.
+3. `npx supabase status` → `API URL` (`http://127.0.0.1:54321`), `Publishable key`, `Secret key` → điền vào `.env.local` (sao chép từ `.env.example`).
+4. Studio: `http://127.0.0.1:54323`; hộp thư thử (Inbucket / Mailpit): cổng 54324; container database: `supabase_db_uit-connect`.
+5. Chạy migration mới trên database đang có dữ liệu: `npx supabase migration up --local`. Chạy lại từ đầu kèm seed: `npx supabase db reset` (nạp bộ small) hoặc `npm run mock:*`.
+- Trang `https` gọi được API `http://127.0.0.1:54321` vì Chrome / Edge coi địa chỉ loopback là an toàn. Trình duyệt nào chặn (mixed content) thì bật `[api.tls] enabled = true` trong `supabase/config.toml` và đổi URL sang `https`.
+- `supabase/config.toml` chỉ áp dụng cho local: `site_url = "https://localhost:3000"`, `additional_redirect_urls = ["https://localhost:3000/**", "https://127.0.0.1:3000/**"]`, `minimum_password_length = 8`, `otp_expiry = 900`, `jwt_expiry = 3600`, `[auth.hook.custom_access_token]` bật, `[db.seed]`.
+
+**Project Supabase thật** (làm đúng thứ tự)
+1. `npx supabase link --project-ref <ref>` → `npx supabase db push`. **Không** nạp `supabase/seed/*` (mật khẩu chung `12345678`) và **không** chạy `supabase db reset --linked` (xóa database cloud rồi nạp seed).
+2. **Sau khi** migration đã chạy: Authentication → Hooks → **Customize Access Token** → hàm `public.custom_access_token_hook` (claim `user_role`). Bật trước khi có hàm thì mọi lần đăng nhập đều lỗi.
+3. Authentication → URL Configuration: Site URL và Redirect URLs của trang web (gồm `<site>/auth/confirm`).
+4. Authentication → Providers → Email: mật khẩu tối thiểu 8 ký tự; thời hạn link email 900 giây.
+5. (Khuyến nghị) Authentication → Email Templates: link dạng `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (khôi phục: `&type=recovery&next=/reset-password`) để mở được trên thiết bị khác. Mẫu mặc định `{{ .ConfirmationURL }}` vẫn chạy nhưng chỉ đăng nhập được khi mở link trên đúng trình duyệt đã đăng ký.
+6. Sau cùng mới điền URL + publishable key vào `.env.local`: có hai biến này là giao diện chuyển sang gọi backend.
+- Ngày 08/12/2026 project thật **chưa chạy migration nào**.
+
+## 5. Kiểm thử
+
+| Lệnh | Cần | Kiểm tra |
+|---|---|---|
+| `npm run typecheck` | `npm install` | Kiểu TypeScript |
+| `npm run build` | | Build Next.js |
+| `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **341 kiểm tra** |
+| `npm run test:backend` (`tests/backend/run.sh`) | thêm PostgREST 12 (`POSTGREST_BIN`, hoặc `POSTGREST_DOCKER=1` để chạy image `postgrest/postgrest:v12.2.12`) | **17 kịch bản** end-to-end theo FLOW qua PostgREST với RLS thật, đúng đường frontend gọi: Zod + `lib/services` (ghi), `server/bridge/reads` (đọc) |
+
+- `SEED=none|demo|small|large` nạp bộ mock trước khi test; `REUSE_DB=1` dùng lại database của lần chạy trước (bỏ bước nạp).
+- Database test tạo mới mỗi lần (`uitc_test`, `uitc_backend_test`) với file giả lập Supabase `supabase/tests/local/00_supabase_stub.sql`. **Không chạy file giả lập này trên Supabase thật.** Stub không có Auth / Storage / Realtime thật, nên migration mới phải thử thêm trên Supabase local.
+- Windows không cài psql: dùng container `uitc-pg` (PostgreSQL 17, cổng máy 54329, repo mount ở `/repo`). Trên Git Bash giữ `MSYS_NO_PATHCONV=1`:
+
+```bash
+docker run -d --name uitc-pg -p 54329:5432 -e POSTGRES_PASSWORD=postgres -v "$PWD":/repo postgres:17-alpine
+docker exec uitc-pg apk add --no-cache bash
+# test SQL (chạy trong container); dòng PASS in ra stderr
+MSYS_NO_PATHCONV=1 docker exec -w /repo -e SEED=large -e PGURL=postgres://postgres:postgres@localhost:5432/postgres uitc-pg bash supabase/tests/local/run.sh
+# test end-to-end (psql trong container, PostgREST bằng Docker, test chạy trên máy)
+PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54329 SEED=large \
+  PGURL=postgres://postgres:postgres@localhost:5432/postgres bash tests/backend/run.sh
+```
+
+- **Kết quả gần nhất (08/12/2026, `SEED=large`):** 341/341 kiểm tra SQL, 17/17 kịch bản end-to-end; nạp bộ large khoảng 1 phút (56.046 bài, khoảng 7.710 kết nối; số kết nối lệch nhẹ giữa các lần nạp vì mốc thời gian tính theo `now()`). Migration đã chạy sạch trên Supabase local thật, kèm thử đăng nhập 4 vai trò, Storage, Realtime và ứng dụng Next (mục 20, S-xx).
+- **Tài khoản thử** (`supabase/tests/local/10_test_accounts.sql`, `tests/backend/harness.ts`):
+
+| Mã | Vai trò | Đặc điểm |
+|---|---|---|
+| A, B, D | student | Email `@gm.uit.edu.vn`, có MSSV |
+| A2 | student | Email ngoài trường, không có MSSV |
+| C, C2 | company | |
+| L | lecturer | Nâng quyền bằng SQL |
+| Q | admin | Nâng quyền bằng SQL |
+| X | student | Đăng ký với `role: 'admin'` → bị hạ thành student |
+
+- Viết test SQL: `test.ok(điều_kiện, mô_tả)`, `test.err(câu_lệnh, SQLSTATE_mong_đợi, mô_tả)`; giả đăng nhập bằng `select test.login('A'); set role authenticated;`.
+
+## 6. Dữ liệu mock
+
+| Bộ | Mô phỏng | Tài khoản | Bài đăng | Kết nối | Thông báo | Thời gian nạp |
+|---|---|---|---|---|---|---|
+| `demo` | Dữ liệu giả của frontend | 20 | 46 | | | vài giây |
+| `small` (mặc định của `supabase db reset`) | Web mới chạy khoảng 5 tháng | ~230 | ~400 | ~80 | ~1.100 | vài giây |
+| `large` | Web đã chạy khoảng 3 năm | ~21.600 | ~56.000 | ~7.700 | ~82.000 | khoảng 1 phút |
+
+- `npm run mock:small | mock:large | mock:demo` **xóa toàn bộ database local** (chạy lại migration) rồi nạp bộ tương ứng; `npm run mock:status` cho biết database đang chứa bộ nào và số dòng chính. Đổi bộ xong thì đăng xuất rồi đăng nhập lại (phiên cũ trỏ tới tài khoản không còn).
+- Chưa điền biến Supabase thì web không dùng các bộ này mà chạy dữ liệu giả của frontend (`src/api/mock`).
+
+**Tài khoản** (mật khẩu chung `12345678`)
+- **Bộ demo** (có trong cả ba bộ): SV trưởng nhóm có kết nối `24521981@gm.uit.edu.vn`; SV khác `s-van@gm.uit.edu.vn`, `s-huy@gm.uit.edu.vn`, `s-minhanh@gm.uit.edu.vn`, `s-duy@gm.uit.edu.vn`, …; GV `hoangltb@uit.edu.vn`, `lehoangnam@uit.edu.vn`; DN `contact@tma.vn`, `contact@mbb.vn`, `contact@kms.vn`, `contact@zalo.vn`, `contact@technova.vn`, `contact@vng.vn`, `quan.tran@fsoft.com.vn`. Không có tài khoản quản trị.
+- **Bộ small / large** thêm tài khoản sinh tự động, đều dùng tên miền dành riêng `.test` (không gửi được thư tới người thật): quản trị `quantri@uit-connect.test`; GV `gv001@uit-connect.test`… (small: gv001–gv006, large: gv001–gv060); DN `dn0001@dn.uit-connect.test`… (dn0001–dn0024 / dn0001–dn1500); SV `<MSSV>@sv.uit-connect.test` (180 / 20.000).
+- MSSV dạng `<khóa>52<số thứ tự từ 5000>`: small gồm khóa 22–25, 45 SV mỗi khóa (`22525000`, `23525000`, …); large gồm khóa 21–25, mỗi khóa `xx525000`–`xx528999`. Tên người, DN, nhóm trong small / large là tên tự đặt.
+- GV nào cũng thấy hàng đợi duyệt bài. Có một báo cáo spam đang mở (một trưởng nhóm gửi 5–6 yêu cầu trong vài phút) cho GV / quản trị.
+
+Tìm tài khoản theo tình huống (Studio → SQL Editor):
+
+```sql
+-- Trưởng nhóm đang có kết nối triển khai
+select u.email, t.name as nhom, cr.phase
+  from public."ConnectionRequest" cr
+  join public."TeamMember" m on m.team_id = cr.team_id and m.member_role = 'leader' and m.membership_status = 'active'
+  join public."StudentTeam" t on t.id = cr.team_id
+  join auth.users u on u.id = m.profile_id
+ where cr.status = 'in_progress' limit 10;
+-- Doanh nghiệp có nhiều yêu cầu đang chờ phản hồi
+select u.email, c.name, count(*) as dang_cho
+  from public."ConnectionRequest" cr
+  join public."Company" c on c.id = cr.company_id
+  join auth.users u on u.id = c.owner_id
+ where cr.status = 'pending' and cr.direction = 'team_to_company'
+ group by u.email, c.name order by dang_cho desc limit 10;
+-- Sinh viên đang có lời mời vào nhóm
+select u.email, t.name as nhom
+  from public."TeamMember" m
+  join public."StudentTeam" t on t.id = m.team_id
+  join auth.users u on u.id = m.profile_id
+ where m.membership_status = 'invited' limit 10;
+```
+
+**Dữ liệu có gì:** đủ các nhánh của FLOW: bài chờ duyệt / đã duyệt / bị từ chối / quá hạn duyệt / bị gỡ duyệt / đã ẩn / đã xóa; nhóm có thành viên được mời, đã rời, từ chối; kết nối chờ phản hồi, bị từ chối, đã rút, hết hạn, đang ở từng giai đoạn, đã hủy, đã hoàn thành kèm đánh giá; kết nối DN → sản phẩm; báo cáo spam; thông báo của các sự kiện gần đây. Mốc thời gian tính lùi từ lúc nạp, nên yêu cầu / lời mời / bài đang chờ còn hạn ngay sau khi nạp; vài ngày sau cron chuyển dần sang hết hạn (muốn dữ liệu "mới" thì nạp lại). Mỗi lần nạp ra cùng một bộ (giá trị ngẫu nhiên suy từ khóa cố định).
+
+**An toàn**
+- Chỉ dùng cho Supabase local. `01_demo.sql` từ chối chạy khi database đã có tài khoản không phải mock, hoặc đã nạp mock rồi; `scripts/mock-data.mjs` chỉ làm việc với container `supabase_db_uit-connect`.
+- Dữ liệu ghi khi tắt trigger (`session_replication_role = replica`) cho nhanh, nên seed tự ghi dữ liệu dẫn xuất (cuối `01_demo.sql` và `seed_bulk.run()` gọi `app.refresh_post_owner(...)`). Cuối lần nạp, `seed_bulk.verify()` kiểm tra khóa ngoại và các luật do trigger giữ (một SV chỉ ở một kết nối đang triển khai, nhãn đúng nhóm, mỗi nhóm có trưởng nhóm, …); có lỗi thì hủy cả lần nạp.
+
+| File | Nội dung |
+|---|---|
+| `supabase/seed/01_demo.sql` | 20 tài khoản demo, sinh từ `src/api/mock/seed.ts` bằng `npm run seed:gen` (UUID v5 cố định từ id mock; dòng mock vi phạm luật database thì script báo lỗi kèm id) |
+| `supabase/seed/02_bulk_lib.sql` | Thư viện sinh dữ liệu (schema tạm `seed_bulk`: từ vựng, hàm sinh, hàm kiểm tra) |
+| `supabase/seed/03_small.sql`, `03_large.sql` | Cấu hình JSON của bộ small / large |
+| `scripts/generate-seed.ts`, `scripts/mock-data.mjs` | Sinh `01_demo.sql`; lệnh `npm run mock:*` |
+
+Muốn bộ có quy mô khác: sao chép `03_small.sql`, đổi các số trong cấu hình (số SV, DN, nhóm, bài toán, sản phẩm, số ngày hoạt động, …) rồi nạp theo thứ tự `01_demo.sql` → `02_bulk_lib.sql` → file mới.

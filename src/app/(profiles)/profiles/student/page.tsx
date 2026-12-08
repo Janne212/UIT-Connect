@@ -1,9 +1,8 @@
-import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { decodeSession, SESSION_COOKIE } from '@/lib/session'
+import { getServerSession } from '@/lib/auth/session'
 
 /** /profiles/student = hồ sơ của chính sinh viên đang đăng nhập (proxy.ts đã chặn vai trò khác) */
 export default async function MyStudentProfile() {
-  const session = decodeSession((await cookies()).get(SESSION_COOKIE)?.value)
+  const session = await getServerSession()
   redirect(session ? `/profiles/student/${session.userId}` : '/login')
 }

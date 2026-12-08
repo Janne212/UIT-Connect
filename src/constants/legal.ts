@@ -298,7 +298,7 @@ export const STUDENT_GUIDE: DocSection[] = [
         steps: [
           [
             'Mở form đăng tải',
-            'Vào trang Sản phẩm sinh viên hoặc Hồ sơ sinh viên, chọn nút Thêm sản phẩm mới. Người tạo tự động được gán vai trò Trưởng nhóm.',
+            'Vào trang Sản phẩm sinh viên hoặc Hồ sơ sinh viên, chọn nút Thêm sản phẩm mới.',
           ],
           ['Chọn loại nội dung', 'Chọn một trong ba loại: Project, Product hoặc Paper.'],
           [
@@ -309,7 +309,10 @@ export const STUDENT_GUIDE: DocSection[] = [
             'Điền phân loại',
             'Chọn Lĩnh vực và Công nghệ sử dụng (bắt buộc). Có thể bổ sung Link demo/GitHub/bài báo và Giảng viên hướng dẫn (tùy chọn).',
           ],
-          ['Thêm thành viên nhóm', 'Bấm Thêm thành viên nhóm để chọn các thành viên cùng đứng tên sản phẩm.'],
+          [
+            'Chọn nhóm thực hiện',
+            'Mặc định là Cá nhân: sản phẩm đứng tên riêng bạn. Nếu là Trưởng nhóm, bạn có thể chọn nhóm của mình để mọi thành viên cùng đứng tên. Không đổi được sau khi đăng.',
+          ],
           [
             'Đăng tải',
             'Bấm Đăng tải. Sản phẩm chuyển sang trạng thái Chờ duyệt và chỉ hiển thị công khai khi được giảng viên duyệt.',
@@ -329,7 +332,7 @@ export const STUDENT_GUIDE: DocSection[] = [
         steps: [
           [
             'Duyệt danh sách bài toán',
-            'Vào trang Bài toán doanh nghiệp, lọc theo công nghệ, lĩnh vực hoặc thời hạn.',
+            'Vào trang Bài toán doanh nghiệp, tìm theo tên bài toán hoặc tên doanh nghiệp, lọc theo công nghệ, lĩnh vực hoặc thời hạn.',
           ],
           ['Đọc kỹ thông tin bài toán', 'Xem mô tả, yêu cầu, quyền lợi và thời gian thực hiện.'],
           [
@@ -433,13 +436,13 @@ export const COMPANY_GUIDE: DocSection[] = [
         steps: [
           [
             'Duyệt danh sách sản phẩm',
-            'Vào trang Sản phẩm sinh viên, lọc theo công nghệ, lĩnh vực hoặc loại nội dung.',
+            'Vào trang Sản phẩm sinh viên, tìm theo tên sản phẩm, tên nhóm hoặc tên sinh viên, lọc theo công nghệ, lĩnh vực hoặc loại nội dung.',
           ],
           [
             'Đọc kỹ thông tin sản phẩm',
             'Xem mô tả, công nghệ sử dụng, thành viên nhóm và hồ sơ của sinh viên.',
           ],
-          ['Gửi yêu cầu kết nối', 'Bấm Tạo kết nối sản phẩm để gửi yêu cầu tới nhóm sở hữu sản phẩm.'],
+          ['Gửi yêu cầu kết nối', 'Bấm Tạo kết nối sản phẩm để gửi yêu cầu tới nhóm hoặc sinh viên sở hữu sản phẩm.'],
           [
             'Theo dõi kết quả',
             'Xem trạng thái yêu cầu và phản hồi từ sinh viên trong Tiến trình kết nối và mục Thông báo.',

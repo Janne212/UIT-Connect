@@ -8,6 +8,8 @@ import { read } from '@/api/mock/db'
 import { useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { consumeWelcome } from '@/lib/session'
+import { BACKEND } from '@/api/backend/config'
+import { meta } from '@/api/backend/client'
 import type { AppNotification } from '@/types'
 
 const badgeTone: Record<AppNotification['tone'], string> = {
@@ -29,6 +31,8 @@ export default function LiveNotifications() {
   const hydrated = useHydrated()
   const version = useDbVersion()
   const seen = useRef<Set<string> | null>(null)
+  // Chế độ BACKEND: chỉ báo nổi thông báo phát sinh sau khi mở trang (trang Thông báo tải cả danh sách cũ vào bộ nhớ)
+  const openedAt = useRef(Date.now())
 
   // Lời chào: chờ dữ liệu đã lưu trong trình duyệt được nạp (version >= 1)
   useEffect(() => {
@@ -54,14 +58,15 @@ export default function LiveNotifications() {
       { leading: <Avatar name={user.name} initials={user.initials} src={undefined} tone={tone} size="md" /> },
     )
     const unread = read().notifications.filter((n) => n.userId === session.userId && !n.read)
-    if (unread.length > 0) {
+    const unreadCount = BACKEND ? meta.unread : unread.length
+    if (unreadCount > 0) {
       const latest = unread.sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0]
       setTimeout(
         () =>
           toast.show(
             <>
-              Bạn có <strong className="font-semibold">{unread.length} thông báo mới</strong>
-              <span className="block truncate text-caption text-text-3">{latest.title}</span>
+              Bạn có <strong className="font-semibold">{unreadCount} thông báo mới</strong>
+              {latest && <span className="block truncate text-caption text-text-3">{latest.title}</span>}
             </>,
             'info',
             { href: '/notifications' },
@@ -70,6 +75,23 @@ export default function LiveNotifications() {
       )
     }
   }, [hydrated, session, version, toast])
+
+  // C-03: vừa đăng ký xong (không tự đăng nhập) -> trang chủ hiện hướng dẫn bước tiếp theo
+  useEffect(() => {
+    if (!hydrated) return
+    const url = new URL(window.location.href)
+    const registered = url.searchParams.get('registered')
+    if (!registered) return
+    toast.show(
+      registered === 'confirm'
+        ? 'Đăng ký thành công. Hãy mở email xác nhận tài khoản rồi đăng nhập.'
+        : 'Đăng ký thành công. Hãy đăng nhập để bắt đầu.',
+      'success',
+      { href: '/login' },
+    )
+    url.searchParams.delete('registered')
+    window.history.replaceState(null, '', url.pathname + url.search + url.hash)
+  }, [hydrated, toast])
 
   // Thông báo mới phát sinh trong lúc dùng
   useEffect(() => {
@@ -82,7 +104,7 @@ export default function LiveNotifications() {
     for (const n of mine) {
       if (seen.current.has(n.id)) continue
       seen.current.add(n.id)
-      if (n.read) continue
+      if (n.read || (BACKEND && Date.parse(n.createdAt) < openedAt.current - 60_000)) continue
       toast.show(
         <>
           <strong className="block truncate font-semibold">{n.title}</strong>

@@ -1,0 +1,148 @@
+# Luồng chức năng (FLOW) — UIT Connect
+
+> Phần D của bộ tài liệu (mục 19): các luồng giao diện theo vai trò: ai làm, màn hình, các bước, kết quả, file code.
+> Số mục đánh liên tục trong bộ tài liệu: 1–11 `CLAUDE.md`, 12–18 `docs/NGHIEP-VU.md` (luật, quyền; bảng phân quyền route ở mục 12.6), 20–23 `docs/TRANG-THAI.md` (tra mã C/B/L/T/S/U/Q/D).
+> **Giao diện khác file này thì code đúng** (`src/`). Đổi luồng thì sửa file này trong cùng PR.
+
+## 19. Luồng chức năng (FLOW)
+
+Quyền theo vai trò khai báo ở `src/constants/roles.ts`, route bị chặn ở `src/proxy.ts` (bảng ở mục 12.6). Hàm dữ liệu nằm trong `src/api/` (hai chế độ, mục 1). Đường dẫn code dưới đây tính từ `src/`.
+
+**Trạng thái bài đăng (theo frontend):**
+
+```
+           đăng tải / sửa
+ (mới) ─────────────────────▶ Chờ duyệt ──GV duyệt──▶ Đã duyệt (công khai) ◀──hiển thị lại── Đã ẩn
+                                 │  ▲                        │  │                                 ▲
+                       GV từ chối │ gửi lại / sửa             │  └───────────── chủ bài ẩn ───────┘
+                                 ▼  │                        │
+                               Từ chối ◀──── GV gỡ duyệt ────┘
+          Sửa một bài Đã duyệt / Đã ẩn / Từ chối  ──▶ quay về Chờ duyệt
+```
+
+**Trạng thái kết nối (theo frontend):**
+
+```
+ Chờ phản hồi ──bên nhận chấp nhận──▶ Đang triển khai ──DN hoàn tất──▶ Đã hoàn thành
+   │      │                          (1 Chờ phê duyệt → 2 Thực hiện → 3 Kết thúc)
+   │      └─bên nhận từ chối──▶ Đã từ chối            │
+   └─bên gửi rút──▶ Đã rút (giữ lịch sử)              └─một trong hai bên hủy──▶ Đã hủy
+   (quá thời hạn phản hồi mà bên nhận chưa trả lời ──▶ hiện như Đã từ chối, lý do "Hết hạn phản hồi")
+```
+
+### 19.1 Đăng ký
+- **Ai:** khách. GV và quản trị viên **không** tự đăng ký. **Màn hình:** `/register/student`, `/register/company` (Figma 2, 3); công tắc Sinh viên / Doanh nghiệp đổi giữa hai trang.
+- **Các bước:** chọn loại tài khoản → SV nhập Họ và tên*, Email* (mọi email, C-02), Khoa/Chuyên ngành*, Khóa, Số điện thoại, Mật khẩu* (≥ 8); DN nhập Tên doanh nghiệp*, Email*, Số điện thoại, Website, Mật khẩu* → tick đồng ý Điều khoản dịch vụ và Chính sách quyền riêng tư (link mở tab mới) → **Đăng ký**.
+- **Kiểm tra:** thiếu trường bắt buộc, email sai định dạng / đã tồn tại, mật khẩu < 8, chưa tick đồng ý → báo lỗi ngay dưới ô.
+- **Kết quả:** tạo tài khoản, **không** tự đăng nhập (C-03): về trang chủ kèm "Đăng ký thành công. Hãy đăng nhập…" (bật xác nhận email: "Hãy mở email xác nhận tài khoản rồi đăng nhập"). Chế độ dữ liệu mẫu vẫn tự đăng nhập như bản demo. Lớp nối tạm dùng tên DN làm `full_name` (L-08) và tra mã khoa theo tên khoa của form (L-09).
+- **Code:** `features/auth/components/register-form.tsx`, `api/auth.ts` (`registerStudent`, `registerCompany`).
+
+### 19.2 Đăng nhập
+- **Ai:** khách (một form cho mọi vai trò). **Màn hình:** `/login` (Figma 4).
+- **Các bước:** Email + Mật khẩu → (tùy chọn) Ghi nhớ đăng nhập → **Đăng nhập**.
+- **Kết quả:** có `?next=` → quay lại đúng trang đó; không có → trang chính của vai trò (SV `/problems`, DN `/products`, GV `/review`). Ghi nhớ: dữ liệu mẫu giữ 30 ngày / hết khi đóng trình duyệt; chế độ Supabase phiên tự làm mới, ô này chưa có tác dụng (L-17).
+- **Lỗi:** sai email hoặc mật khẩu → một câu chung "Email hoặc mật khẩu không đúng" dưới form (L-23). Chưa xác nhận email / bị khóa có câu riêng.
+- **Liên quan:** "Quên mật khẩu?" → `/forgot-password` (Figma 5): nhập email → báo đã gửi link khôi phục (hiệu lực 15 phút); trang đặt mật khẩu mới chưa có (L-12). Nút Google / Apple chờ backend (L-14). Đang đăng nhập mà mở `/login`, `/register` → về trang chính.
+- **Code:** `features/auth/components/login-form.tsx`, `hooks/use-session.tsx`, `proxy.ts`.
+
+### 19.3 Đăng xuất
+- **Ai:** SV, DN, GV. Bấm avatar trên header → popup tài khoản (Figma "1. Cửa sổ tài khoản") → **Đăng xuất** → "Bạn có chắc muốn đăng xuất không?" (Figma "2. Cửa sổ đăng xuất") → **Đăng xuất**.
+- **Kết quả:** xóa phiên, tải lại trang chủ với header của khách. **Code:** `features/auth/components/account-menu.tsx`.
+
+### 19.4 Tạo yêu cầu kết nối (hai chiều)
+- **a) SV → bài toán của DN.** Điều kiện: đăng nhập SV, bài toán đã duyệt, còn hạn, SV / nhóm chưa có yêu cầu đang mở cho bài này. Các bước: `/problems/[id]` (Figma 8) → **Tạo kết nối bài toán** → popup "Chọn tư cách kết nối": **Kết nối cá nhân**, hoặc **Kết nối theo nhóm** → chọn nhóm (chỉ trưởng nhóm đại diện nhóm; nhóm mình chỉ là thành viên bị làm mờ) → **Gửi yêu cầu kết nối**. Kết quả: thông báo nổi "Yêu cầu kết nối đã được gửi…", nút đổi thành **Đã gửi kết nối · Xem tiến trình** (mở trang Tiến trình kết nối và popup của kết nối đó); DN nhận thông báo; yêu cầu nằm ở tab **Lời mời** của DN và tab **Yêu cầu** của SV.
+- **b) DN → sản phẩm của SV.** Điều kiện: đăng nhập DN, sản phẩm đã duyệt, chưa có yêu cầu đang mở. Các bước: `/products/[id]` (Figma 9) → **Tạo kết nối sản phẩm** → xác nhận → gửi tới nhóm sở hữu, hoặc chính SV với sản phẩm cá nhân (U-03). Mọi thành viên nhóm (hoặc SV đó) nhận thông báo.
+- Khách thấy **Đăng nhập để kết nối**. GV và chủ bài không có nút kết nối (chủ bài thấy nút Quản lý bài đăng). Bài toán đã hết hạn vẫn mở xem được nhưng không gửi kết nối được; ai đã có kết nối thấy nút **Xem tiến trình** (U-05).
+- **Code:** `features/marketplace/components/connect-problem-modal.tsx`, `product-detail-view.tsx`, `api/connections.ts` (`createProblemConnection`, `createProductConnection`).
+
+### 19.5 Rút yêu cầu kết nối
+- **Ai:** bên gửi (người gửi hoặc trưởng nhóm), khi yêu cầu còn **Chờ phản hồi**.
+- **Các bước:** `/connections` → tab **Yêu cầu** → mở yêu cầu → **Rút yêu cầu** (hoặc ⋮ → Rút yêu cầu) → xác nhận.
+- **Kết quả:** chuyển sang **Đã rút**, vẫn thấy ở tab **Khác** (L-07); bên nhận được thông báo "Yêu cầu kết nối đã được rút". Gửi lại yêu cầu mới được. **Code:** `api/connections.ts` (`withdrawConnection`).
+
+### 19.6 Chỉnh sửa nội dung yêu cầu kết nối
+- **Ai:** bên gửi, khi yêu cầu còn **Chờ phản hồi**. Mở yêu cầu → ⋮ → **Chỉnh sửa yêu cầu** → sửa *Bối cảnh & Mục tiêu hợp tác*, *Đề xuất kỹ thuật & Proposal*, *Tài nguyên & Hỗ trợ* → **Lưu thay đổi**.
+- **Kết quả:** tab Mô tả cập nhật, thời hạn phản hồi được gia hạn, bên nhận được thông báo (L-06). Sau khi bên nhận chấp nhận thì không sửa được nữa.
+- **Code:** `features/connections/components/edit-request-modal.tsx`, `api/connections.ts` (`updateConnectionRequest`).
+
+### 19.7 Hoàn thành kết nối (tab **Tiến trình**, Figma 11)
+
+| Giai đoạn | Ai thao tác | Nút |
+|---|---|---|
+| 1. Chờ phê duyệt | DN | **Phê duyệt** proposal (→ giai đoạn 2) hoặc **Từ chối** (→ Đã từ chối, popup lý do) |
+| 2. Thực hiện | Chỉ trưởng nhóm (kết nối nhóm) hoặc chính SV (kết nối cá nhân); DN chỉ xem | **Báo cáo đạt 25% / 50% / 75% / 100%** → **Hoàn tất giai đoạn thực hiện** |
+| 3. Kết thúc | DN | **Hoàn tất** → popup "Hoàn thành kết nối" (Figma 14) |
+
+- Bên còn lại thấy nút xám: "Chờ phê duyệt", "Chờ doanh nghiệp xác nhận hoàn tất". Giai đoạn 2: thành viên không phải trưởng nhóm thấy "Chờ trưởng nhóm cập nhật tiến độ"; DN thấy "Chờ nhóm sinh viên cập nhật tiến độ" (kết nối cá nhân: "Chờ sinh viên…"). Quyền báo tiến độ: `api/connections.ts` (`canReportProgress`).
+- **Popup Hoàn thành kết nối:** Điểm đánh giá đối tác 1–5*, Tên sản phẩm bàn giao (không bắt buộc), Kết quả đạt được, Nhận xét về nhóm → **Kết thúc** (L-05).
+- **Kết quả:** **Đã hoàn thành**, kết nối chuyển sang tab **Khác**, tab Mô tả hiện đánh giá; SV nhận thông báo kèm số sao.
+- **Code:** `features/connections/components/connection-detail-modal.tsx`, `complete-connection-modal.tsx`, `api/connections.ts` (`approveProposal`, `reportProgress`, `completeConnection`).
+
+### 19.8 Hủy kết nối; chấp nhận / từ chối yêu cầu
+- **Ai hủy:** DN, hoặc phía SV (trưởng nhóm hiện tại / chính SV), khi kết nối **Đang triển khai** (B-05).
+- **Các bước:** mở kết nối → ⋮ → **Hủy kết nối** → popup (Figma 13): Lý do hủy*, Mô tả thêm*, Đính kèm biên bản / thỏa thuận dừng hợp tác* → **Xác nhận hủy kết nối** → "Bạn có chắc muốn hủy kết nối không?" (Figma "4. Cửa sổ hủy kết nối") → **Có**.
+- **Kiểm tra:** thiếu lý do / mô tả / tệp → "Phải nhập lý do và đính kèm biên bản thì mới hủy được kết nối".
+- **Kết quả:** biên bản tải lên trước (bắt buộc, L-16), trạng thái **Đã hủy**, lý do hiện ở tab Mô tả và Tiến trình, bên còn lại nhận thông báo; bài toán mở lại nhận đề xuất khác.
+- **Từ chối yêu cầu** (Figma 15): bên **nhận** bấm **Từ chối** → lý do + mô tả → **Xác nhận từ chối**; **Chấp nhận** để bắt đầu triển khai.
+- **Code:** `components/shared/reason-modal/reason-modal.tsx`, `api/connections.ts` (`cancelConnection`, `rejectConnection`, `acceptConnection`).
+
+### 19.9 Thêm project / product / paper
+- **Ai:** mọi SV đăng được sản phẩm **cá nhân** (U-03); sản phẩm **của nhóm** chỉ trưởng nhóm đăng (L-25), tác giả là cả nhóm (L-18).
+- **Màn hình:** `/forms/product` (Figma 18), vào từ **Thêm sản phẩm mới** ở trang Sản phẩm sinh viên, Hồ sơ sinh viên hoặc Quản lý bài đăng.
+- **Các bước:** (1) **Loại nội dung**: Project / Product / Paper → (2) tải tệp đính kèm (JPG, PNG, PDF, ≤ 10 MB / tệp; L-11) → (3) Tiêu đề*, Mô tả sản phẩm*, Mô tả tóm tắt* (UCAI), Kết quả nổi bật* (chữ tự do), Lĩnh vực*, Công nghệ sử dụng*, Link demo / GitHub / bài báo, Giảng viên hướng dẫn → (4) **Nhóm thực hiện** ("Đăng sản phẩm với tư cách"): mặc định **Cá nhân**, hoặc một nhóm mình là trưởng nhóm; chưa làm trưởng nhóm nhóm nào thì có link **Tạo nhóm** cạnh nhãn; sau khi đăng không đổi được cá nhân ↔ nhóm (ô chọn bị khóa khi sửa) → (5) **Đăng tải** / **Hủy**.
+- **Tự động lưu nháp** (U-06): không còn nút **Lưu nháp**; form sản phẩm mới tự lưu vào trình duyệt khoảng 1 giây sau khi ngừng nhập (hook `useDraftAutosave`, 800 ms), dòng chữ cạnh nút báo giờ lưu gần nhất; mở lại form thì soạn tiếp từ nháp. Tệp chọn từ máy (chưa tải lên) không lưu được vào nháp.
+- **Hủy:** đã nhập gì thì hỏi "Hủy sản phẩm đang soạn?" → **Xóa nháp** → về Quản lý bài đăng (chưa nhập gì thì về luôn). Form sửa cũng có **Hủy** ("Hủy chỉnh sửa?" → **Bỏ thay đổi**). Lưu bài đang sửa không xóa bản nháp của bài mới đang soạn dở.
+- **Kết quả:** sản phẩm **Chờ duyệt**, hiện trong Quản lý bài đăng; bản nháp bị xóa. Sản phẩm nhóm: tác giả là thành viên hiện tại của nhóm (thêm thành viên ở trang **Nhóm**); sản phẩm cá nhân: thẻ và trang chi tiết hiện tên SV thay cho tên nhóm. Chỉ công khai sau khi GV duyệt.
+- **Code:** `features/management/components/product-form.tsx`, `form-shared.tsx`, `api/products.ts` (`createProduct`).
+
+### 19.10 Thêm bài toán của doanh nghiệp
+- **Ai:** DN. **Màn hình:** `/forms/problem` (Figma 17), vào từ **Thêm bài toán mới** ở trang Bài toán doanh nghiệp, Hồ sơ doanh nghiệp hoặc Quản lý bài đăng.
+- **Các bước:** tải tệp → Tiêu đề*, Mô tả yêu cầu*, Mô tả tóm tắt* (UCAI) → Lĩnh vực*, Kỹ năng mong muốn* (≥ 1), Hình thức hợp tác* (4 lựa chọn của enum, L-10), Thời hạn* (**từ hôm nay trở đi**, giờ VN; L-27), Quyền lợi khi hợp tác* (mỗi dòng một quyền lợi, có mẫu), Kết quả mong đợi* (có mẫu), Quy mô nhóm → **Đăng tải** / **Hủy**.
+- **Tự động lưu nháp và Hủy:** như 19.9 ("Hủy bài toán đang soạn?" → **Xóa nháp**).
+- **Kết quả:** bài toán **Chờ duyệt**; GV thấy trong hàng đợi duyệt; bản nháp bị xóa.
+- **Code:** `features/management/components/problem-form.tsx`, `api/problems.ts` (`createProblem`).
+
+### 19.11 Xóa yêu cầu đăng (bài Chờ duyệt)
+- **Ai:** người quản lý bài (DN với bài toán, trưởng nhóm với sản phẩm nhóm, người đăng với sản phẩm cá nhân).
+- **Các bước:** `/manage/company-posts` hoặc `/manage/student-posts` → ⋮ → **Xóa yêu cầu đăng** → "Bạn có chắc muốn xóa bài đăng không?" (Figma "3. Cửa sổ xóa bài đăng") → **Xóa**.
+- **Kết quả:** bài bị xóa hẳn khỏi hàng đợi của GV (cả tệp đính kèm); người đăng thấy một dòng trong khối **Bài đã xóa** (B-10).
+- **Code:** `features/management/components/posts-manager.tsx`, `api/problems.ts` (`deleteProblem`), `api/products.ts` (`deleteProduct`).
+
+### 19.12 Chỉnh sửa bài đang Chờ duyệt
+- ⋮ → **Chỉnh sửa** → form với dữ liệu cũ (`/forms/...?edit=<id>`) → sửa → **Lưu & gửi duyệt**. Kết quả: vẫn **Chờ duyệt**, giữ nguyên lần gửi.
+
+### 19.13 Gửi duyệt lại
+- **Bài bị từ chối, không cần sửa:** ⋮ → **Gửi duyệt lại** → **Chờ duyệt**, lần gửi +1, GV nhận thông báo (chỉ có khi GV tick "Cho phép tác giả chỉnh sửa và gửi duyệt lại").
+- **Bài bị từ chối, cần sửa:** ⋮ → **Xem lý do từ chối** / **Chỉnh sửa & gửi lại** → sửa → **Lưu & gửi duyệt** → **Chờ duyệt**, lần gửi +1.
+- **Bài đã ẩn:** ⋮ → **Hiển thị lại** → **Đã duyệt** ngay, không cần duyệt lại.
+- Trang Duyệt bài: bài gửi lại có nhãn "lần N"; ô thống kê **Yêu cầu duyệt lại** đếm các bài này.
+
+### 19.14 Xóa / ẩn bài đã đăng
+- **Ai:** người quản lý bài, với bài **Đã duyệt / Đã ẩn / Từ chối**. ⋮ → **Xóa bài đăng** → xác nhận → **Xóa**: bài biến mất khỏi danh sách công khai, hồ sơ, trang quản lý (xóa mềm; kết nối của bài vẫn còn, B-11).
+- **Ẩn:** ⋮ → **Ẩn bài đăng** → **Đã ẩn** (gỡ khỏi danh sách công khai, hiện lại được ở 19.13).
+
+### 19.15 Chỉnh sửa bài đã đăng
+- **Ai:** người quản lý bài, với bài **Đã duyệt**. ⋮ → **Chỉnh sửa (gửi duyệt lại)** → form báo trước "Bài đang công khai sẽ tạm ẩn cho tới khi được duyệt lại" → sửa → **Lưu & gửi duyệt**.
+- **Kết quả:** **Chờ duyệt** (tạm rời danh sách công khai), lần gửi +1 (L-02); duyệt xong thì công khai lại với nội dung mới.
+
+### 19.16 Duyệt bài
+- **Ai:** GV (admin dùng cùng giao diện). **Màn hình:** `/review` (Figma 16); header GV: Bài toán doanh nghiệp · Sản phẩm sinh viên · **Duyệt bài đăng**.
+- **Các bước:** (1) mặc định tab **Chờ duyệt** (bài chờ xếp đầu); thống kê Bài chờ duyệt, Đã duyệt tuần này, Đã từ chối, Yêu cầu duyệt lại (đếm ở server, T-03; danh sách tải mọi bài chờ duyệt + 300 bài đã chốt gần nhất) → (2) bấm tiêu đề xem chi tiết (GV xem cả bài chưa công khai, có dải trạng thái phía trên) → (3) ⋮ → **Duyệt** → **Đã duyệt**, công khai; tác giả nhận "Bài đăng đã được duyệt" → (4) hoặc ⋮ → **Từ chối** → popup: Lý do từ chối*, Nhận xét và yêu cầu chỉnh sửa*, tick **Cho phép tác giả chỉnh sửa và gửi duyệt lại** → **Xác nhận từ chối** → tác giả nhận thông báo kèm lý do → (5) bài đã duyệt vẫn **Gỡ duyệt (từ chối)** được; bài đã từ chối **Duyệt lại** được (T-01) → (6) bài gửi duyệt lại báo cho mọi GV (T-02).
+- **Báo cáo spam kết nối** (chỉ chế độ Supabase, B-08): người gửi ≥ 5 yêu cầu trong 10 phút bị đưa vào báo cáo; GV **Quét ngay**, **Không phải spam**, **Xác nhận spam** (cảnh báo người gửi). Code: `features/management/components/spam-reports.tsx`, `api/moderation.ts`.
+- Ô tìm kiếm của trang dùng chung `search_tsv` nên tìm được cả theo tên chủ bài.
+- **Code:** `features/management/components/review-view.tsx`, `api/posts.ts` (`approvePost`, `rejectPost`).
+
+### 19.17 Các luồng phụ
+
+| Luồng | Ai | Nơi | Ghi chú |
+|---|---|---|---|
+| Tạo nhóm | SV | `/groups` → **Tạo nhóm mới** | Nhập tên + mô tả ngay trong danh sách → **Tạo nhóm**; người tạo là trưởng nhóm |
+| Mời thành viên | Trưởng nhóm | Popup Chi tiết nhóm → tab **Mời tham gia** | Tìm theo tên (không dấu), MSSV hoặc email đăng nhập (khớp chính xác) → **Mời**; hoặc gửi liên kết `/groups/join?code=…` (T-08). **Thu hồi** lời mời đang chờ |
+| Nhận lời mời | SV | `/groups?tab=invites` | **Đồng ý** → thành viên; **Từ chối** → lời mời biến mất khỏi danh sách (L-31) |
+| Gắn sản phẩm vào nhóm | Trưởng nhóm | Popup Chi tiết nhóm → tab **Sản phẩm** | **Thêm** sản phẩm của thành viên vào nhóm: chỉ có ở chế độ dữ liệu mẫu. Chế độ Supabase danh sách trống, gọi thì báo "Sản phẩm đã thuộc nhóm đăng bài" (L-19 tạm hoãn; U-03 không cho đổi cá nhân ↔ nhóm) |
+| Rời nhóm | Thành viên | Popup Chi tiết nhóm → ⋮ → **Rời nhóm** | Trưởng nhóm không rời được khi nhóm còn người khác (phải chuyển quyền trước); người cuối cùng rời thì nhóm giải tán (T-07) |
+| Chỉnh sửa hồ sơ | SV / DN | `/settings/student`, `/settings/company` | Đổi ảnh (≤ 1 MB; nút tải ảnh chưa có, T-05), thông tin, kỹ năng (thêm / xóa thẻ), thành tích, kinh nghiệm, đại diện kết nối |
+| Xem thông báo | Cả 3 | `/notifications` | Tab theo loại (khác nhau theo vai trò), nhóm Hôm nay / Tuần này / Trước đó. Bấm để đánh dấu đã đọc và mở trang liên quan: kết nối → trang Tiến trình kết nối, mở luôn popup (U-01); bài được duyệt / bị từ chối → trang chi tiết bài (U-02). Thông báo mới hiện ngay (Realtime) |
+| Xem danh sách bài | Mọi người | `/problems`, `/products` | Ô tìm kiếm (có / không dấu) khớp tiêu đề, tóm tắt, tên chủ bài: tên DN với bài toán; tên nhóm, tên thành viên nhóm hoặc tên SV (sản phẩm cá nhân) với sản phẩm (U-07). Bấm bất kỳ đâu trên thẻ để mở chi tiết (U-04). Bài toán hết hạn vẫn mở xem được (U-05). Phân trang ở server |
+| Xem hồ sơ người khác | Mọi người | `/profiles/student/[id]`, `/profiles/company/[id]`, `/groups/[id]` | Khách không thấy thông tin liên hệ. Hồ sơ của mình có thêm nút Thêm bài / Chỉnh sửa hồ sơ; hồ sơ SV liệt kê cả sản phẩm cá nhân |
+| Hướng dẫn | Mọi người | `/guides/*` (nội dung ở `src/constants/legal.ts`) | Bước "chọn nhóm thực hiện" thay cho "Thêm thành viên nhóm"; hướng dẫn tìm theo tên bài toán / DN, tên sản phẩm / nhóm / SV |

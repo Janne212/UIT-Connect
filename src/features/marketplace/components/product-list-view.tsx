@@ -6,7 +6,7 @@ import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import PageContainer from '@/components/shared/page-container/page-container'
-import { listProducts, type ProductFilters } from '@/api/products'
+import { searchProducts, type ProductFilters } from '@/api/products'
 import { can } from '@/constants/roles'
 import {
   FIELD_OPTIONS,
@@ -17,7 +17,6 @@ import {
 } from '@/constants/options'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
-import { paginate } from '@/lib/format'
 import CardGridSkeleton from './card-grid-skeleton'
 import ProductCardItem from './product-card-item'
 import { useMarketplaceFilters } from './use-marketplace-filters'
@@ -35,16 +34,27 @@ export default function ProductListView() {
   const f = useMarketplaceFilters({ field: '', skill: '', kind: '', sort: '' })
   const { data, loading } = useApi(
     () =>
-      listProducts({
+      searchProducts(
+        {
         query: f.applied.query,
         field: f.applied.field,
         skill: f.applied.skill,
         kind: f.applied.kind as ProductFilters['kind'],
         sort: (f.applied.sort || 'newest') as ProductFilters['sort'],
-      }),
-    [f.applied],
+      },
+        f.page,
+        PAGE_SIZE,
+      ),
+    [f.applied, f.page],
   )
-  const paged = paginate(data ?? [], f.page, PAGE_SIZE)
+  // Phân trang ở server (dữ liệu thật có thể hàng chục nghìn bài): data = { items, total } của trang đang xem
+  const total = data?.total ?? 0
+  const paged = {
+    items: data?.items ?? [],
+    total,
+    page: f.page,
+    totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
+  }
 
   const appliedLabels = [
     f.applied.query && { key: 'query', label: `“${f.applied.query}”` },
@@ -71,7 +81,7 @@ export default function ProductListView() {
       <FilterPanel
         query={f.query}
         onQueryChange={f.setQuery}
-        searchPlaceholder="Nhập tên sản phẩm hoặc tên nhóm…"
+        searchPlaceholder="Nhập tên sản phẩm, tên nhóm hoặc tên sinh viên…"
         selects={SELECTS}
         values={f.draft}
         onValueChange={f.setDraftValue}

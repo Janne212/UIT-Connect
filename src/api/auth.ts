@@ -1,23 +1,21 @@
 import type { Session } from '@/types'
 import { getInitials } from '@/components/ui/avatar/avatar'
 import { delay, newId, read, write } from './mock/db'
+import { ApiError } from './errors'
+import { BACKEND } from './backend/config'
+import { act } from './backend/client'
+import { registerAction, requestPasswordResetAction, signInAction, signOutAction } from '@/server/bridge/actions'
 
-export class ApiError extends Error {
-  constructor(
-    message: string,
-    /** Tên ô nhập bị lỗi (để hiện lỗi đúng chỗ) */
-    public field?: string,
-  ) {
-    super(message)
-  }
-}
+export { ApiError }
 
 /** Đăng nhập. Trả về phiên nếu đúng email + mật khẩu. */
 export async function login(email: string, password: string): Promise<Session> {
+  // L-23: chế độ BACKEND trả một câu chung "Email hoặc mật khẩu không đúng" (không lộ email nào đã đăng ký)
+  if (BACKEND) return act(signInAction(email, password), { refresh: false })
   await delay(null, 300)
   const acc = read().accounts.find((a) => a.email.toLowerCase() === email.trim().toLowerCase())
-  if (!acc) throw new ApiError('Email chưa được đăng ký trên UIT Connect.', 'email')
-  if (acc.password !== password) throw new ApiError('Mật khẩu không đúng.', 'password')
+  // L-23: một câu chung cho cả hai trường hợp, không cho người ngoài dò email nào đã đăng ký
+  if (!acc || acc.password !== password) throw new ApiError('Email hoặc mật khẩu không đúng.')
   return { userId: acc.id, role: acc.role }
 }
 
@@ -34,6 +32,19 @@ export interface RegisterStudentInput {
   cohort: string
   phone: string
   password: string
+}
+
+/** Chế độ BACKEND: đăng ký xong KHÔNG đăng nhập (C-03); confirm = cần mở email xác nhận trước khi đăng nhập */
+export async function registerStudentAccount(input: RegisterStudentInput) {
+  return act(registerAction({ role: 'student', ...input }), { refresh: false })
+}
+
+export async function registerCompanyAccount(input: RegisterCompanyInput) {
+  return act(registerAction({ role: 'company', ...input }), { refresh: false })
+}
+
+export async function logout() {
+  if (BACKEND) await act(signOutAction(), { refresh: false })
 }
 
 export async function registerStudent(input: RegisterStudentInput): Promise<Session> {
@@ -96,6 +107,7 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Sess
 
 /** Gửi email khôi phục mật khẩu (giả lập: chỉ kiểm tra email có tồn tại) */
 export async function requestPasswordReset(email: string) {
+  if (BACKEND) return act(requestPasswordResetAction(email), { refresh: false })
   await delay(null, 300)
   const exists = read().accounts.some((a) => a.email.toLowerCase() === email.trim().toLowerCase())
   if (!exists) throw new ApiError('Không tìm thấy tài khoản với email này.', 'email')
@@ -104,5 +116,6 @@ export async function requestPasswordReset(email: string) {
 
 /** Danh sách tài khoản test (chỉ dùng cho thanh đổi vai trò khi chạy dev) */
 export function listDemoAccounts() {
+  if (BACKEND) return []
   return read().accounts
 }

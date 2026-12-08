@@ -1,25 +1,25 @@
 /** Các hàm định dạng hiển thị dùng chung */
+import { dateVN, daysLeftVN, formatVN } from './time'
 
-/** 2026-10-05 -> 05/10/2026 */
+/** 2026-10-05 -> 05/10/2026. Thời điểm có múi giờ (từ backend) đổi sang ngày theo giờ Việt Nam trước. */
 export function formatDate(iso?: string): string {
   if (!iso) return '—'
-  const [y, m, d] = iso.slice(0, 10).split('-')
+  const [y, m, d] = (hasZone(iso) ? dateVN(iso) : iso.slice(0, 10)).split('-')
   return `${d}/${m}/${y}`
 }
 
-/** 2026-12-04T10:42:00 -> 10:42 */
+/** 2026-12-04T10:42:00 -> 10:42 (giờ Việt Nam) */
 export function formatTime(iso: string): string {
-  return iso.length > 10 ? iso.slice(11, 16) : ''
+  if (iso.length <= 10) return ''
+  return hasZone(iso) ? formatVN(iso, true).slice(-5) : iso.slice(11, 16)
 }
 
-function startOfDay(d: Date) {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime()
-}
+// Chuỗi thời điểm có ghi múi giờ (Z hoặc ±hh:mm) — dữ liệu mock không có, dữ liệu database luôn có
+const hasZone = (iso: string) => iso.length > 10 && /(Z|[+-]\d{2}:?\d{2})$/.test(iso)
 
-/** Số ngày còn lại tới hạn (âm = đã quá hạn) */
+/** Số ngày còn lại tới hạn (âm = đã quá hạn), tính theo lịch Việt Nam dù máy người dùng ở múi giờ nào (B-09) */
 export function daysLeft(deadline: string, now = new Date()): number {
-  const target = new Date(deadline + 'T00:00:00')
-  return Math.round((startOfDay(target) - startOfDay(now)) / 86_400_000)
+  return daysLeftVN(deadline, now)
 }
 
 /** "4 phút trước", "2 ngày trước", "Hôm qua"... */
@@ -37,7 +37,7 @@ export function timeAgo(iso: string, now = new Date()): string {
 
 /** Nhóm thông báo theo mốc thời gian (Figma: HÔM NAY / TUẦN NÀY / TRƯỚC ĐÓ) */
 export function timeBucket(iso: string, now = new Date()): 'today' | 'week' | 'older' {
-  const days = Math.floor((startOfDay(now) - startOfDay(new Date(iso))) / 86_400_000)
+  const days = -daysLeftVN(iso, now) // theo lịch Việt Nam
   if (days <= 0) return 'today'
   if (days < 7) return 'week'
   return 'older'

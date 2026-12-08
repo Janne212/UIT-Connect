@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
@@ -11,16 +11,19 @@ import Select from '@/components/ui/input/select'
 import TagInput from '@/components/ui/input/tag-input'
 import TextInput from '@/components/ui/input/text'
 import Textarea from '@/components/ui/input/textarea'
+import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import { useToast } from '@/components/ui/toast/toast'
-import { createProblem, updateProblem } from '@/api/problems'
+import { createProblem, getProblem, updateProblem } from '@/api/problems'
+import { BACKEND } from '@/api/backend/config'
+import { todayVN } from '@/lib/time'
 import { read } from '@/api/mock/db'
 import { COLLABORATION_OPTIONS, FIELDS, SKILLS } from '@/constants/options'
 import { useAction, useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { hasErrors, type Errors } from '@/lib/validate'
 import type { Attachment } from '@/types'
-import { clearDraft, FormSection, loadDraft, saveDraft } from './form-shared'
+import { FormSection, sameValues, useDraftAutosave } from './form-shared'
 import UcaiSummaryField from './ucai-summary-field'
 
 interface Values {
@@ -79,6 +82,13 @@ export default function ProblemForm() {
   const [ucaiTrigger, setUcaiTrigger] = useState(0)
   const setSummary = useCallback((summary: string) => setV((x) => ({ ...x, summary })), [])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const fetchedFor = useRef<string | null>(null)
+  // giá trị lúc mở form (bài mới: form trống; sửa bài: nội dung bài) để biết người dùng đã sửa gì chưa
+  const [original, setOriginal] = useState<Values>(EMPTY)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  // U-06: bài mới tự lưu nháp vào trình duyệt; sửa bài thì không
+  const draftReady = !editId && loadedFor === `new:${version >= 1}`
+  const draft = useDraftAutosave(draftKey, v, EMPTY, draftReady)
   const save = useAction(async (values: Values) => {
     const input = {
       title: values.title,
@@ -96,7 +106,8 @@ export default function ProblemForm() {
       benefitsText: values.benefitsText,
       expectedText: values.expectedText,
     }
-    return editId ? updateProblem(editId, input) : createProblem(session.userId, input)
+    // "Lưu & gửi duyệt": bài bị từ chối được gửi duyệt lại ngay; bài đã duyệt tự mở lượt duyệt mới (L-02)
+    return editId ? updateProblem(editId, input, true) : createProblem(session.userId, input)
   })
 
   // Nạp bài cần sửa hoặc bản nháp
@@ -106,8 +117,15 @@ export default function ProblemForm() {
     if (loadedFor === key) return
     if (editId) {
       const p = read().problems.find((x) => x.id === editId && x.companyId === session.userId)
-      if (!p) return
-      setV({
+      if (!p) {
+        // Chế độ BACKEND: bài chưa có trong bộ nhớ đệm -> tải về (xong thì effect chạy lại)
+        if (BACKEND && fetchedFor.current !== editId) {
+          fetchedFor.current = editId
+          void getProblem(editId)
+        }
+        return
+      }
+      const loaded: Values = {
         attachments: p.attachments,
         title: p.title,
         description: p.description.join('\n'),
@@ -121,20 +139,31 @@ export default function ProblemForm() {
           .join('\n'),
         expectedText: p.expectedResults.map((x) => `• ${x}`).join('\n'),
         teamSize: p.teamSize,
-      })
+      }
+      setV(loaded)
+      setOriginal(loaded)
     } else {
-      const d = loadDraft<Values>(draftKey)
-      if (d) setV(d)
+      const restored = draft.restore()
+      if (restored) setV(restored)
+      setOriginal(EMPTY)
     }
     setLoadedFor(key)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, version])
 
+  // "Hủy": bỏ bài đang soạn (xóa bản nháp) hoặc bỏ các thay đổi chưa lưu, rồi về trang quản lý bài đăng
+  const leave = () => {
+    if (!editId) draft.discard()
+    setCancelOpen(false)
+    router.push('/manage/company-posts')
+  }
+  const requestCancel = () => (sameValues(v, original) ? leave() : setCancelOpen(true))
+
   const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((x) => ({ ...x, [k]: val }))
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
-    const today = new Date().toISOString().slice(0, 10)
+    const today = todayVN()
     const next: Errors<Field> = {
       title: !v.title.trim() ? 'Vui lòng nhập tiêu đề bài toán.' : undefined,
       description: !v.description.trim() ? 'Vui lòng mô tả yêu cầu bài toán.' : undefined,
@@ -156,7 +185,8 @@ export default function ProblemForm() {
     }
     const id = await save.run(v)
     if (id) {
-      clearDraft(draftKey)
+      // sửa bài không đụng tới bản nháp của bài mới đang soạn dở
+      if (!editId) draft.discard()
       toast.show(
         editId
           ? 'Đã lưu thay đổi. Bài đăng chuyển về trạng thái Chờ duyệt.'
@@ -257,7 +287,7 @@ export default function ProblemForm() {
                 id="deadline"
                 inputSize="sm"
                 value={v.deadline}
-                min={new Date().toISOString().slice(0, 10)}
+                min={todayVN()}
                 onChange={(e) => set('deadline', e.target.value)}
                 invalid={!!errors.deadline}
               />
@@ -303,20 +333,33 @@ export default function ProblemForm() {
           </FormField>
         </FormSection>
 
-        <div className="flex flex-wrap justify-end gap-3 border-t border-line-2 pt-5">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line-2 pt-5">
           {!editId && (
-            <Button
-              variant="outline"
-              onClick={() => saveDraft(draftKey, v) && toast.show('Bài đăng đã được lưu vào nháp', 'info')}
-            >
-              Lưu nháp
-            </Button>
+            <p className="mr-auto text-caption text-text-3" aria-live="polite">
+              {draft.note ?? 'Nội dung được tự động lưu nháp trên trình duyệt này.'}
+            </p>
           )}
+          <Button variant="outline" onClick={requestCancel} disabled={save.pending}>
+            Hủy
+          </Button>
           <Button type="submit" disabled={save.pending}>
             {save.pending ? 'Đang đăng…' : editId ? 'Lưu & gửi duyệt' : 'Đăng tải'}
           </Button>
         </div>
       </form>
+      <ConfirmDialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={leave}
+        title={editId ? 'Hủy chỉnh sửa?' : 'Hủy bài toán đang soạn?'}
+        message={
+          editId
+            ? 'Các thay đổi chưa lưu sẽ bị bỏ.'
+            : 'Nội dung đã nhập và bản nháp tự động lưu sẽ bị xóa.'
+        }
+        confirmLabel={editId ? 'Bỏ thay đổi' : 'Xóa nháp'}
+        cancelLabel="Tiếp tục soạn"
+      />
     </PageContainer>
   )
 }

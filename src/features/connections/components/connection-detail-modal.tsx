@@ -51,10 +51,13 @@ type Dialog =
  */
 export default function ConnectionDetailModal({
   connectionId,
+  initialTab,
   session,
   onClose,
 }: {
   connectionId: string | null
+  /** Tab mở sẵn (thông báo kết nối gửi kèm &tab=…); không truyền -> đang triển khai mở Tiến trình, còn lại Mô tả */
+  initialTab?: 'desc' | 'progress'
   session: Session
   onClose: () => void
 }) {
@@ -78,10 +81,10 @@ export default function ConnectionDetailModal({
   useEffect(() => {
     if (!connectionId) return
     const conn = read().connections.find((x) => x.id === connectionId)
-    setTab(conn?.status === 'in_progress' ? 'progress' : 'desc')
+    setTab(initialTab ?? (conn?.status === 'in_progress' ? 'progress' : 'desc'))
     setDialog(null)
     setCancelFiles([])
-  }, [connectionId])
+  }, [connectionId, initialTab])
 
   // Kết nối bị xoá (rút yêu cầu) khi đang mở -> đóng popup
   useEffect(() => {
@@ -374,8 +377,14 @@ export default function ConnectionDetailModal({
         loading={cancel.pending}
         onConfirm={async () => {
           if (!cancelDraft) return
-          await cancel.run(c.id, session, cancelDraft.reason, cancelDraft.note)
+          // L-16: kèm biên bản thỏa thuận chấm dứt (chế độ BACKEND tải lên Storage trước khi hủy)
+          const ok = await cancel.run(c.id, session, cancelDraft.reason, cancelDraft.note, cancelFiles[0])
           setDialog(null)
+          if (ok === undefined) {
+            toast.show(cancel.error?.message ?? 'Chưa hủy được kết nối.', 'danger')
+            return
+          }
+          setCancelFiles([])
           toast.show('Đã hủy kết nối.', 'info')
         }}
       />

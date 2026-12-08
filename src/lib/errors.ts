@@ -29,26 +29,32 @@ export function mapDbError(error: Pick<PostgrestError, 'code' | 'message'>): str
   }
 }
 
-// Tên ràng buộc UNIQUE trong schema_v1_1_tables.sql -> câu giải thích cho người dùng
+// Tên ràng buộc UNIQUE (schema_v1_1_tables.sql + các migration giai đoạn 2) -> câu giải thích cho người dùng
 const UNIQUE_MESSAGES: Array<[string, string]> = [
   ['uq_cr_one_active_per_problem', 'Bài toán đã có kết nối đang thực hiện'],
   ['uq_cr_one_pending_per_team', 'Nhóm đã có yêu cầu đang chờ phản hồi cho bài toán này'],
   ['uq_cr_one_pending_per_person', 'Sinh viên đã có yêu cầu đang chờ phản hồi cho bài toán này'],
+  ['uq_cr_product_open', 'Doanh nghiệp đã có yêu cầu đang chờ hoặc kết nối đang triển khai với sản phẩm này'],
+  ['uq_team_name_active', 'Tên nhóm đã tồn tại, vui lòng chọn tên khác'],
+  ['uq_review_side', 'Bạn đã đánh giá kết nối này'],
   ['uq_postreview_one_pending', 'Bài đang chờ duyệt'],
   ['Company_owner_id', 'Tài khoản này đã có hồ sơ doanh nghiệp'],
   ['StudentTeam_join_code', 'Mã tham gia bị trùng, hãy tạo lại'],
   ['TeamMember_pkey', 'Sinh viên đã có trong danh sách của nhóm'],
 ];
 
-// Tên ràng buộc CHECK của schema_v1_1_tables.sql mà người dùng hay gặp
+// Tên ràng buộc CHECK (schema_v1_1_tables.sql + các migration giai đoạn 2) mà người dùng hay gặp
 const CHECK_MESSAGES: Array<[string, string]> = [
   ['ck_cr_message', 'Thư ngỏ gửi sinh viên/nhóm cần tối thiểu 10 ký tự'],
   ['ck_cr_reason', 'Hãy chọn lý do và ghi chú lý do'],
-  ['ck_cr_completed', 'Hãy nhập tên sản phẩm bàn giao'],
+  ['ck_cr_target', 'Yêu cầu kết nối phải gắn với một bài toán hoặc một sản phẩm'],
+  ['ck_cr_product', 'Kết nối theo sản phẩm chỉ do doanh nghiệp gửi tới nhóm'],
   ['ck_review_reject', 'Từ chối bài cần chọn lý do và ghi chú'],
   ['ck_company_rep', 'Có thông tin người đại diện thì phải có tên người đại diện'],
   ['ck_team_size', 'Quy mô tối đa phải lớn hơn hoặc bằng quy mô tối thiểu'],
   ['ck_item_dates', 'Ngày kết thúc không được trước ngày bắt đầu'],
+  ['ck_team_type', 'Loại nhóm tối đa 60 ký tự'],
+  ['ck_content_metric', 'Chỉ kết quả nổi bật mới có ô số liệu'],
 ];
 
 // Thông báo do RPC của dự án tự raise luôn có dấu tiếng Việt; lỗi hệ thống của Postgres thì không.

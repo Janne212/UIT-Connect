@@ -1,28 +1,30 @@
 'use client'
 
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
-import LinkButton from '@/components/ui/button/link-button'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
 import FormField from '@/components/ui/formfield/formfield'
 import Select from '@/components/ui/input/select'
 import TagInput from '@/components/ui/input/tag-input'
 import TextInput from '@/components/ui/input/text'
 import Textarea from '@/components/ui/input/textarea'
+import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import RadioCard from '@/components/ui/radio-card/radio-card'
 import { useToast } from '@/components/ui/toast/toast'
-import { listMyGroupsSync } from '@/api/groups'
-import { createProduct, updateProduct } from '@/api/products'
+import { getGroupSync, listMyGroupsSync } from '@/api/groups'
+import { createProduct, getProduct, updateProduct } from '@/api/products'
+import { BACKEND } from '@/api/backend/config'
 import { read } from '@/api/mock/db'
 import { FIELDS, PRODUCT_KIND_LABEL, SKILLS } from '@/constants/options'
 import { useAction, useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { isUrl, hasErrors, type Errors } from '@/lib/validate'
 import type { Attachment, ProductKind } from '@/types'
-import { clearDraft, FormSection, loadDraft, saveDraft } from './form-shared'
+import { FormSection, sameValues, useDraftAutosave } from './form-shared'
 import UcaiSummaryField from './ucai-summary-field'
 
 interface Values {
@@ -52,34 +54,45 @@ export default function ProductForm() {
   const editId = params.get('edit')
   const version = useDbVersion()
   const draftKey = `uit-connect:draft:product:${session.userId}`
-  // Chỉ đăng sản phẩm cho nhóm mình là Trưởng nhóm. Chưa có nhóm thì phải tạo ở trang Nhóm trước.
+  // Nhóm thực hiện: "Cá nhân" (mặc định, groupId rỗng: sản phẩm đứng tên riêng người đăng) hoặc một nhóm mình là
+  // Trưởng nhóm (L-25: chỉ trưởng nhóm đăng sản phẩm cho nhóm).
   const leaderGroups = listMyGroupsSync(session.userId).filter((g) =>
     g.members.some((m) => m.studentId === session.userId && m.role === 'leader'),
   )
-  const empty: Values = {
-    kind: 'project',
-    attachments: [],
-    title: '',
-    description: '',
-    summary: '',
-    highlightsText: '',
-    fields: [],
-    tech: [],
-    link: '',
-    advisor: '',
-    groupId: leaderGroups[0]?.id ?? '',
-    authorIds: [session.userId],
-  }
+  const empty = useMemo<Values>(
+    () => ({
+      kind: 'project',
+      attachments: [],
+      title: '',
+      description: '',
+      summary: '',
+      highlightsText: '',
+      fields: [],
+      tech: [],
+      link: '',
+      advisor: '',
+      groupId: '',
+      authorIds: [session.userId],
+    }),
+    [session.userId],
+  )
   const [v, setV] = useState<Values>(empty)
   const [errors, setErrors] = useState<Errors<Field>>({})
   const [ucaiTrigger, setUcaiTrigger] = useState(0)
   const setSummary = useCallback((summary: string) => setV((x) => ({ ...x, summary })), [])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const fetchedFor = useRef<string | null>(null)
+  // giá trị lúc mở form (bài mới: form trống; sửa bài: nội dung bài) để biết người dùng đã sửa gì chưa
+  const [original, setOriginal] = useState<Values>(empty)
+  const [cancelOpen, setCancelOpen] = useState(false)
+  // Như form bài toán (U-06): bài mới tự lưu nháp vào trình duyệt; sửa bài thì không
+  const draftReady = !editId && loadedFor === `new:${version >= 1}`
+  const draft = useDraftAutosave(draftKey, v, empty, draftReady)
 
   const save = useAction(async (values: Values) => {
     const groupId = values.groupId
-    // Sản phẩm thuộc về cả nhóm: tác giả là các thành viên hiện tại của nhóm
-    const group = read().groups.find((g) => g.id === groupId)
+    // Sản phẩm của nhóm thuộc về cả nhóm: tác giả là các thành viên hiện tại; sản phẩm cá nhân: chính người đăng
+    const group = groupId ? read().groups.find((g) => g.id === groupId) : undefined
     const authorIds = editId ? values.authorIds : (group?.members.map((m) => m.studentId) ?? [session.userId])
     const input = {
       kind: values.kind,
@@ -98,7 +111,7 @@ export default function ProductForm() {
       highlightsText: values.highlightsText,
       link: values.link,
     }
-    return editId ? updateProduct(editId, input) : createProduct(input)
+    return editId ? updateProduct(editId, input, true) : createProduct(input)
   })
 
   useEffect(() => {
@@ -106,8 +119,15 @@ export default function ProductForm() {
     if (loadedFor === key) return
     if (editId) {
       const p = read().products.find((x) => x.id === editId && x.authorIds.includes(session.userId))
-      if (!p) return
-      setV({
+      if (!p) {
+        // Chế độ BACKEND: bài chưa có trong bộ nhớ đệm -> tải về (xong thì effect chạy lại)
+        if (BACKEND && fetchedFor.current !== editId) {
+          fetchedFor.current = editId
+          void getProduct(editId)
+        }
+        return
+      }
+      const loaded: Values = {
         kind: p.kind,
         attachments: p.attachments,
         title: p.title,
@@ -120,14 +140,25 @@ export default function ProductForm() {
         advisor: p.advisor ?? '',
         groupId: p.groupId,
         authorIds: p.authorIds,
-      })
+      }
+      setV(loaded)
+      setOriginal(loaded)
     } else {
-      const d = loadDraft<Values>(draftKey)
-      if (d) setV(d)
+      const restored = draft.restore()
+      if (restored) setV(restored)
+      setOriginal(empty)
     }
     setLoadedFor(key)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, version])
+
+  // "Hủy": bỏ sản phẩm đang soạn (xóa bản nháp) hoặc bỏ các thay đổi chưa lưu, rồi về trang quản lý bài đăng
+  const leave = () => {
+    if (!editId) draft.discard()
+    setCancelOpen(false)
+    router.push('/manage/student-posts')
+  }
+  const requestCancel = () => (sameValues(v, original) ? leave() : setCancelOpen(true))
 
   const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((x) => ({ ...x, [k]: val }))
 
@@ -141,7 +172,11 @@ export default function ProductForm() {
       fields: v.fields.length === 0 ? 'Vui lòng chọn lĩnh vực.' : undefined,
       tech: v.tech.length === 0 ? 'Vui lòng thêm ít nhất một công nghệ.' : undefined,
       link: !isUrl(v.link) ? 'Liên kết không hợp lệ.' : undefined,
-      groupId: !v.groupId ? 'Vui lòng chọn nhóm sở hữu sản phẩm.' : undefined,
+      // bản nháp cũ có thể còn nhóm mà mình không còn là Trưởng nhóm
+      groupId:
+        !editId && v.groupId && !leaderGroups.some((g) => g.id === v.groupId)
+          ? 'Bạn không còn là Trưởng nhóm của nhóm này. Hãy chọn nhóm khác hoặc "Cá nhân".'
+          : undefined,
     }
     setErrors(next)
     if (hasErrors(next)) {
@@ -150,7 +185,8 @@ export default function ProductForm() {
     }
     const id = await save.run(v)
     if (id) {
-      clearDraft(draftKey)
+      // sửa bài không đụng tới bản nháp của sản phẩm mới đang soạn dở
+      if (!editId) draft.discard()
       toast.show(
         editId
           ? 'Đã lưu thay đổi. Sản phẩm chuyển về trạng thái Chờ duyệt.'
@@ -160,10 +196,18 @@ export default function ProductForm() {
     }
   }
 
-  const groupOptions = leaderGroups.map((g) => ({
-    value: g.id,
-    label: `${g.name} · ${g.members.length} thành viên`,
-  }))
+  const groupOptions = [
+    { value: '', label: 'Cá nhân' },
+    ...leaderGroups.map((g) => ({
+      value: g.id,
+      label: `${g.name} · ${g.members.length} thành viên`,
+    })),
+  ]
+  // Sửa bài: nhóm sở hữu cố định; vẫn hiện đúng tên nhóm dù mình không còn trong danh sách nhóm làm Trưởng nhóm
+  if (v.groupId && !groupOptions.some((o) => o.value === v.groupId)) {
+    const g = getGroupSync(v.groupId)
+    groupOptions.push({ value: v.groupId, label: g?.name ?? 'Nhóm sinh viên' })
+  }
 
   if (!hydrated) return null
 
@@ -292,48 +336,64 @@ export default function ProductForm() {
         </FormSection>
 
         <FormSection title="Nhóm thực hiện">
-          {groupOptions.length === 0 ? (
-            <div className="flex flex-col gap-3 rounded-control border border-warning/30 bg-warning-soft px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
-              <p className="text-body text-warning">
-                Bạn chưa là Trưởng nhóm của nhóm nào. Hãy tạo nhóm trước rồi quay lại đăng sản phẩm.
-              </p>
-              <LinkButton href="/groups" size="sm" variant="outline" className="shrink-0">
-                Tạo nhóm
-              </LinkButton>
-            </div>
-          ) : (
-            <FormField
-              label="Nhóm sở hữu sản phẩm"
-              htmlFor="group"
-              hint="Chỉ hiện các nhóm bạn là Trưởng nhóm."
-              error={errors.groupId}
-            >
-              <Select
-                id="group"
-                inputSize="sm"
-                options={groupOptions}
-                value={v.groupId}
-                onChange={(e) => set('groupId', e.target.value)}
-                invalid={!!errors.groupId}
-              />
-            </FormField>
-          )}
+          <FormField
+            label="Đăng sản phẩm với tư cách"
+            htmlFor="group"
+            labelAction={
+              !editId && leaderGroups.length === 0 ? (
+                <Link href="/groups" className="hover:underline">
+                  Tạo nhóm
+                </Link>
+              ) : undefined
+            }
+            hint={
+              editId
+                ? 'Không đổi được nhóm sở hữu sau khi đăng.'
+                : v.groupId
+                  ? 'Sản phẩm thuộc về cả nhóm: mọi thành viên đứng tên tác giả. Chỉ hiện các nhóm bạn là Trưởng nhóm.'
+                  : 'Sản phẩm đứng tên riêng bạn. Muốn đăng cho nhóm, hãy chọn một nhóm bạn là Trưởng nhóm.'
+            }
+            error={errors.groupId}
+          >
+            <Select
+              id="group"
+              inputSize="sm"
+              options={groupOptions}
+              value={v.groupId}
+              onChange={(e) => set('groupId', e.target.value)}
+              invalid={!!errors.groupId}
+              disabled={!!editId}
+            />
+          </FormField>
         </FormSection>
 
-        <div className="flex flex-wrap justify-end gap-3 border-t border-line-2 pt-5">
+        <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line-2 pt-5">
           {!editId && (
-            <Button
-              variant="ghost"
-              onClick={() => saveDraft(draftKey, v) && toast.show('Bài đăng đã được lưu vào nháp', 'info')}
-            >
-              Lưu nháp
-            </Button>
+            <p className="mr-auto text-caption text-text-3" aria-live="polite">
+              {draft.note ?? 'Nội dung được tự động lưu nháp trên trình duyệt này.'}
+            </p>
           )}
+          <Button variant="outline" onClick={requestCancel} disabled={save.pending}>
+            Hủy
+          </Button>
           <Button type="submit" disabled={save.pending}>
             {save.pending ? 'Đang đăng…' : editId ? 'Lưu & gửi duyệt' : 'Đăng tải'}
           </Button>
         </div>
       </form>
+      <ConfirmDialog
+        open={cancelOpen}
+        onClose={() => setCancelOpen(false)}
+        onConfirm={leave}
+        title={editId ? 'Hủy chỉnh sửa?' : 'Hủy sản phẩm đang soạn?'}
+        message={
+          editId
+            ? 'Các thay đổi chưa lưu sẽ bị bỏ.'
+            : 'Nội dung đã nhập và bản nháp tự động lưu sẽ bị xóa.'
+        }
+        confirmLabel={editId ? 'Bỏ thay đổi' : 'Xóa nháp'}
+        cancelLabel="Tiếp tục soạn"
+      />
     </PageContainer>
   )
 }

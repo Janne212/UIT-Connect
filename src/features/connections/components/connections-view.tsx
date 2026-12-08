@@ -1,7 +1,7 @@
 'use client'
 
-import { useState } from 'react'
-import { useSearchParams } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
+import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import LinkButton from '@/components/ui/button/link-button'
 import EmptyState from '@/components/ui/empty-state/empty-state'
@@ -10,8 +10,10 @@ import ListPanel from '@/components/ui/list-panel/connection'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import ManagementStats from '@/components/ui/stats-grp/management'
+import { useToast } from '@/components/ui/toast/toast'
 import {
   connectionStats,
+  getConnection,
   getDirection,
   listMyConnections,
   studentPartyName,
@@ -39,11 +41,43 @@ export default function ConnectionsView() {
   useDbVersion()
   const session = useRequiredSession()
   const params = useSearchParams()
+  const router = useRouter()
+  const pathname = usePathname()
+  const toast = useToast()
   const [tab, setTab] = useState<ConnectionTab>('all')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
-  const [openId, setOpenId] = useState<string | null>(params.get('open'))
+  const [openId, setOpenId] = useState<string | null>(null)
+  const [openTab, setOpenTab] = useState<'desc' | 'progress' | undefined>()
   const { data, loading } = useApi(() => listMyConnections(session, tab, query), [tab, query, session.userId])
+
+  // U-01: bấm thông báo kết nối -> /connections?open=<id>[&tab=progress|description] -> mở luôn popup của kết nối đó.
+  // Đợi danh sách tải xong (chế độ BACKEND: kết nối mới có trong bộ nhớ đệm), chạy lại mỗi khi tham số đổi (đang ở
+  // sẵn trang này mà bấm thông báo khác), rồi bỏ tham số khỏi địa chỉ để tải lại trang không mở lại popup.
+  const openParam = params.get('open')
+  const tabParam = params.get('tab')
+  const handled = useRef<string | null>(null)
+  useEffect(() => {
+    if (!openParam) {
+      handled.current = null
+      return
+    }
+    if (!data || handled.current === openParam) return
+    handled.current = openParam
+    const wanted = tabParam === 'progress' ? 'progress' : tabParam === 'description' ? 'desc' : undefined
+    const show = (found: boolean) => {
+      if (found) {
+        setOpenTab(wanted)
+        setOpenId(openParam)
+      } else {
+        toast.show('Không tìm thấy kết nối này hoặc bạn không còn quyền xem.', 'danger')
+      }
+    }
+    router.replace(pathname, { scroll: false })
+    if (read().connections.some((c) => c.id === openParam)) show(true)
+    else void getConnection(openParam).then((c) => show(!!c), () => show(false))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openParam, tabParam, data])
   const hydrated = useHydrated()
   const stats = hydrated
     ? connectionStats(session)
@@ -151,13 +185,24 @@ export default function ConnectionsView() {
                 description={isCompany && group ? group.description : c.context}
                 statusLabel={status.label}
                 statusTone={status.tone}
-                onOpen={() => setOpenId(c.id)}
+                onOpen={() => {
+                  setOpenTab(undefined)
+                  setOpenId(c.id)
+                }}
               />
             )
           })
         )}
       </ListPanel>
-      <ConnectionDetailModal connectionId={openId} session={session} onClose={() => setOpenId(null)} />
+      <ConnectionDetailModal
+        connectionId={openId}
+        initialTab={openTab}
+        session={session}
+        onClose={() => {
+          setOpenId(null)
+          setOpenTab(undefined)
+        }}
+      />
     </PageContainer>
   )
 }

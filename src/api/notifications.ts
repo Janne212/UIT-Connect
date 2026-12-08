@@ -1,5 +1,8 @@
 import type { AppNotification } from '@/types'
-import { delay, newId, nowISO, read, write, type MockDB } from './mock/db'
+import { delay, newId, nowISO, prime, read, write, type MockDB } from './mock/db'
+import { BACKEND } from './backend/config'
+import { act, call, meta } from './backend/client'
+import { markNotificationsReadAction } from '@/server/bridge/actions'
 
 /** Tạo thông báo (dùng bên trong các hàm api khác) */
 export function pushNotification(db: MockDB, n: Omit<AppNotification, 'id' | 'createdAt' | 'read'>) {
@@ -7,6 +10,12 @@ export function pushNotification(db: MockDB, n: Omit<AppNotification, 'id' | 'cr
 }
 
 export async function listNotifications(userId: string) {
+  if (BACKEND) {
+    const list = await call('listNotifications')
+    prime({ notifications: list }, ['notifications'])
+    meta.unread = list.filter((n) => !n.read).length
+    return list
+  }
   return delay(
     read()
       .notifications.filter((n) => n.userId === userId)
@@ -15,10 +24,12 @@ export async function listNotifications(userId: string) {
 }
 
 export function countUnreadSync(userId: string) {
+  if (BACKEND) return meta.unread
   return read().notifications.filter((n) => n.userId === userId && !n.read).length
 }
 
 export async function markNotificationRead(id: string) {
+  if (BACKEND) return act(markNotificationsReadAction([id]))
   write((db) => {
     const n = db.notifications.find((x) => x.id === id)
     if (n) n.read = true
@@ -27,6 +38,7 @@ export async function markNotificationRead(id: string) {
 }
 
 export async function markAllNotificationsRead(userId: string) {
+  if (BACKEND) return act(markNotificationsReadAction('all'))
   write((db) => {
     db.notifications.forEach((n) => {
       if (n.userId === userId) n.read = true

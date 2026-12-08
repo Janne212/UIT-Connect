@@ -5,10 +5,13 @@ import type { Session } from '@/types'
 import { SessionProvider } from '@/hooks/use-session'
 import { ToastProvider } from '@/components/ui/toast/toast'
 import { hydrateFromStorage } from '@/api/mock/db'
+import { BACKEND } from '@/api/backend/config'
+import { bootstrap } from '@/api/backend/client'
+import RealtimeNotifications from './realtime-notifications'
 import DevRoleSwitcher from '../dev-role-switcher/dev-role-switcher'
 import LiveNotifications from './live-notifications'
 
-/** Bọc toàn bộ ứng dụng: phiên đăng nhập, thông báo nổi, dữ liệu giả */
+/** Bọc toàn bộ ứng dụng: phiên đăng nhập, thông báo nổi, dữ liệu (server hoặc dữ liệu mẫu) */
 export default function Providers({
   initialSession,
   children,
@@ -17,7 +20,9 @@ export default function Providers({
   children: ReactNode
 }) {
   useEffect(() => {
-    hydrateFromStorage()
+    // Chế độ BACKEND: tải phiên + dữ liệu của tôi từ server; chế độ dữ liệu mẫu: nạp dữ liệu đã lưu trong trình duyệt
+    if (BACKEND) void bootstrap()
+    else hydrateFromStorage()
   }, [])
 
   return (
@@ -25,7 +30,7 @@ export default function Providers({
       <ToastProvider>
         {children}
         <LiveNotifications />
-        <DevRoleSwitcher />
+        {BACKEND ? initialSession && <RealtimeNotifications userId={initialSession.userId} /> : <DevRoleSwitcher />}
       </ToastProvider>
     </SessionProvider>
   )

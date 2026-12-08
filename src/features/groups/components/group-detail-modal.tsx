@@ -65,7 +65,9 @@ export default function GroupDetailModal({
 
   if (!group) return null
   const groupProducts = read().products.filter((p) => p.groupId === group.id)
-  const inviteLink = `https://connect.uit.edu.vn/groups/join?code=${group.inviteCode}`
+  // T-08: đường dẫn mời theo địa chỉ trang đang chạy (local / production)
+  const origin = typeof window === 'undefined' ? '' : window.location.origin
+  const inviteLink = `${origin}/groups/join?code=${group.inviteCode}`
 
   const changeTab = (t: string) => {
     setTab(t as Tab)

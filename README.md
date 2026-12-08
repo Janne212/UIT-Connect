@@ -14,7 +14,7 @@ Yêu cầu: **Node.js 20.9 trở lên** (khuyên dùng Node 22), npm 10.
 
 ```bash
 npm install        # cài thư viện (lần đầu)
-npm run dev        # chạy chế độ phát triển -> http://localhost:3000
+npm run dev        # chạy chế độ phát triển -> https://localhost:3000 (HTTPS tự ký, lần đầu trình duyệt hỏi tin cậy chứng chỉ)
 ```
 
 Các lệnh khác:
@@ -51,7 +51,7 @@ Mở `.env.local`, điền:
 Chạy lại `npm run dev`. Khoá chỉ nằm phía server (`src/app/api/ai/summarize/route.ts`), trình duyệt không thấy.
 **Không commit `.env.local`** (đã có trong `.gitignore`). Đổi sang nhà cung cấp khác (OpenAI, Groq, OpenRouter…) chỉ cần đổi 3 biến trên.
 
-> **Nhóm backend:** API AI hiện là bản tạm. Hợp đồng API và các việc cần làm khi ghép backend: **[docs/UCAI-BACKEND.md](docs/UCAI-BACKEND.md)**.
+> **Nhóm backend:** API AI hiện là bản tạm. Hợp đồng API và các việc cần làm khi ghép backend: **[docs/NGHIEP-VU.md](docs/NGHIEP-VU.md) mục 18**.
 
 ### Ảnh trang chủ
 
@@ -75,7 +75,7 @@ Mật khẩu chung: **`12345678`**
 | Doanh nghiệp | `contact@tma.vn`         | TMA Solutions                                   |
 | Giảng viên   | `hoangltb@uit.edu.vn`    | TS. Lê Thiên Bảo Hoàng                          |
 
-### Thanh đổi vai trò (chỉ khi `npm run dev`)
+### Thanh đổi vai trò (chỉ khi `npm run dev` và chưa cấu hình Supabase)
 
 Góc **dưới bên phải** có nút đen ghi vai trò hiện tại (Khách / Sinh viên / Doanh nghiệp / Giảng viên). Bấm vào để:
 
@@ -89,6 +89,10 @@ Thanh này **không xuất hiện** trong bản `npm run build`.
 
 Mọi thay đổi (đăng bài, kết nối, duyệt bài, tạo nhóm…) được lưu vào **localStorage** của trình duyệt, F5 không mất.
 Muốn làm lại từ đầu: bấm **Khôi phục dữ liệu mẫu**, hoặc xoá localStorage của `localhost:3000`.
+
+### Nối với backend Supabase
+
+Điền `NEXT_PUBLIC_SUPABASE_URL` và `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` vào `.env.local` (mẫu: `.env.example`, để trống giá trị trong file mẫu) rồi chạy lại `npm run dev`: giao diện đọc / ghi dữ liệu thật qua lớp nối (`CLAUDE.md` mục 7), đăng nhập bằng tài khoản Supabase. Với project Supabase thật, chạy migration và bật hook **trước** khi điền `.env.local` (thứ tự ở `docs/MOI-TRUONG.md` mục 4). Dữ liệu mock cho Supabase local: `docs/MOI-TRUONG.md` mục 6.
 Mỗi trình duyệt / cửa sổ ẩn danh có dữ liệu riêng → mở 2 trình duyệt để thử 2 vai trò cùng lúc **không** đồng bộ; hãy dùng thanh đổi vai trò trên cùng một trình duyệt.
 
 ### Kịch bản thử nhanh (5 phút)
@@ -102,7 +106,7 @@ Mỗi trình duyệt / cửa sổ ẩn danh có dữ liệu riêng → mở 2 tr
 7. Đổi sang **Giảng viên** → **Duyệt bài đăng** → ⋮ → **Duyệt** (hoặc **Từ chối** kèm lý do).
 8. **Sinh viên** → **Thông báo** xem kết quả.
 
-Chi tiết từng luồng (16 luồng + luồng phụ, bảng phân quyền): **[docs/FLOW.md](docs/FLOW.md)**.
+Chi tiết từng luồng (16 luồng + luồng phụ): **[docs/LUONG-CHUC-NANG.md](docs/LUONG-CHUC-NANG.md)**; bảng phân quyền route: [docs/NGHIEP-VU.md](docs/NGHIEP-VU.md) mục 12.6.
 
 ---
 
@@ -132,7 +136,7 @@ uit-connect/
 │   └── constants/              roles.ts (PHÂN QUYỀN), options, nội dung trang chủ, pháp lý...
 ├── database/                   (để trống cho nhóm backend)
 ├── design/                     tài liệu thiết kế
-└── docs/                       FLOW.md (các luồng chạy theo vai trò), UCAI-BACKEND.md (ghép AI)
+└── docs/                       chi tiết của CLAUDE.md: MOI-TRUONG, NGHIEP-VU, LUONG-CHUC-NANG, TRANG-THAI
 ```
 
 ### Quy ước khi code tiếp
@@ -152,7 +156,7 @@ Toàn bộ dữ liệu đi qua các hàm trong `src/api/*.ts` (`listProblems`, `
 1. Giữ nguyên tên hàm và kiểu trả về (xem `src/types/index.ts`), thay phần thân bằng `fetch()` tới API thật.
 2. Xoá `src/api/mock/` và nút "Khôi phục dữ liệu mẫu" trong `components/shared/dev-role-switcher`.
 3. Phiên đăng nhập: thay cookie giả trong `src/lib/session.ts` bằng cookie httpOnly do server cấp; `proxy.ts` chỉ cần đọc vai trò từ token.
-4. UCAI (tóm tắt bằng AI): làm theo [docs/UCAI-BACKEND.md](docs/UCAI-BACKEND.md).
+4. UCAI (tóm tắt bằng AI): làm theo [docs/NGHIEP-VU.md](docs/NGHIEP-VU.md) mục 18.
 5. Các hàm có hậu tố `Sync` (ví dụ `getStudentSync`) đang đọc thẳng dữ liệu giả để hiển thị nhanh; khi có backend nên chuyển sang dùng `useApi` hoặc trả kèm trong dữ liệu của trang.
 
 Component không gọi `fetch` trực tiếp, nên đổi backend không phải sửa giao diện.

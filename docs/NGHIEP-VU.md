@@ -1,0 +1,359 @@
+# Luật nghiệp vụ — UIT Connect
+
+> Phần C của bộ tài liệu (mục 12–18): phân quyền, vòng đời trạng thái, quy tắc nghiệp vụ, tham số hệ thống, dữ liệu / tìm kiếm / tệp / thông báo / thời gian, hợp đồng ghi dữ liệu, UCAI. Bản tóm tắt ở cuối `CLAUDE.md`.
+> Số mục đánh liên tục trong bộ tài liệu: 1–11 `CLAUDE.md` (chi tiết mục 4–6 ở `docs/MOI-TRUONG.md`), 12–18 file này, 19 `docs/LUONG-CHUC-NANG.md`, 20–23 `docs/TRANG-THAI.md` (tra mã C/B/L/T/S/U/Q/D).
+> **Tài liệu khác code thì code đúng:** luật dữ liệu theo `supabase/migrations/` (hàm / trigger lấy bản ở migration mới nhất). Đổi luật thì sửa file này trong cùng PR.
+
+## 12. Phân quyền
+
+### 12.1 Vai trò
+
+| Vai trò | Cách có tài khoản | Ghi chú |
+|---|---|---|
+| `student` | Tự đăng ký | MSSV tự điền khi email dạng `<6–12 chữ số>@gm.uit.edu.vn`; email khác thì để trống và SV không tự nhập được (L-22) |
+| `company` | Tự đăng ký | 1 tài khoản = 1 doanh nghiệp |
+| `lecturer` | Admin nâng quyền bằng SQL | Không tự đăng ký |
+| `admin` | Tạo bằng SQL | Gửi `role: 'admin'` lúc đăng ký bị bỏ qua → `student`. Frontend chưa có vai trò admin: dùng giao diện và route của GV (L-13) |
+
+Chỉ admin hoặc hệ thống đổi được `role`, `student_code`, `is_active` (`tg_profile_guard`). Vai trò mới chỉ vào JWT khi token làm mới (tối đa 1 giờ, `jwt_expiry = 3600`); trong lúc đó database vẫn kiểm tra theo `Profile`.
+
+### 12.2 Chế độ hệ thống
+
+- Một lệnh là "của hệ thống" khi `auth.uid() is null` (service role, cron, migration) **hoặc** cờ phiên `app.sys = '1'` (`app.is_system()`).
+- Hàm `SECURITY DEFINER` cần ghi cột bị khóa: `v_prev := app.sys_on(); …; perform app.sys_off(v_prev);`.
+- Chỉ hệ thống được ghi: `Post.review_status`, `published_at`, `view_count`, `post_code`, `created_by`, `post_type`, `search_owner`; `BusinessProblem.solve_status`; mốc thời gian vòng đời của `ConnectionRequest` (`responded_*`, `started_at`, `expected_end_at`, `ended_at`, `expires_at`); mọi trạng thái `expired`. `trg_post_guard` khóa cột và chặn sửa bài đã xóa (trừ hệ thống).
+
+### 12.3 Hàm kiểm tra quyền (`app.*`)
+
+`my_role()`, `is_staff()` (lecturer hoặc admin), `is_admin()`, `is_team_member(team)`, `is_team_leader(team)`, `is_item_leader(item)`, `is_item_team_member(item)`, `owns_company(company)`, `owns_problem(problem)`, `owns_post(post)`, `can_view_post(post)`, `is_connection_party(conn)`, `is_problem_connection_party(post)`, `owns_connection_problem(conn)`, `cr_receiver(conn)`.
+
+- **Người quản lý bài** (`owns_post`): bài toán → người đăng; sản phẩm của nhóm → **trưởng nhóm hiện tại** (L-25; chuyển quyền thì quyền quản lý đi theo, `created_by` chỉ ghi ai đã đăng); sản phẩm cá nhân → người đăng (U-03).
+- **Phía sở hữu sản phẩm** (`is_item_team_member`): thành viên đang hoạt động của nhóm, hoặc người đăng sản phẩm cá nhân; xem được sản phẩm ở mọi trạng thái.
+- **Các bên của kết nối** (`is_connection_party`): người gửi, SV cá nhân, thành viên đang hoạt động của nhóm, DN của kết nối (`company_id`), người có tên trong `ConnectionParticipant`. Các bên đọc được bài toán / sản phẩm của kết nối kể cả khi bài đã ẩn hoặc xóa (B-11).
+- **"Trưởng nhóm"** tính tại thời điểm thao tác (B-05): chuyển quyền xong thì trưởng nhóm mới làm.
+
+### 12.4 Ma trận quyền ở database
+
+| Thao tác | Khách | SV | DN | GV / admin | Kiểm tra ở |
+|---|---|---|---|---|---|
+| Xem bài đã duyệt, DN, nhãn, khoa | ✔ | ✔ | ✔ | ✔ | `post_read`, `company_read`, `tag_read`, `faculty_read` |
+| Xem hồ sơ, nhóm, thành viên đang hoạt động | ✔ theo cột (không email liên hệ, SĐT, MSSV, mã tham gia) | ✔ | ✔ | ✔ | GRANT theo cột cho `anon` (B-03) |
+| Xem bài chưa duyệt, lịch sử duyệt | — | người quản lý, phía sở hữu sản phẩm, các bên kết nối | người quản lý, các bên kết nối | ✔ | `post_read`, `review_read` |
+| Sửa hồ sơ của mình | — | ✔ (`save_student_profile`) | ✔ | ✔ | `profile_update` |
+| Tạo / sửa hồ sơ DN | — | — | của mình | — | `company_insert/update`, `tg_company_owner_role` |
+| Tạo nhóm, vào nhóm bằng mã | — | ✔ | — | — | `tg_team_before_insert`, `join_team_by_code` |
+| Sửa nhóm, bật / tắt / xem mã tham gia, mời, thu hồi, xóa thành viên, chuyển trưởng nhóm | — | trưởng nhóm | — | admin: sửa nhóm | `team_update`, `get_team_join_code`, `tg_teammember_before`, `transfer_team_leadership` |
+| Nhận / từ chối lời mời | — | người được mời | — | — | `tg_teammember_before` |
+| Rời nhóm | — | thành viên; trưởng nhóm chuyển quyền trước, trừ khi còn một mình (T-07) | — | — | `tg_teammember_before` |
+| Đăng project / product / paper | — | sản phẩm nhóm: trưởng nhóm (L-25); sản phẩm cá nhân: mọi SV (U-03) | — | — | `tg_post_before_insert`, `tg_item_before` |
+| Đăng bài toán | — | — | có `Company` | — | `create_business_problem`, `tg_problem_before` |
+| Sửa nội dung, ẩn, xóa, gửi duyệt lại | — | người quản lý | người quản lý | RLS cho phép, chưa có action | `post_update`, `review_insert`, `update_post`, `delete_pending_post` |
+| Duyệt, từ chối, gỡ duyệt, duyệt lại | — | — | — | ✔ | `review_post`, `tg_review_before` |
+| Đặt `is_showcase` / `is_featured` | — | — | — | ✔ | `tg_staff_only_flag` |
+| Gửi đề xuất tới bài toán | — | cá nhân, hoặc **chỉ trưởng nhóm** thay nhóm (L-03) | — | — | `tg_cr_before_insert` |
+| Mời SV / nhóm vào bài toán; kết nối thẳng tới sản phẩm | — | — | chủ bài toán; mọi DN với sản phẩm đã duyệt (L-15) | — | `tg_cr_before_insert` |
+| Sửa / rút yêu cầu đang chờ | — | bên gửi (nhóm: trưởng nhóm hiện tại; rút: người gửi hoặc trưởng nhóm) | bên gửi | — | `update_connection_request`, `tg_cr_before_update` |
+| Chấp nhận / từ chối yêu cầu | — | bên nhận: SV cá nhân hoặc trưởng nhóm | bên nhận: DN của kết nối | — | `tg_cr_before_update` |
+| Phê duyệt / từ chối proposal, ghi giải ngân, hoàn thành (chấm sao) | — | — | DN của kết nối | — | `tg_cr_before_update`, `tg_milestone_before`, `complete_connection` |
+| Báo cáo mốc, hoàn tất giai đoạn thực hiện | — | phía SV (trưởng nhóm / SV cá nhân) | — | — | `tg_milestone_before`, `tg_cr_before_update` |
+| Đánh giá DN sau khi hoàn thành | — | phía SV (không bắt buộc) | — | — | `tg_review_conn_before`, `uq_review_side` |
+| Hủy kết nối đang triển khai (kèm biên bản) | — | phía SV | DN | — | `tg_cr_before_update` (L-16) |
+| Xem kết nối, mốc, người tham gia | — | các bên | các bên | ✔ | `cr_read`, `ms_read`, `cp_read` |
+| Tải tệp lên bài / kết nối | — | người quản lý bài; các bên | như SV | — | `att_insert`, `post_files_write`, `conn_files_write` |
+| Tải tệp xuống | tệp công khai của bài đang hiện | tệp của bài xem được; tệp kết nối: các bên | như SV | ✔ | `attachment_link`, policy Storage (B-04) |
+| Báo cáo spam: xem, quét ngay, xử lý | — | — | — | ✔ | `scan_connection_spam`, `list_spam_reports`, `resolve_spam_report` |
+| Sửa `SystemSetting`, `ReasonOption` | — | — | — | admin | `setting_write`, `reason_write` |
+| Nhãn | — | tạo | tạo | GV tạo, sửa; admin thêm xóa | `tag_insert`, `tag_staff_upd`, `tag_admin_del` |
+| Thông báo | — | đọc / đánh dấu đã đọc / xóa của mình | như SV | như SV | `notif_*`; chỉ hệ thống tạo (`app.notify`) |
+
+Khách không ghi được gì: không cấp INSERT / UPDATE / DELETE và không cấp RPC ghi cho `anon`.
+
+### 12.5 Vai trò ở lớp nối (`requireUser` trong `src/server/bridge/actions.ts`, chỉ để báo lỗi sớm)
+
+| Vai trò | Action |
+|---|---|
+| Không cần đăng nhập | `signInAction`, `signOutAction`, `registerAction`, `requestPasswordResetAction`, `recordViewAction` |
+| student | `createProductAction`, `updateProductAction`, `reportProgressAction`, `createGroupAction`, `respondGroupInviteAction`, `teamMemberAction`, `leaveGroupAction`, `joinGroupByCodeAction`, `setGroupJoinCodeAction`, `updateStudentAction` |
+| company | `createProblemAction`, `updateProblemAction`, `approveProposalAction`, `completeConnectionAction`, `updateCompanyAction` |
+| student, company | `deletePostAction`, `setPostHiddenAction`, `resubmitPostAction`, `recordAttachmentAction`, `createConnectionAction`, `withdrawConnectionAction`, `updateConnectionRequestAction`, `acceptConnectionAction`, `rejectConnectionAction`, `cancelConnectionAction` |
+| lecturer, admin | `reviewPostAction`, `scanSpamAction`, `resolveSpamAction` |
+| Mọi người đã đăng nhập | `markNotificationsReadAction` |
+
+`requireUser`: chưa đăng nhập hoặc tài khoản bị khóa → "Vui lòng đăng nhập để tiếp tục"; sai vai trò → "Bạn không có quyền thực hiện thao tác này". (Lớp cũ `src/server/actions/*` dùng `requireRole`: chưa đăng nhập → `/login`, bị khóa → `/`, sai vai trò → `/?error=forbidden`.)
+
+### 12.6 Phân quyền route (`src/constants/roles.ts`, chặn ở `src/proxy.ts`)
+
+| Route | Khách | SV | DN | GV |
+|---|:-:|:-:|:-:|:-:|
+| `/`, `/problems`, `/products` và trang chi tiết | ✓ | ✓ | ✓ | ✓ |
+| `/profiles/*/[id]`, `/groups/[id]`, `/guides/*`, `/privacy`, `/terms` | ✓ | ✓ | ✓ | ✓ |
+| `/login`, `/register/*`, `/forgot-password` | ✓ | → trang chính | → trang chính | → trang chính |
+| `/profiles/student`, `/groups`, `/groups/join`, `/forms/product`, `/manage/student-posts`, `/settings/student` | → login | ✓ | → `/products` | → `/review` |
+| `/profiles/company`, `/forms/problem`, `/manage/company-posts`, `/settings/company` | → login | → `/problems` | ✓ | → `/review` |
+| `/connections` | → login | ✓ | ✓ | → `/review` |
+| `/review` | → login | → `/problems` | → `/products` | ✓ |
+| `/notifications` | → login | ✓ | ✓ | ✓ |
+
+Chưa đăng nhập bị chuyển tới `/login?next=…`; admin đi theo cột GV.
+
+## 13. Vòng đời trạng thái
+
+### 13.1 Tài khoản
+
+- **Quyết định 06/12/2026 (đã làm):** mật khẩu ≥ 8 ký tự (C-01); nhận mọi email (C-02); đăng ký xong **không** giữ đăng nhập, về `/?registered=1` hoặc `/?registered=confirm` (C-03; chế độ dữ liệu mẫu vẫn tự đăng nhập như bản demo); đăng xuất về `/`.
+- **Đăng ký:** `registerAction` → `registerSchema` → `supabase.auth.signUp` kèm metadata (`role`, `full_name`, `faculty_code`, `major`, `cohort`, `phone`, `accepted_terms`, `company_name`, `website`) → trigger `handle_new_user` tạo `Profile` (+ `Company`) → có phiên thì đăng xuất ngay → trình duyệt về trang chủ, trang chủ hiện thông báo (`live-notifications.tsx`).
+- **Xác nhận email / đặt lại mật khẩu:** link trong email → `/auth/confirm` nhận `?token_hash=…&type=…&next=…` (`verifyOtp`) hoặc `?code=…` (mẫu mặc định của Supabase, `exchangeCodeForSession`, S-03) → chuyển tới `next` qua `safeInternalPath`. Link sai / hết hạn → `/login?error=confirm` hoặc `/forgot-password?error=expired`. Link khôi phục trỏ tới `/reset-password`, **trang này chưa có** (L-12).
+- **Đăng nhập:** `signInWithPassword` → vai trò → `next` hoặc `ROLE_HOME`.
+- **Quên mật khẩu:** luôn cùng một câu trả lời; link hiệu lực 15 phút (`otp_expiry = 900` áp dụng cho **mọi** link / mã gửi qua email, kể cả xác nhận đăng ký).
+
+### 13.2 Bài đăng
+
+```
+Tạo bài ─trigger─► PostReview #1 = pending (hết hạn sau review_sla_days)
+pending ─GV/admin duyệt─► approved                        (published_at = lần duyệt đầu, giữ nguyên về sau)
+pending ─GV/admin từ chối (lý do post_rejection + ghi chú + allow_resubmit)─► rejected
+pending ─cron quá hạn─► expired                           (frontend hiện "Bị từ chối", lý do "Quá hạn duyệt")
+approved ─GV gỡ duyệt (bắt buộc lý do)─► rejected ;  rejected / expired ─GV duyệt lại─► approved   (T-01, lượt mới)
+approved / đang ẩn ─người quản lý sửa nội dung─► lượt mới pending, tạm rời danh sách công khai (L-02)
+rejected có allow_resubmit, expired ─gửi duyệt lại (hoặc sửa + "Lưu & gửi duyệt")─► lượt mới pending (lần gửi +1)
+pending, chưa có kết nối ─người quản lý xóa─► xóa hẳn + một dòng PostDeletionLog (B-10)
+```
+
+- `Post.review_status` luôn là bản sao lượt duyệt mới nhất (`tg_review_after`). Lượt đã chốt không sửa được; mỗi bài chỉ 1 lượt đang chờ (`uq_postreview_one_pending`); giữ lịch sử mọi lượt.
+- Sửa bài đang chờ duyệt: giữ nguyên lần gửi. Lần gửi > 1 báo mọi GV đang hoạt động (T-02).
+- Ẩn (`hidden_at`) và xóa mềm (`deleted_at`) độc lập với trạng thái duyệt. Hiện lại bài đã ẩn → công khai ngay, không cần duyệt lại. Bài đã xóa mềm bị đóng băng, không ai sửa được (B-11).
+- Frontend: "Đã ẩn" đọc từ `hidden_at`; `expired` hiện là "Bị từ chối" (L-01, `src/lib/mappers/posts.ts`).
+
+### 13.3 Yêu cầu kết nối
+
+```
+pending ─bên nhận chấp nhận─► in_progress, phase = proposal_review
+   │                              ├─DN từ chối proposal (lý do)─► rejected
+   │                              └─DN phê duyệt─► phase = execution (tạo mốc 25/50/75/100)
+   │                                    └─phía SV báo đủ 4 mốc, bấm "Hoàn tất giai đoạn thực hiện"─► phase = closing
+   │                                          └─DN hoàn thành (complete_connection, bắt buộc 1–5 sao)─► completed
+   │                              in_progress (mọi giai đoạn) ─DN hoặc phía SV hủy: lý do + ghi chú + biên bản─► cancelled
+   ├─bên nhận từ chối (lý do + ghi chú)─► rejected
+   ├─bên gửi rút─► withdrawn ("Đã rút", vẫn nằm trong danh sách)
+   ├─bên gửi sửa─► pending (revision_no + 1, gia hạn phản hồi, báo bên nhận)
+   └─cron, quá expires_at─► expired (frontend hiện như "Đã từ chối", lý do "Hết hạn phản hồi")
+```
+
+- **Chiều:** SV gửi = `team_to_company` (bên nhận: DN); DN gửi = `company_to_team` (bên nhận: SV cá nhân hoặc nhóm). Chiều đặt theo vai trò người gửi. Kết nối theo sản phẩm: `problem_id` rỗng, `item_id` có, chỉ DN gửi; bên nhận là nhóm sở hữu hoặc chính SV đăng sản phẩm cá nhân (`applicant_type = individual`).
+- **Khi chấp nhận:** ghi `started_at`; `expected_end_at` = bắt đầu + `estimated_duration_days` (không có thì `default_project_days` = 70); `phase = proposal_review`; thêm `ConnectionParticipant` (thành viên đang hoạt động của nhóm hoặc SV cá nhân, đại diện DN, GVHD của sản phẩm giới thiệu); `BusinessProblem.solve_status = in_progress` (chỉ kết nối theo bài toán). Mốc tiến độ tạo lúc DN phê duyệt proposal.
+- `completed` → `solve_status = solved`; `cancelled` / `rejected` → `open` (bài toán nhận kết nối lại).
+- Một yêu cầu được chấp nhận thì các yêu cầu khác của cùng bài toán **không** tự bị từ chối; chúng không chấp nhận được nữa (`uq_cr_one_active_per_problem`) và hết hạn theo cron. Yêu cầu đang chờ của bài toán đã bị xóa cũng không chấp nhận được (B-11).
+- Không gia hạn kết nối; không đổi đối tượng của yêu cầu (bài toán, nhóm, người gửi, chiều). Trạng thái cuối (`completed`, `cancelled`, `rejected`, `withdrawn`, `expired`) không đổi được nữa.
+- Mỗi lần đổi trạng thái / giai đoạn có thông báo cho bên liên quan; yêu cầu gửi tới nhóm và thông báo cho phía SV đến **mọi** thành viên đang hoạt động (L-29).
+
+### 13.4 Thành viên nhóm
+
+```
+(trưởng nhóm mời) ─► invited ─người được mời─► active | declined
+                        ├─trưởng nhóm thu hồi─► revoked
+                        └─cron quá hạn─► expired
+active ─tự rời, hoặc trưởng nhóm xóa─► left
+declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
+(chưa có dòng, hoặc trạng thái khác active) ─vào bằng mã tham gia─► active
+```
+
+- Người tạo nhóm tự là trưởng nhóm; mỗi nhóm đúng 1 trưởng nhóm đang hoạt động (`uq_team_one_leader`). Chỉ đổi `member_role` qua `transfer_team_leadership`.
+- Trưởng nhóm phải chuyển quyền trước khi rời, trừ khi chỉ còn một mình: khi đó rời được và **nhóm giải tán** (xóa mềm, tắt mã tham gia, thu hồi lời mời đang chờ). Chặn giải tán khi nhóm còn yêu cầu đang chờ hoặc kết nối đang triển khai (T-07).
+- Chỉ mời được tài khoản SV; lời mời hết hạn sau `team_invite_ttl_days`. Danh sách lời mời của frontend chỉ hiện lời mời đang chờ, chưa hết hạn (L-31; database giữ dòng `declined` để lưu lịch sử và mời lại).
+- Liên kết mời `/groups/join?code=…` tạo theo địa chỉ trang đang chạy (T-08).
+
+### 13.5 Mốc tiến độ
+
+- 4 mốc theo `default_milestones` ([25, 50, 75, 100]) tạo khi DN phê duyệt proposal. Phía SV báo `pending → completed` lần lượt theo `seq` ở giai đoạn `execution`; không mở lại, không sửa cấu trúc mốc (seq, %, tiêu đề).
+- Tiến độ = % lớn nhất đã hoàn tất (view `ConnectionProgress`).
+- DN ghi giải ngân `disbursement_amount_vnd` theo mốc, tổng ≤ kinh phí bài toán; kết nối theo sản phẩm không ghi giải ngân. Chưa có giao diện (D-05).
+
+### 13.6 Việc định kỳ (pg_cron, giờ UTC)
+
+| Job | Lịch | Việc |
+|---|---|---|
+| `uit_expire_overdue` → `app.expire_overdue()` | mỗi 15 phút | Hết hạn lượt duyệt bài, yêu cầu kết nối, lời mời nhóm |
+| `uit_send_reminders` → `app.send_reminders()` | `0 1 * * *` (08:00 giờ VN) | Nhắc kết nối quá hạn dự kiến (mỗi `reminder_interval_days`); nhắc DN khi bài toán còn `problem_deadline_reminder_days` ngày |
+| `uit_scan_connection_spam` → `app.scan_connection_spam()` | mỗi 5 phút | Quét yêu cầu kết nối có dấu hiệu spam (B-08) |
+
+## 14. Quy tắc nghiệp vụ
+
+| # | Quy tắc | Nơi kiểm tra |
+|---|---|---|
+| 1 | Đăng ký chỉ tạo student / company; tự tạo `Profile` (+ `Company` nếu có `company_name`); `contact_email` mặc định = email đăng ký (người đã đăng nhập thấy, khách không thấy) | `handle_new_user` |
+| 2 | 1 tài khoản DN = 1 `Company`; chủ phải có vai trò company | `Company.owner_id` unique, `tg_company_owner_role` |
+| 3 | DN chỉ đăng bài toán; SV chỉ đăng project / product / paper | `tg_post_before_insert` |
+| 4 | Sản phẩm của nhóm: người đăng là trưởng nhóm; tác giả = thành viên đang hoạt động tại thời điểm xem (không ghi `ItemMember`, L-18). Sản phẩm cá nhân (`team_id` null): SV nào cũng đăng, tác giả = người đăng. Không đổi cá nhân ↔ nhóm hay nhóm sở hữu sau khi đăng | `tg_item_before`, `create_portfolio_item` |
+| 5 | Product / paper đứng riêng hoặc thuộc 1 project của cùng nhóm; project không có cha; sản phẩm cá nhân không có cha | `fk_item_parent`, `ck_item_parent_kind`, `ck_item_parent_team` |
+| 6 | GVHD gắn được cho cả project / product / paper và phải là lecturer (L-26); `paper_application` chỉ cho paper; `project_form` chỉ cho project | `ck_item_*`, `tg_item_before` |
+| 7 | Bài toán thuộc công ty của người đăng; hạn **từ hôm nay trở đi** (giờ VN); quy mô min ≤ max (mặc định 3–5) | `tg_problem_before`, `ck_team_size` |
+| 8 | Nhãn đúng nhóm: bài đăng (field, skill, programming_language, technology); hồ sơ SV (skill, programming_language, technology, foreign_language); DN (field, technology, solution, industry) | `tg_check_tag_kind` |
+| 9 | Kết nối theo bài toán: bài đã duyệt, không ẩn / xóa, còn hạn, `solve_status = open`. Theo sản phẩm: sản phẩm đã duyệt, đang hiện, chưa xóa; mỗi DN chỉ 1 yêu cầu đang chờ / đang thực hiện với cùng sản phẩm | `tg_cr_before_insert`, `uq_cr_product_open` |
+| 10 | **Không** giới hạn số đề xuất đang chờ (đã bỏ `max_pending_applications`); thay bằng quét spam: ≥ `spam_max_requests` (5) yêu cầu trong `spam_window_minutes` (10) phút → `SpamReport`, báo admin; xác nhận spam = cảnh báo người gửi, không khóa tài khoản | `app.scan_connection_spam` (B-08) |
+| 11 | Mỗi nhóm / mỗi SV chỉ 1 yêu cầu đang chờ cho cùng bài toán | `uq_cr_one_pending_per_team`, `uq_cr_one_pending_per_person` |
+| 12 | Mỗi bài toán chỉ 1 kết nối đang thực hiện | `uq_cr_one_active_per_problem` |
+| 13 | Mỗi SV chỉ tham gia 1 kết nối đang thực hiện | `tg_participant_check` |
+| 14 | Sản phẩm giới thiệu kèm đề xuất cá nhân phải là sản phẩm của nhóm mình hoặc sản phẩm cá nhân của chính mình | `tg_cr_before_insert` |
+| 15 | DN gửi phải có thư ngỏ ≥ 10 ký tự (kết nối sản phẩm: frontend tự sinh từ tóm tắt, DN sửa được) | `ck_cr_message` |
+| 16 | Từ chối yêu cầu / từ chối proposal / hủy kết nối / từ chối bài bắt buộc lý do đúng ngữ cảnh (`ReasonOption.reason_context`) + ghi chú | `ck_cr_reason`, `ck_review_reject`, trigger |
+| 17 | Hoàn thành: kết nối ở giai đoạn `closing` (đủ 4 mốc); bắt buộc đánh giá 1–5 sao của DN, kiểm tra ở cuối giao dịch; tên sản phẩm bàn giao không bắt buộc | `complete_connection`, constraint trigger (L-05) |
+| 18 | Tổng giải ngân các mốc ≤ kinh phí bài toán | `tg_milestone_before` |
+| 19 | Hủy kết nối đang triển khai phải có `Attachment` loại `termination_agreement` | `tg_cr_before_update` (L-16) |
+| 20 | Tệp: MIME thuộc `attachment_allowed_mime`; dung lượng ≤ hạn mức theo loại; thuộc đúng 1 bài hoặc 1 kết nối; là tệp **hoặc** liên kết; đường dẫn nằm trong thư mục của đúng bài / kết nối | `tg_attachment_before`, `ck_att_*`, service |
+| 21 | Thời hạn phản hồi kết nối thuộc `connection_ttl_options_days` (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
+| 22 | Đánh giá kết nối chỉ khi đã hoàn thành, mỗi bên 1 lần; phía DN bắt buộc (qua `complete_connection`), phía SV tùy chọn | `tg_review_conn_before`, `uq_review_side` |
+| 23 | Người dùng chỉ đổi được `read_at` của thông báo | `tg_notification_guard` |
+| 24 | Tên nhóm không trùng (không phân biệt hoa thường, có / không dấu) | `uq_team_name_active` |
+| 25 | Người cuối cùng rời nhóm thì nhóm giải tán; chặn khi còn yêu cầu đang chờ / kết nối đang triển khai | `tg_teammember_before`, `tg_team_dissolve` (T-07) |
+| 26 | `Post.search_owner` chỉ hệ thống ghi | `tg_post_owner_lock` (U-07) |
+
+## 15. Tham số hệ thống (`SystemSetting`)
+
+Đọc trong SQL bằng `app.setting_int(key, mặc_định)` / `app.setting_json(key)`; trong TypeScript qua `src/lib/queries/catalog.ts` (`getConnectionTtlOptions`, `getAttachmentLimits`). Giá trị dự phòng trong code (`DEFAULT_POST_MAX_MB`, `DEFAULT_CONNECTION_MAX_MB`, `[3, 7, 14, 30]`) phải khớp bảng. Chỉ admin sửa được; giá trị mới có hiệu lực ngay, **trừ** hạn mức của bucket Storage (chỉ đọc một lần lúc migration tạo bucket: muốn đổi phải sửa `SystemSetting` **và** thêm migration cập nhật `storage.buckets.file_size_limit`, `allowed_mime_types`).
+
+| Khóa | Mặc định | Dùng cho |
+|---|---|---|
+| `review_sla_days` | 7 | Hạn GV duyệt một lượt gửi |
+| `team_invite_ttl_days` | 7 | Hạn lời mời vào nhóm |
+| `connection_ttl_options_days` | [3, 7, 14, 30] | Các lựa chọn thời hạn phản hồi yêu cầu kết nối |
+| `connection_default_ttl_days` | 7 | Thời hạn phản hồi mặc định |
+| `default_milestones` | [25, 50, 75, 100] | Mốc tạo khi DN phê duyệt proposal (giai đoạn 1 là [50, 75, 100]) |
+| `default_project_days` | 70 | Hạn dự kiến khi bài toán không ghi thời lượng |
+| `reminder_interval_days` | 7 | Chu kỳ nhắc kết nối quá hạn |
+| `problem_deadline_reminder_days` | 7 | Nhắc DN trước hạn bài toán |
+| `post_attachment_max_mb` | 10 | Dung lượng tệp bài đăng |
+| `connection_attachment_max_mb` | 20 | Dung lượng tệp kết nối |
+| `attachment_allowed_mime` | PDF, JPG, PNG, DOCX, XLSX, PPTX, ZIP | Loại tệp được phép (trigger + bucket) |
+| `avatar_max_mb` | 1 | Ảnh đại diện / logo (bucket `avatars`) |
+| `spam_window_minutes` | 10 | Cửa sổ thời gian khi quét spam |
+| `spam_max_requests` | 5 | Số yêu cầu trong cửa sổ để bị coi là spam |
+| `terms_version`, `privacy_version` | "1.0" | Phiên bản điều khoản người dùng đã đồng ý |
+
+Đã xóa: `max_pending_applications` (B-08).
+
+## 16. Dữ liệu, tìm kiếm, tệp, thông báo, thời gian
+
+**Dữ liệu**
+- Xóa mềm: `Post.deleted_at`, `StudentTeam.deleted_at`. Không xóa cứng bài (trừ bài chờ duyệt chưa có kết nối, B-10), nhóm, kết nối. Rút yêu cầu = trạng thái `withdrawn`, không xóa dòng.
+- `updated_at` do `tg_set_updated_at` cập nhật (bỏ qua thay đổi chỉ ở `view_count`, `search_tsv`, `search_owner`).
+- Danh mục khởi tạo trong migration: 7 khoa, 14 lý do, 24 nhãn, các khóa `SystemSetting`; bổ sung bằng `on conflict do nothing`.
+- `PostDeletionLog` (chỉ chủ đọc, không ai sửa): lịch sử bài chờ duyệt đã xóa hẳn. `SpamReport`: chỉ GV / admin đọc, cập nhật.
+
+**Tìm kiếm**
+- `Post.search_tsv` là cột sinh `to_tsvector('simple', app.f_unaccent(title || ' ' || summary || ' ' || search_owner))`, index GIN `ix_post_search`.
+- `search_owner` = tên chủ bài (U-07): bài toán → tên DN; sản phẩm của nhóm → tên nhóm + họ tên thành viên đang hoạt động (tài khoản còn `is_active`); sản phẩm cá nhân → họ tên người đăng (nếu tài khoản còn hoạt động). Trigger tính lại khi đổi tên DN / nhóm / SV, khóa / mở tài khoản, vào / rời nhóm; không đổi `updated_at`. Hàm: `app.post_owner_texts(uuid[])`, `app.refresh_post_owner(uuid[])` (chỉ cập nhật dòng thay đổi).
+- Frontend: `normalizeKeyword()` (bỏ dấu, ký tự đặc biệt) → `textSearch('search_tsv', …, { type: 'plain', config: 'simple' })`: mọi từ phải khớp **nguyên từ**, chưa tìm theo tiền tố (D-03). Trang Duyệt bài dùng chung cột này. Chế độ dữ liệu mẫu (`src/api/problems.ts`, `products.ts`) khớp tiêu đề, tóm tắt, tên DN / nhóm / tác giả.
+- Lọc nhiều nhãn: bài có **ít nhất một** nhãn đã chọn.
+
+**Tệp**
+- Bucket private `post-attachments` (10 MB), `connection-attachments` (20 MB); bucket công khai `avatars` (1 MB, JPG / PNG / WEBP, mỗi người chỉ ghi vào `{user_id}/`).
+- Policy Storage kiểm quyền theo thư mục đầu tiên (`app.path_uuid`), cùng quy tắc với bảng `Attachment`; service kiểm tra đường dẫn bắt đầu bằng `{id cha}/`.
+- Tải lên: trình duyệt tải thẳng lên Storage (tránh giới hạn kích thước body của Server Action) rồi gọi `recordAttachmentAction`.
+- Tải xuống: `/attachments/[id]` → RPC `attachment_link` kiểm quyền → signed URL **60 giây** tạo bằng phiên người xem (policy Storage kiểm lại). Khách gặp tệp không công khai → `/login?next=<trang bài>`. Khách đọc được dòng `Attachment` của bài xem được (tên, loại, dung lượng, `is_public`), không có `storage_path`, `external_url`.
+- Xóa hẳn bài chờ duyệt thì service xóa luôn tệp trên Storage (Storage không tự xóa theo database).
+
+**Thông báo**
+- Bảng `Notification` vừa là chuông trong web vừa là hàng đợi email (`email_status`; **chưa có bộ gửi email**, D-06). Chỉ tạo qua `app.notify()`; chống gửi trùng bằng `(recipient_id, type, dedupe_key)`, vd `milestone_50`, `deadline_<ngày>`.
+- `category` tự suy từ `type`: `review`, `connection`, `group` (đổi tên từ `team`), `system` (gồm `problem_deadline_approaching`).
+- `link_path` do `app.notification_link` tính khi tạo (bỏ qua đường dẫn trigger truyền vào); frontend dùng làm `href`:
+
+| Loại thông báo | Đường dẫn |
+|---|---|
+| `connection_*` | `/connections?open=<connection_id>`: mở thẳng popup (U-01). Thêm `&tab=progress` (chấp nhận, duyệt proposal, cập nhật tiến độ, hoàn tất thực hiện, nhắc quá hạn) hoặc `&tab=description` (từ chối, hủy, từ chối proposal, sửa thông tin, hoàn thành); loại khác mở tab mặc định |
+| `review_approved`, `review_rejected`, `review_expired` | `/problems/<post_id>` hoặc `/products/<post_id>` (U-02); bài đã xóa hẳn: giữ đường dẫn truyền vào |
+| `review_submitted`, `review_resubmitted` | `/review?highlight=<post_id>` (trang chưa đọc `highlight`) |
+| `problem_deadline_approaching` | `/problems/<post_id>` |
+| `team_invitation_received` | `/groups?tab=invites` |
+| `team_*` khác | `/groups?open=<team_id>` (trang chưa đọc `open`) |
+
+- Ô vuông bên trái thông báo (`toNotification`, `src/lib/mappers/connections.ts`): `OK` success (`review_approved`, `connection_proposal_approved`, `connection_execution_done`); `TC` danger (`review_rejected`, `connection_rejected`, `connection_proposal_rejected`, `connection_cancelled`, `connection_expired`); `CD` warning (`review_expired`, `review_submitted`, `review_resubmitted`, `problem_deadline_approaching`, `connection_overdue_reminder`); `KN` info (`connection_received`, `connection_accepted`, `connection_withdrawn`, `connection_progress`, `connection_updated`); `HT` success (`connection_completed`); `NH` info (`team_*`); loại khác `HT` neutral.
+- Realtime (`realtime-notifications.tsx`): kênh `postgres_changes` (INSERT trên `Notification`, lọc `recipient_id`; RLS vẫn áp dụng) → thông báo nổi + `refresh()` (tải lại dữ liệu của tôi, cập nhật số chưa đọc). Chưa có bước đếm lại khi mất kết nối Realtime rồi quay lại tab (D-12).
+
+**Thời gian**
+- Lưu UTC, database giữ múi giờ UTC. "Hôm nay": SQL `app.today_vn()` = `(now() at time zone 'Asia/Ho_Chi_Minh')::date`; ứng dụng `src/lib/time.ts`; hiển thị `formatDate` / `formatDateTime` theo `Asia/Ho_Chi_Minh` bất kể máy người dùng ở múi giờ nào.
+- Ngày (`deadline_on`) trao đổi dạng `YYYY-MM-DD` theo lịch VN; thời điểm (`timestamptz`) dạng ISO có múi giờ. Lịch cron viết theo UTC, ghi giờ VN bên cạnh.
+
+## 17. Hợp đồng ghi dữ liệu
+
+Frontend không ghi thẳng: `src/api/*.ts` → `src/server/bridge/actions.ts` → `src/lib/services/*`, chạy bằng **phiên của người dùng**. Ngoại lệ duy nhất: tải tệp lên Storage. `create_*` và `update_post` là SECURITY INVOKER: chỉ gom nhiều INSERT / UPDATE vào một giao dịch, RLS + trigger áp dụng như ghi từng bảng.
+
+**Bài đăng**
+
+| Thao tác | Lệnh | Ai / điều kiện |
+|---|---|---|
+| Tạo project / product / paper | `rpc('create_portfolio_item', { p })`: `post_type`, `team_id`, `parent_id`, `title`, `summary`, `description`, `advisor_id`, `links`, `tag_names{fields,techs}`, `highlights` | Có `team_id`: trưởng nhóm. Không gửi `team_id` (hoặc rỗng): sản phẩm cá nhân, không có `parent_id` |
+| Tạo bài toán | `rpc('create_business_problem', { p })`: `title`, `summary`, `description`, `collaboration_type` (enum), `deadline_on`, `team_size_min/max`, `tag_names`, `requirements`, `deliverables`, `benefits` | DN có `Company` |
+| Sửa nội dung | `rpc('update_post', { p_post, p })`; `p.resubmit = true` = "Lưu & gửi duyệt" | Người quản lý bài; quy tắc lượt duyệt ở mục 13.2 |
+| Gửi duyệt lại | INSERT `PostReview (post_id, submitted_by)` | Người quản lý bài; trigger đánh số lần gửi, chặn khi bài đang chờ / đã duyệt / bị từ chối không cho gửi lại / đã xóa |
+| Duyệt / từ chối / gỡ duyệt / duyệt lại | `rpc('review_post', { p_post, p_decision: 'approve' \| 'reject', p_reason_option_id, p_reason_note, p_allow_resubmit })` | GV, admin. Từ chối (kể cả gỡ duyệt) bắt buộc lý do `post_rejection` + ghi chú |
+| Ẩn / hiện | UPDATE `Post.hidden_at` | Người quản lý bài |
+| Xóa | Bài chờ duyệt, chưa có kết nối: `rpc('delete_pending_post', { p_post })` (xóa hẳn, ghi `PostDeletionLog`, trả danh sách `storage_path` để service xóa tệp). Bài khác: UPDATE `Post.deleted_at` | Người quản lý bài |
+| Lượt xem | `rpc('increment_post_view', { p_post })` | Ai cũng được (bài công khai) |
+
+**Nhóm**
+
+| Thao tác | Lệnh | Ai |
+|---|---|---|
+| Tạo nhóm | INSERT `StudentTeam (name, description, team_type, created_by)` | SV (trigger thêm người tạo làm trưởng nhóm) |
+| Mời / mời lại | INSERT `TeamMember (team_id, profile_id, membership_status='invited', invited_by)`; người đã từ chối / hết hạn / rời: UPDATE `membership_status='invited'` | Trưởng nhóm; chỉ mời SV |
+| Nhận / từ chối lời mời | UPDATE `membership_status` = `active` / `declined` | Người được mời, khi lời mời còn hạn |
+| Thu hồi lời mời / xóa thành viên | UPDATE `membership_status` = `revoked` / `left` | Trưởng nhóm |
+| Rời nhóm | UPDATE `membership_status='left'` | Thành viên (mục 13.4) |
+| Chuyển trưởng nhóm | `rpc('transfer_team_leadership', { p_team, p_new_leader })` | Trưởng nhóm |
+| Mã tham gia | Bật / tắt: UPDATE `StudentTeam.join_code`; xem: `rpc('get_team_join_code', { p_team })`; vào nhóm: `rpc('join_team_by_code', { p_code })` | Trưởng nhóm / SV |
+| Tìm sinh viên | `rpc('search_students', { p_query, p_limit })`: tên có / không dấu, đúng MSSV, hoặc đúng email đăng nhập (không phân biệt hoa thường); không trả email (L-30) | SV |
+
+**Hồ sơ**
+
+| Thao tác | Lệnh | Ai |
+|---|---|---|
+| Hồ sơ SV + kỹ năng + kinh nghiệm + thành tích | `rpc('save_student_profile', { p })`: một giao dịch; phần nào không gửi thì giữ nguyên (T-04) | Chính SV |
+| Hồ sơ DN | INSERT / UPDATE `Company` | Chủ DN |
+| Ảnh đại diện / logo | Tải lên bucket `avatars` tại `{user_id}/…` (≤ 1 MB, JPG / PNG / WEBP) rồi lưu URL | Chính người dùng (giao diện chưa có nút, T-05) |
+
+**Kết nối** ("phía SV" = SV của kết nối cá nhân, hoặc trưởng nhóm hiện tại với kết nối nhóm)
+
+| Thao tác | Lệnh | Ai / điều kiện |
+|---|---|---|
+| Gửi / mời | INSERT `ConnectionRequest` (`id` sinh sẵn, `problem_id` hoặc `item_id`, `applicant_type`, `team_id` hoặc `applicant_id`, `direction`, `requested_by`, `message`, `context_goal`, `technical_proposal`, `resources_support`, `expires_at`) | Mục 12.4, 14. Kết nối tới sản phẩm cá nhân: trigger đặt `applicant_type = individual`, `applicant_id` = người đăng |
+| Sửa yêu cầu đang chờ | `rpc('update_connection_request', { p_id, p })`: tăng `revision_no`, gia hạn phản hồi, báo bên nhận (loại `connection_updated`) | Bên gửi |
+| Chấp nhận / từ chối | UPDATE `status` = `in_progress` (→ `proposal_review`) / `rejected` + `reason_option_id`, `reason_note` (lý do `connection_rejection`) | Bên nhận |
+| Rút | UPDATE `status='withdrawn'` | Bên gửi, khi đang chờ |
+| Phê duyệt / từ chối proposal | UPDATE `phase='execution'` (tạo 4 mốc) / `status='rejected'` + lý do | DN |
+| Báo cáo mốc | UPDATE `ConnectionMilestone.status='completed'`, lần lượt theo thứ tự | Phía SV |
+| Hoàn tất giai đoạn thực hiện | UPDATE `phase='closing'` khi đủ 4 mốc | Phía SV |
+| Giải ngân theo mốc | UPDATE `ConnectionMilestone.disbursement_amount_vnd` | DN (không với kết nối theo sản phẩm) |
+| Hoàn thành | `rpc('complete_connection', { p_id, p_rating, p_comment, p_deliverable_name, p_outcome_summary })`: trạng thái + đánh giá trong một giao dịch | DN, ở giai đoạn `closing` |
+| Đánh giá DN | INSERT `ConnectionReview (reviewer_side='team')` | Phía SV, sau khi hoàn thành |
+| Hủy | UPDATE `status='cancelled'` + lý do `connection_cancellation` + ghi chú; **phải có** tệp `termination_agreement` | DN hoặc phía SV, khi đang triển khai |
+
+**Tệp, thông báo, spam, đăng nhập**
+
+| Thao tác | Lệnh | Ai |
+|---|---|---|
+| Tải tệp lên | Trình duyệt tải vào `post-attachments` / `connection-attachments` tại `{post_id hoặc connection_id}/{uuid}-{tên tệp}`, rồi Server Action INSERT `Attachment` (trigger kiểm MIME + dung lượng) | Người quản lý bài / các bên của kết nối |
+| Tải tệp xuống | `rpc('attachment_link', { p_id })` rồi signed URL 60 giây (mục 16) | Mục 12.4 |
+| Xóa tệp trong Storage | `storage.remove` | Chỉ người đã tải tệp lên |
+| Đánh dấu đã đọc | UPDATE `Notification.read_at` | Người nhận |
+| Quét spam ngay / danh sách / xử lý | `rpc('scan_connection_spam')`, `rpc('list_spam_reports', { p_status })`, `rpc('resolve_spam_report', { p_id, p_status: 'dismissed' \| 'confirmed', p_note })` | GV, admin |
+| Claim vai trò | `public.custom_access_token_hook` gắn `user_role` vào JWT; Supabase Auth gọi bằng role `supabase_auth_admin`, được cấp quyền đọc cột `id, role, is_active` của `Profile` và USAGE trên schema `extensions` (S-01) | Supabase Auth |
+
+Views (`security_invoker`, theo RLS của người xem): `"ModerationQueue"` (tên chủ bài = tên SV với sản phẩm cá nhân), `"ConnectionDashboard"` (nối LEFT với bài toán; tiêu đề = tên bài toán hoặc tên sản phẩm), `"FieldInterest"`, `"ConnectionProgress"`.
+
+## 18. UCAI
+
+- Trợ lý AI viết **Mô tả tóm tắt** trong form đăng bài toán và đăng sản phẩm. Giao diện: `src/features/management/components/ucai-summary-field.tsx` (lớp mờ "UCAI đang tóm tắt", xóa nội dung cũ, chữ chạy ra dần, nút "Tóm tắt lại"). API: `src/app/api/ai/summarize/route.ts`, giữ trong Next.js.
+- **Hợp đồng (giữ nguyên để frontend không phải sửa):** `POST /api/ai/summarize`, JSON `{ "text": "<mô tả đầy đủ>", "kind": "problem" | "product" }`.
+  - Thành công: `200`, `text/plain; charset=utf-8`, **stream** từng đoạn chữ (không bọc JSON, không SSE).
+  - `400` dữ liệu sai hoặc `text` < 20 ký tự; `401` chưa đăng nhập; `403` không phải SV / DN; `429` vượt giới hạn gọi hoặc nhà cung cấp quá tải; `5xx` lỗi khác. Lỗi luôn là JSON `{ "error": "<câu tiếng Việt ngắn>" }`, frontend hiện nguyên câu.
+- Nội dung: 1 câu tiếng Việt, tối đa khoảng 160 ký tự, không xuống dòng, không dấu ngoặc kép (`SYSTEM_PROMPT` trong `route.ts`).
+- Nhà cung cấp: chuẩn OpenAI-compatible chat completions; `AI_BASE_URL` mặc định trỏ tới Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`); có `AI_API_KEY` thì bắt buộc `AI_MODEL`. Chưa có `AI_API_KEY` → chạy giả lập (câu đầu của mô tả). Header `X-UCAI-Mode: mock` (giả lập) hoặc `ai`.
+- **Bảo vệ (T-06):** có Supabase thì bắt buộc phiên SV / DN (chế độ dữ liệu mẫu không kiểm tra); tối đa 20 lần / 10 phút mỗi người; đầu vào cắt ở 6000 ký tự; gọi nhà cung cấp tối đa 20 giây; khóa chỉ nằm ở server. Bộ đếm nằm trong bộ nhớ một tiến trình (D-07).
+- Thử nhanh (chế độ dữ liệu mẫu; có Supabase thì cần cookie phiên SV / DN):
+
+```bash
+curl -k -N -X POST https://localhost:3000/api/ai/summarize -H "Content-Type: application/json" \
+  -d '{"text":"Doanh nghiệp cần một hệ thống gợi ý sản phẩm dựa trên lịch sử mua hàng và hành vi xem.","kind":"problem"}'
+```
+
+- Tùy chọn sau này: ghi log số lần gọi / chi phí. Nếu chuyển sang API riêng của backend (cách 1 trong tài liệu UCAI cũ): làm endpoint đúng hợp đồng trên, đổi đường dẫn trong `streamSummary()` của `ucai-summary-field.tsx` (khác domain thì bật CORS và gửi kèm phiên), rồi xóa `route.ts` và 3 biến `AI_*` khỏi `.env.example`.

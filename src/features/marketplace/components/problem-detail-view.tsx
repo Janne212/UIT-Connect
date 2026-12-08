@@ -79,23 +79,22 @@ export default function ProblemDetailView({ id }: { id: string }) {
       </LinkButton>
     )
   } else if (can(session.role, 'connectToProblem')) {
-    action =
-      state === 'expired' ? (
-        <Button fullWidth disabled>
-          Đã hết hạn
-        </Button>
-      ) : existing ? (
-        <Link
-          href="/connections"
-          className="flex h-11 w-full items-center justify-center rounded-control bg-brand-soft text-body font-semibold text-brand"
-        >
-          Đã gửi kết nối · Xem tiến trình
-        </Link>
-      ) : (
-        <Button variant="accent" fullWidth onClick={() => setConnectOpen(true)} className="font-semibold">
-          Tạo kết nối bài toán
-        </Button>
-      )
+    action = existing ? (
+      <Link
+        href={`/connections?open=${existing.id}`}
+        className="flex h-11 w-full items-center justify-center rounded-control bg-brand-soft text-body font-semibold text-brand"
+      >
+        Đã gửi kết nối · Xem tiến trình
+      </Link>
+    ) : state === 'expired' ? (
+      <Button fullWidth disabled>
+        Đã hết hạn
+      </Button>
+    ) : (
+      <Button variant="accent" fullWidth onClick={() => setConnectOpen(true)} className="font-semibold">
+        Tạo kết nối bài toán
+      </Button>
+    )
   } else {
     action = (
       <p className="rounded-control bg-surface px-3 py-2.5 text-center text-caption text-text-3">

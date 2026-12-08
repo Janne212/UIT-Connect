@@ -8,10 +8,12 @@ import { requireRole } from '@/lib/auth/session';
 import { zodErrorState } from '@/lib/errors';
 import { formToObject } from '@/lib/validation/form';
 import {
-  attachmentRecordSchema, createConnectionSchema, endConnectionSchema, milestoneSchema, respondConnectionSchema,
+  attachmentRecordSchema, connectionRefSchema, createConnectionSchema, disbursementSchema, endConnectionSchema,
+  proposalDecisionSchema, respondConnectionSchema, updateConnectionRequestSchema,
 } from '@/lib/validation/schemas';
 import {
-  completeMilestone, createConnectionRequest, endConnection, recordAttachment, respondConnection, withdrawConnection,
+  createConnectionRequest, decideProposal, endConnection, recordAttachment, recordDisbursement, reportProgress,
+  respondConnection, updateConnectionRequest, withdrawConnection,
 } from '@/lib/services/connections';
 import type { ActionState } from '@/types/backend';
 
@@ -63,12 +65,42 @@ export async function withdrawConnectionAction(id: string, _prev: ActionState, _
   return res;
 }
 
-// Doanh nghiệp xác nhận mốc tiến độ
-export async function completeMilestoneAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
-  await requireRole('company');
-  const parsed = milestoneSchema.safeParse(formToObject(formData));
+// L-06: bên gửi sửa nội dung yêu cầu đang chờ
+export async function updateConnectionRequestAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole('student', 'company');
+  const parsed = updateConnectionRequestSchema.safeParse(formToObject(formData));
   if (!parsed.success) return zodErrorState(parsed.error);
-  const res = await completeMilestone(await createClient(), parsed.data);
+  const res = await updateConnectionRequest(await createClient(), parsed.data);
+  if (res?.ok) refresh(parsed.data.id);
+  return res;
+}
+
+// L-04 giai đoạn 1: doanh nghiệp phê duyệt / từ chối proposal
+export async function decideProposalAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole('company');
+  const parsed = proposalDecisionSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrorState(parsed.error);
+  const res = await decideProposal(await createClient(), parsed.data);
+  if (res?.ok) refresh(parsed.data.id);
+  return res;
+}
+
+// L-04 giai đoạn 2: trưởng nhóm / sinh viên cá nhân báo cáo mốc kế tiếp (25/50/75/100%)
+export async function reportProgressAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole('student');
+  const parsed = connectionRefSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrorState(parsed.error);
+  const res = await reportProgress(await createClient(), parsed.data.id);
+  if (res?.ok) refresh(parsed.data.id);
+  return res;
+}
+
+// Doanh nghiệp ghi giải ngân theo mốc
+export async function recordDisbursementAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  await requireRole('company');
+  const parsed = disbursementSchema.safeParse(formToObject(formData));
+  if (!parsed.success) return zodErrorState(parsed.error);
+  const res = await recordDisbursement(await createClient(), parsed.data);
   if (res?.ok) refresh(parsed.data.connectionId);
   return res;
 }

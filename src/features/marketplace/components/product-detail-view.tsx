@@ -65,8 +65,17 @@ export default function ProductDetailView({ id }: { id: string }) {
     )
   }
 
-  const group = getGroupSync(product.groupId)
-  const groupName = group?.name ?? 'Nhóm sinh viên'
+  // U-03: sản phẩm cá nhân (không thuộc nhóm) -> chủ sản phẩm là chính sinh viên đăng
+  const personal = !product.groupId
+  const group = personal ? null : getGroupSync(product.groupId)
+  const ownerName = personal
+    ? (getStudentSync(product.authorIds[0])?.name ?? 'Sinh viên')
+    : (group?.name ?? 'Nhóm sinh viên')
+  const ownerHref = personal
+    ? `/profiles/student/${product.authorIds[0]}`
+    : group
+      ? `/groups/${group.id}`
+      : undefined
   const leaderId = group?.members.find((m) => m.role === 'leader')?.studentId
   const proposals = read().connections.filter((c) => c.productId === product.id && c.status !== 'withdrawn')
   const existing = session ? findOpenConnectionSync(session, { productId: product.id }) : null
@@ -101,7 +110,7 @@ export default function ProductDetailView({ id }: { id: string }) {
   } else if (can(session.role, 'connectToProduct')) {
     action = existing ? (
       <Link
-        href="/connections"
+        href={`/connections?open=${existing.id}`}
         className="flex h-11 w-full items-center justify-center rounded-control bg-brand-soft text-body font-semibold text-brand"
       >
         Đã gửi kết nối · Xem tiến trình
@@ -120,16 +129,14 @@ export default function ProductDetailView({ id }: { id: string }) {
   }
 
   const authors = [
-    {
-      name: groupName,
-      initials: getInitials(groupName.replace(/^Nhóm\s+/i, '')),
-      href: group ? `/groups/${group.id}` : undefined,
-    },
+    ...(personal
+      ? []
+      : [{ name: ownerName, initials: getInitials(ownerName.replace(/^Nhóm\s+/i, '')), href: ownerHref }]),
     ...product.authorIds.map((sid) => {
       const s = getStudentSync(sid)
       return {
         name: s?.name ?? sid,
-        role: sid === leaderId ? 'Trưởng nhóm' : undefined,
+        role: personal ? 'Sản phẩm cá nhân' : sid === leaderId ? 'Trưởng nhóm' : undefined,
         href: `/profiles/student/${sid}`,
         tone: sid === leaderId ? ('success' as const) : ('neutral' as const),
       }
@@ -146,8 +153,8 @@ export default function ProductDetailView({ id }: { id: string }) {
         badge={PRODUCT_KIND_LABEL[product.kind].toUpperCase()}
         coverUrl={product.coverUrl}
         views={product.views}
-        author={groupName}
-        authorHref={group ? `/groups/${group.id}` : undefined}
+        author={ownerName}
+        authorHref={ownerHref}
         date={formatDate(product.postedAt)}
         tags={product.tech}
       />
@@ -216,7 +223,7 @@ export default function ProductDetailView({ id }: { id: string }) {
             details={[
               { label: 'Hình thức', value: product.collaboration },
               { label: 'Thời gian', value: product.timeline || '—' },
-              { label: 'Quy mô nhóm', value: product.teamSize },
+              { label: 'Quy mô nhóm', value: personal ? 'Cá nhân' : product.teamSize },
             ]}
             action={action}
             count={proposals.length}
@@ -249,7 +256,7 @@ export default function ProductDetailView({ id }: { id: string }) {
         loading={connect.pending}
         tone="accent"
         title="Tạo kết nối sản phẩm"
-        message={`Gửi yêu cầu kết nối tới ${groupName} cho sản phẩm “${product.title}”?`}
+        message={`Gửi yêu cầu kết nối tới ${ownerName} cho sản phẩm “${product.title}”?`}
         confirmLabel="Gửi yêu cầu"
       />
     </PageContainer>
