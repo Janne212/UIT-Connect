@@ -12,9 +12,10 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 export const POST_TYPE_LABEL: Record<PostType, string> = {
   business_problem: 'Bài toán',
-  project: 'Project',
-  product: 'Product',
-  paper: 'Paper',
+  // U-15: tên tiếng Việt (giống src/constants/options.ts)
+  project: 'Dự án',
+  product: 'Sản phẩm',
+  paper: 'Bài báo',
 };
 
 // Trạng thái duyệt bài đăng (bảng theo dõi publish: chờ duyệt / hết hạn / bị từ chối / đã đăng)

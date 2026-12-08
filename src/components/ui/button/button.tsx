@@ -17,13 +17,13 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variants: Record<ButtonVariant, string> = {
-  primary: 'bg-brand text-white hover:bg-brand-hover active:bg-brand-active disabled:hover:bg-line-2',
-  accent: 'bg-accent text-ink font-bold hover:bg-accent-hover active:brightness-95 disabled:hover:bg-line-2',
+  primary: 'bg-brand text-on-brand hover:bg-brand-hover active:bg-brand-active disabled:hover:bg-line-2',
+  accent: 'bg-accent text-on-accent font-bold hover:bg-accent-hover active:brightness-95 disabled:hover:bg-line-2',
   outline:
     'border border-brand bg-white text-brand hover:bg-brand-softer active:bg-brand-soft disabled:hover:bg-line-2',
   secondary:
     'border border-line bg-white text-ink hover:border-line-strong hover:bg-surface active:bg-line-2',
-  danger: 'bg-danger-strong text-white hover:bg-danger active:brightness-90 disabled:hover:bg-line-2',
+  danger: 'bg-danger-strong text-on-brand hover:bg-danger active:brightness-90 disabled:hover:bg-line-2',
   'danger-outline':
     'border border-danger-strong bg-white text-danger-strong hover:bg-danger-soft active:brightness-95',
   ghost: 'bg-transparent text-brand hover:bg-brand-softer active:bg-brand-soft disabled:hover:bg-transparent',

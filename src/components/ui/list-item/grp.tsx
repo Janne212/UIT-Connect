@@ -13,7 +13,7 @@ export default function GroupListItem({ name, description, isLeader, onOpen }: G
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full flex-col items-start gap-1 border-b border-line-2 px-5 py-4 text-left transition-colors last:border-0 hover:bg-brand-softer/60"
+      className="flex w-full animate-fade-in flex-col items-start gap-1 border-b border-line-2 px-5 py-4 text-left transition-colors last:border-0 hover:bg-brand-softer/60"
     >
       <span className="flex flex-wrap items-center gap-2">
         <span className="font-heading text-subtitle font-bold text-ink">{name}</span>

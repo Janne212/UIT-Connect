@@ -37,8 +37,10 @@ const toneIcon = {
 const MAX = 4
 
 /**
- * Thông báo nổi ở góc trên bên phải: chào mừng khi đăng nhập, thông báo mới,
+ * Thông báo nổi ở góc DƯỚI bên phải (U-12, trước ở góc trên che header): chào mừng khi đăng nhập, thông báo mới,
  * kết quả thao tác (đã gửi, đã lưu...) và lỗi. Tự tắt sau ~4,5 giây, có nút X để tắt sớm.
+ * Mọi thông báo cùng một chiều rộng và cùng cách căn (biểu tượng 36px + chữ căn trái, tối đa 2 dòng) nên
+ * nhiều thông báo xếp chồng vẫn thẳng hàng; thông báo mới nhất nằm dưới cùng, gần góc màn hình.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const router = useRouter()
@@ -67,7 +69,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       {children}
       <div
         aria-live="polite"
-        className="pointer-events-none fixed top-[68px] right-3 z-[60] flex w-[min(340px,calc(100%-24px))] flex-col gap-2.5 sm:right-5"
+        // U-24: khi nút "Lên đầu trang" đang hiện (html[data-back-to-top]) thì đẩy thông báo lên trên nút
+        className="pointer-events-none fixed right-3 bottom-3 z-[60] flex w-[min(360px,calc(100%-24px))] flex-col items-stretch gap-2.5 transition-[bottom] duration-200 sm:right-5 sm:bottom-5 [html[data-back-to-top]_&]:bottom-[68px] sm:[html[data-back-to-top]_&]:bottom-[80px]"
       >
         {items.map((t) => {
           const icon = toneIcon[t.tone]
@@ -83,18 +86,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                     }
                   : undefined
               }
-              className={`pointer-events-auto relative flex min-h-[68px] w-full items-center gap-3 rounded-card border border-line bg-white py-3 pr-10 pl-3.5 text-body text-text shadow-pop transition-all duration-200 ${
-                t.leaving ? 'translate-x-4 opacity-0' : 'animate-slide-up'
-              } ${t.href ? 'cursor-pointer hover:border-brand-soft' : ''} ${t.tone === 'danger' ? 'border-l-4 border-l-danger-strong' : ''}`}
+              className={`pointer-events-auto relative flex min-h-[64px] w-full items-center gap-3 overflow-hidden rounded-card border border-line bg-white py-3 pr-10 pl-4 text-body text-text shadow-pop transition-all duration-200 ${
+                t.leaving ? 'translate-x-6 opacity-0' : 'animate-toast-in'
+              } ${t.href ? 'cursor-pointer hover:border-brand/40' : ''}`}
             >
-              {t.leading ?? (
-                <span className={`grid size-9 shrink-0 place-items-center rounded-full ${icon.cls}`}>
-                  <Icon name={icon.name} size={18} />
-                </span>
-              )}
-              {/* Tối đa 2 dòng, chia đều độ dài các dòng; dài hơn thì hiện "…" */}
+              {/* Vạch màu bên trái theo loại thông báo (không làm lệch nội dung như viền dày) */}
+              <span
+                aria-hidden
+                className={`absolute inset-y-0 left-0 w-1 ${t.tone === 'danger' ? 'bg-danger-strong' : t.tone === 'success' ? 'bg-success' : 'bg-brand'}`}
+              />
+              <span className="grid size-9 shrink-0 place-items-center">
+                {t.leading ?? (
+                  <span className={`grid size-9 place-items-center rounded-full ${icon.cls}`}>
+                    <Icon name={icon.name} size={18} />
+                  </span>
+                )}
+              </span>
+              {/* Tối đa 2 dòng, căn trái; dài hơn thì hiện "…" */}
               <div
-                className="line-clamp-2 min-w-0 flex-1 leading-5 text-balance"
+                className="line-clamp-2 min-w-0 flex-1 text-left leading-5"
                 title={typeof t.message === 'string' ? t.message : undefined}
               >
                 {t.message}

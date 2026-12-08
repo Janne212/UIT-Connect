@@ -42,7 +42,7 @@ export default function ForgotPasswordForm() {
           </Button>
           <Link
             href="/login"
-            className="inline-flex h-9 items-center rounded-control bg-brand px-4 text-small font-semibold text-white hover:bg-brand-hover"
+            className="inline-flex h-9 items-center rounded-control bg-brand px-4 text-small font-semibold text-on-brand hover:bg-brand-hover"
           >
             Về đăng nhập
           </Link>

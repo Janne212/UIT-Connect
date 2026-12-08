@@ -1,3 +1,5 @@
+import { defaultAvatar } from '@/lib/default-images'
+
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 export type AvatarShape = 'circle' | 'rounded'
 export type AvatarTone = 'brand' | 'accent' | 'neutral' | 'success' | 'solid'
@@ -16,6 +18,11 @@ export interface AvatarProps {
   shape?: AvatarShape
   /** brand: xanh nhạt | accent: cam nhạt (doanh nghiệp) | neutral: xám */
   tone?: AvatarTone
+  /**
+   * U-14: khi không có ảnh. image: ảnh mặc định tự vẽ (chọn màu theo tên) | initials: chữ viết tắt.
+   * Mặc định: hình tròn (người dùng) hiện ảnh, hình vuông bo góc (doanh nghiệp / nhóm, có tên viết tắt) hiện chữ.
+   */
+  fallback?: 'image' | 'initials'
   className?: string
 }
 
@@ -43,7 +50,7 @@ const tones: Record<AvatarTone, string> = {
   accent: 'bg-accent-soft text-accent-text',
   neutral: 'bg-surface text-text-3',
   success: 'bg-success-soft text-success',
-  solid: 'bg-brand text-white',
+  solid: 'bg-brand text-on-brand',
 }
 
 export default function Avatar({
@@ -54,9 +61,13 @@ export default function Avatar({
   size = 'md',
   shape = 'circle',
   tone = 'brand',
+  fallback,
   className = '',
 }: AvatarProps) {
   const text = initials ?? getInitials(name)
+  const image = src || ((fallback ?? (shape === 'circle' ? 'image' : 'initials')) === 'image'
+    ? defaultAvatar(name || text)
+    : undefined)
   return (
     <span
       className={[
@@ -68,11 +79,11 @@ export default function Avatar({
       ]
         .filter(Boolean)
         .join(' ')}
-      role={src ? undefined : 'img'}
-      aria-label={src ? undefined : (alt ?? name)}
+      role={image ? undefined : 'img'}
+      aria-label={image ? undefined : (alt ?? name)}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {src ? <img src={src} alt={alt ?? name ?? ''} className="size-full object-cover" /> : text}
+      {image ? <img src={image} alt={alt ?? name ?? ''} className="size-full object-cover" /> : text}
     </span>
   )
 }

@@ -8,6 +8,7 @@ import StatusBadge from '@/components/ui/badge/status-badge'
 import PostTable, { type Column } from '@/components/ui/data-table/post-table'
 import TableRowActions from '@/components/ui/data-table/table-row-actions'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import ListPanel from '@/components/ui/list-panel/list-panel'
 import type { MenuItem } from '@/components/ui/menu/menu'
 import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
@@ -42,7 +43,7 @@ export default function PostsManager() {
   const [page, setPage] = useState(1)
   const [toDelete, setToDelete] = useState<PostRow | null>(null)
   const [reasonOf, setReasonOf] = useState<PostRow | null>(null)
-  const { data, loading } = useApi(() => listMyPosts(session), [session.userId])
+  const { data, loading, error, reload } = useApi(() => listMyPosts(session), [session.userId])
   // B-10: lịch sử bài đã xóa (chỉ chủ bài xem; chế độ dữ liệu mẫu không có)
   const deleted = useApi(() => listMyDeletedPosts(), [session.userId])
 
@@ -225,7 +226,10 @@ export default function PostsManager() {
           )
         }
       >
-        {loading && !data ? (
+        {error && !data ? (
+          // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện "Chưa có bài đăng nào"
+          <LoadError variant="plain" onRetry={reload} retrying={loading} />
+        ) : loading && !data ? (
           <div className="h-60 animate-pulse bg-surface-2/50" />
         ) : (
           <PostTable
@@ -240,7 +244,7 @@ export default function PostsManager() {
                 description={
                   isCompany
                     ? 'Đăng bài toán đầu tiên để kết nối với sinh viên UIT.'
-                    : 'Đăng project, product hoặc paper của nhóm để doanh nghiệp tìm thấy bạn.'
+                    : 'Đăng dự án, sản phẩm hoặc bài báo khoa học để doanh nghiệp tìm thấy bạn.'
                 }
               />
             }

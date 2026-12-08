@@ -73,7 +73,8 @@ export function studentPartyName(c: Connection, db: MockDB = read()) {
 /* Đọc                                                                 */
 /* ------------------------------------------------------------------ */
 
-export type ConnectionTab = 'all' | 'sent' | 'received' | 'active' | 'other'
+// U-21: trang Tiến trình kết nối dùng 3 tab pending / active / other (sent, received là bộ lọc con của pending)
+export type ConnectionTab = 'all' | 'pending' | 'sent' | 'received' | 'active' | 'other'
 
 export function listMyConnectionsSync(session: Session) {
   return read()
@@ -89,6 +90,7 @@ export async function listMyConnections(session: Session, tab: ConnectionTab = '
   }
   const db = read()
   let items = listMyConnectionsSync(session)
+  if (tab === 'pending') items = items.filter((c) => c.status === 'pending')
   if (tab === 'sent')
     items = items.filter((c) => c.status === 'pending' && getDirection(c, session) === 'sent')
   if (tab === 'received')

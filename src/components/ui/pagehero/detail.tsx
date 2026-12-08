@@ -8,6 +8,9 @@ export interface DetailHeroProps {
   /** Huy hiệu trên ảnh bìa (ví dụ "PROJECT") */
   badge?: string
   coverUrl?: string
+  /** Lĩnh vực + id bài: chọn ảnh bìa mặc định khi bài chưa có ảnh (U-14) */
+  field?: string
+  seed?: string
   views?: number
   author: string
   authorHref?: string
@@ -22,6 +25,8 @@ export default function DetailHero({
   title,
   badge,
   coverUrl,
+  field,
+  seed,
   views,
   author,
   authorHref,
@@ -34,6 +39,8 @@ export default function DetailHero({
       <CardCover
         variant="hero"
         src={coverUrl}
+        field={field}
+        seed={seed}
         leftBadge={
           badge ? (
             <StatusBadge tone="success" className="bg-white text-success">
@@ -43,7 +50,7 @@ export default function DetailHero({
         }
         rightBadge={
           views !== undefined ? (
-            <span className="inline-flex h-6 items-center rounded-pill bg-ink/70 px-2.5 text-micro text-white">
+            <span className="inline-flex h-6 items-center rounded-pill bg-overlay/70 px-2.5 text-micro text-on-brand">
               {views.toLocaleString('vi-VN')} lượt xem
             </span>
           ) : undefined

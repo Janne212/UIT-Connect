@@ -14,8 +14,9 @@ export default function AchievementCard({ title, description, meta }: Achievemen
         <Icon name="award" size={18} />
       </span>
       <h3 className="mt-4 text-subtitle">{title}</h3>
-      <p className="mt-2 flex-1 text-body text-text-3">{description}</p>
-      <p className="mt-4 text-caption text-muted">{meta}</p>
+      {/* U-29: chữ phụ đậm hơn một bậc cho dễ đọc */}
+      <p className="mt-2 flex-1 text-body text-text-2">{description}</p>
+      <p className="mt-4 text-caption font-medium text-text-3">{meta}</p>
     </article>
   )
 }

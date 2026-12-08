@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { safeInternalPath } from '@/lib/utils'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
@@ -19,7 +20,7 @@ import { getGroupSync, listMyGroupsSync } from '@/api/groups'
 import { createProduct, getProduct, updateProduct } from '@/api/products'
 import { BACKEND } from '@/api/backend/config'
 import { read } from '@/api/mock/db'
-import { FIELDS, PRODUCT_KIND_LABEL, SKILLS } from '@/constants/options'
+import { FIELDS, PRODUCT_KIND_INFO, SKILLS } from '@/constants/options'
 import { useAction, useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { isUrl, hasErrors, type Errors } from '@/lib/validate'
@@ -52,6 +53,8 @@ export default function ProductForm() {
   const toast = useToast()
   const params = useSearchParams()
   const editId = params.get('edit')
+  // U-20: mở từ trang chi tiết bài (?from=/...) thì lưu / hủy xong quay lại trang đó, không về trang quản lý
+  const back = safeInternalPath(params.get('from'), '/manage/student-posts')
   const version = useDbVersion()
   const draftKey = `uit-connect:draft:product:${session.userId}`
   // Nhóm thực hiện: "Cá nhân" (mặc định, groupId rỗng: sản phẩm đứng tên riêng người đăng) hoặc một nhóm mình là
@@ -156,7 +159,7 @@ export default function ProductForm() {
   const leave = () => {
     if (!editId) draft.discard()
     setCancelOpen(false)
-    router.push('/manage/student-posts')
+    router.push(back)
   }
   const requestCancel = () => (sameValues(v, original) ? leave() : setCancelOpen(true))
 
@@ -192,7 +195,7 @@ export default function ProductForm() {
           ? 'Đã lưu thay đổi. Sản phẩm chuyển về trạng thái Chờ duyệt.'
           : 'Đã đăng tải sản phẩm. Sản phẩm đang chờ giảng viên duyệt.',
       )
-      router.push('/manage/student-posts')
+      router.push(back)
     }
   }
 
@@ -220,15 +223,25 @@ export default function ProductForm() {
         className="flex flex-col gap-8 rounded-card border border-line bg-white p-6 shadow-card sm:p-8"
       >
         <FormSection title="Loại nội dung">
+          {/* U-15: tên tiếng Việt + giải thích ngắn, tên tiếng Anh để trong ngoặc */}
           <div className="grid gap-3 sm:grid-cols-3">
-            {(Object.keys(PRODUCT_KIND_LABEL) as ProductKind[]).map((k) => (
+            {(Object.keys(PRODUCT_KIND_INFO) as ProductKind[]).map((k) => (
               <RadioCard
                 key={k}
                 name="kind"
                 value={k}
                 checked={v.kind === k}
                 onChange={(x) => set('kind', x as ProductKind)}
-                title={PRODUCT_KIND_LABEL[k]}
+                // U-30: tên tiếng Anh luôn xuống dòng riêng và các ô cao bằng nhau, để 3 ô trông đều nhau
+                // (trước: chỉ "Sản phẩm hoàn thiện (Product)" bị xuống dòng nên ô này dài hơn hai ô kia)
+                className="h-full"
+                title={
+                  <>
+                    {PRODUCT_KIND_INFO[k].title}
+                    <span className="block text-caption font-normal text-text-3">{PRODUCT_KIND_INFO[k].english}</span>
+                  </>
+                }
+                description={PRODUCT_KIND_INFO[k].description}
               />
             ))}
           </div>
@@ -237,6 +250,7 @@ export default function ProductForm() {
         <FormSection title="Tải tệp đính kèm">
           <FileDropzone
             value={v.attachments}
+            visibility
             onChange={(a) => set('attachments', a)}
             onError={(m) => toast.show(m, 'danger')}
           />

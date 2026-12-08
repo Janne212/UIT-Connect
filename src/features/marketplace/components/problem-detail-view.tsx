@@ -11,6 +11,7 @@ import ContentCardGrid from '@/components/ui/content-card-grid/grp-product'
 import JoinCard from '@/components/ui/cta-banner/join'
 import DetailContentPanel from '@/components/ui/article-panel/detail-content'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import DetailHero from '@/components/ui/pagehero/detail'
 import { getInitials } from '@/components/ui/avatar/avatar'
 import { getProblem, getProblemState, incrementProblemViews, listSimilarProblems } from '@/api/problems'
@@ -23,6 +24,8 @@ import { useSession } from '@/hooks/use-session'
 import { daysLeft, formatDate } from '@/lib/format'
 import ConnectProblemModal from './connect-problem-modal'
 import DetailSkeleton from './detail-skeleton'
+import AttachmentList from './attachment-list'
+import OwnerEditAction from './owner-edit-action'
 import PostStatusBanner from './post-status-banner'
 import ProblemCardItem from './problem-card-item'
 
@@ -31,7 +34,7 @@ export default function ProblemDetailView({ id }: { id: string }) {
   const { session } = useSession()
   const pathname = usePathname()
   const [connectOpen, setConnectOpen] = useState(false)
-  const { data: problem, loading } = useApi(() => getProblem(id), [id])
+  const { data: problem, loading, error, reload } = useApi(() => getProblem(id), [id])
   const similar = useApi(() => (problem ? listSimilarProblems(problem) : Promise.resolve([])), [problem?.id])
 
   // Đếm lượt xem 1 lần cho mỗi bài (tránh đếm 2 lần ở chế độ dev - React Strict Mode)
@@ -43,6 +46,14 @@ export default function ProblemDetailView({ id }: { id: string }) {
   }, [id])
 
   if (loading && problem === undefined) return <DetailSkeleton />
+  // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
+  if (error && problem === undefined) {
+    return (
+      <PageContainer>
+        <LoadError onRetry={reload} retrying={loading} />
+      </PageContainer>
+    )
+  }
 
   const isOwner = !!problem && session?.role === 'company' && session.userId === problem.companyId
   const canSee = problem && (problem.status === 'approved' || isOwner || session?.role === 'lecturer')
@@ -73,10 +84,14 @@ export default function ProblemDetailView({ id }: { id: string }) {
       </LinkButton>
     )
   } else if (isOwner) {
+    // U-20: chủ bài sửa thẳng từ trang chi tiết (trước đây chỉ có nút "Quản lý bài đăng")
     action = (
-      <LinkButton href="/manage/company-posts" variant="outline" fullWidth>
-        Quản lý bài đăng
-      </LinkButton>
+      <OwnerEditAction
+        status={problem.status}
+        editHref={`/forms/problem?edit=${problem.id}`}
+        from={pathname}
+        manageHref="/manage/company-posts"
+      />
     )
   } else if (can(session.role, 'connectToProblem')) {
     action = existing ? (
@@ -104,13 +119,16 @@ export default function ProblemDetailView({ id }: { id: string }) {
   }
 
   return (
-    <PageContainer className="flex flex-col gap-6">
+    // U-35: tải xong thì nội dung hiện dần (trước: khung chờ đổi sang nội dung cái rụp)
+    <PageContainer className="flex animate-fade-in flex-col gap-6">
       {(isOwner || session?.role === 'lecturer') && (
         <PostStatusBanner status={problem.status} review={problem.review} />
       )}
       <DetailHero
         title={problem.title}
         coverUrl={problem.coverUrl}
+        field={problem.field}
+        seed={problem.id}
         views={problem.views}
         author={company?.name ?? ''}
         authorHref={company ? `/profiles/company/${company.id}` : undefined}
@@ -136,6 +154,10 @@ export default function ProblemDetailView({ id }: { id: string }) {
                     content: problem.expectedResults.map((p, i) => <p key={i}>{p}</p>),
                   },
                 ]
+              : []),
+            // U-22: tệp đính kèm khi đăng bài (trước đây chọn tệp xong không nơi nào hiện)
+            ...(problem.attachments.length
+              ? [{ title: 'Tệp đính kèm', content: <AttachmentList items={problem.attachments} signedIn={!!session} /> }]
               : []),
           ]}
         />

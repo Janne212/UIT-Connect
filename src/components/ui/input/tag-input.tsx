@@ -4,7 +4,8 @@ import { useCallback, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import Tag from '../badge/tag'
 import Icon from '../icon/icon'
-import { dropdownItemClass, dropdownPanelClass, useFloating } from '../menu/use-floating'
+import { dropdownItemClass, dropdownMotion, dropdownPanelClass, useFloating } from '../menu/use-floating'
+import { usePresence } from '@/hooks/use-presence'
 import { normalize } from '@/lib/format'
 import { inputStateClass } from './text'
 
@@ -47,6 +48,8 @@ export default function TagInput({
   const filtered = suggestions.filter(
     (s) => !value.includes(s) && normalize(s).includes(normalize(text.trim())),
   )
+  // U-35: giữ khung gợi ý thêm một lúc khi đóng để chạy hiệu ứng đóng
+  const panel = usePresence(open && !full && filtered.length > 0, 160)
 
   const add = (raw: string) => {
     const tag = raw.trim().replace(/,$/, '')
@@ -133,9 +136,7 @@ export default function TagInput({
           </button>
         )}
       </div>
-      {open &&
-        !full &&
-        filtered.length > 0 &&
+      {panel.mounted &&
         createPortal(
           <ul
             ref={panelRef}
@@ -145,7 +146,7 @@ export default function TagInput({
                 ? { top: style.top, left: style.left, minWidth: style.minWidth, maxHeight: style.maxHeight }
                 : { visibility: 'hidden' }
             }
-            className={dropdownPanelClass}
+            className={`${dropdownPanelClass} ${dropdownMotion(panel.closing)}`}
           >
             {filtered.map((s, i) => (
               <li key={s} role="option" aria-selected={i === active}>

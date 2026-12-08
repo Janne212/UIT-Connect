@@ -6,6 +6,7 @@ export default function SiteFooter() {
   return (
     <Footer
       logoSrc="/logo.svg"
+      logoDarkSrc="/logo-white.svg"
       description={SITE.description}
       socials={FOOTER_SOCIALS}
       columns={FOOTER_COLUMNS}

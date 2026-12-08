@@ -45,9 +45,15 @@ export const FOOTER_CONTACTS: FooterContactItem[] = [
   { icon: 'mail', text: 'connect@uit.edu.vn', href: 'mailto:connect@uit.edu.vn' },
 ]
 
+/**
+ * U-31: chỉ các kênh chính thức của trường, link chép đúng từ footer của https://www.uit.edu.vn (đối chiếu 08/12/2026).
+ * Trước đây YouTube, LinkedIn sai địa chỉ và Instagram chỉ dẫn tới trang chủ instagram.com.
+ * U-32: bỏ TikTok, Instagram theo góp ý (chỉ giữ website, Facebook, YouTube, LinkedIn). Locket: trường không công bố
+ * tài khoản chính thức nên không đưa vào.
+ */
 export const FOOTER_SOCIALS: FooterSocial[] = [
-  { name: 'facebook', href: 'https://www.facebook.com/UIT.Fanpage' },
-  { name: 'youtube', href: 'https://www.youtube.com/@UIT' },
-  { name: 'linkedin', href: 'https://www.linkedin.com/school/uit' },
-  { name: 'instagram', href: 'https://www.instagram.com' },
+  { name: 'globe', label: 'Website Trường ĐH Công nghệ Thông tin', href: 'https://www.uit.edu.vn' },
+  { name: 'facebook', label: 'Facebook của UIT', href: 'https://www.facebook.com/UIT.Fanpage' },
+  { name: 'youtube', label: 'YouTube của UIT', href: 'https://www.youtube.com/@uitchannel' },
+  { name: 'linkedin', label: 'LinkedIn của UIT', href: 'https://www.linkedin.com/school/university-of-information-technology' },
 ]

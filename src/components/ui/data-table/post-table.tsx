@@ -43,7 +43,7 @@ export default function PostTable<T>({ columns, rows, rowKey, empty, onRowClick 
             <tr
               key={rowKey(row)}
               onClick={onRowClick ? () => onRowClick(row) : undefined}
-              className={`border-b border-line-2 last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-brand-softer/50' : ''}`}
+              className={`animate-fade-in border-b border-line-2 last:border-0 ${onRowClick ? 'cursor-pointer hover:bg-brand-softer/50' : ''}`}
             >
               {columns.map((c) => (
                 <td key={c.key} className={`px-5 py-4 text-body text-text-2 ${c.className ?? ''}`}>

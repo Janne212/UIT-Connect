@@ -64,6 +64,7 @@ export default function JoinCard({
               <Avatar
                 key={i}
                 initials={a}
+                fallback="initials"
                 size="xs"
                 tone={i < 2 ? 'solid' : 'success'}
                 className="ring-2 ring-white"

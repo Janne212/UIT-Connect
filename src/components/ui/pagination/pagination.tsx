@@ -166,7 +166,7 @@ export default function Pagination({
                 onClick={() => go(t)}
                 className={
                   t === page
-                    ? `${boxClass} border-brand bg-brand text-white`
+                    ? `${boxClass} border-brand bg-brand text-on-brand`
                     : `${boxClass} border-line bg-white text-text-2 hover:border-brand hover:text-brand`
                 }
               >

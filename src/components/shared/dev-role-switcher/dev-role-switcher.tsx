@@ -24,7 +24,7 @@ export default function DevRoleSwitcher() {
   const accounts = listDemoAccounts()
 
   return (
-    <div className="fixed right-4 bottom-4 z-40 flex flex-col items-end font-sans">
+    <div className="fixed bottom-4 left-4 z-40 flex flex-col items-start font-sans">
       {open && (
         <div className="mb-2 w-[280px] animate-pop-in rounded-card border border-line bg-white p-3 shadow-modal">
           <p className="px-1 pb-2 text-caption font-semibold text-text-3 uppercase">
@@ -74,7 +74,7 @@ export default function DevRoleSwitcher() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="inline-flex h-9 items-center gap-2 rounded-pill bg-ink px-3.5 text-caption font-semibold text-white shadow-modal hover:bg-ink-2"
+        className="inline-flex h-9 items-center gap-2 rounded-pill bg-[#0b1b4d] px-3.5 text-caption font-semibold text-on-brand shadow-modal hover:bg-[#0f2972] dark:bg-brand-soft dark:hover:bg-brand-softer"
       >
         <Icon name="users" size={14} />
         {session ? ROLE_LABEL[session.role] : 'Khách'}

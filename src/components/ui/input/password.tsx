@@ -30,7 +30,8 @@ const PasswordInput = forwardRef<HTMLInputElement, PasswordInputProps>(function 
           disabled={rest.disabled}
           className="inline-flex size-8 items-center justify-center rounded-lg text-text-3 transition-colors enabled:hover:text-ink disabled:cursor-not-allowed"
         >
-          <Icon name={visible ? 'eye-off' : 'eye'} size={18} />
+          {/* U-10: đang ẩn mật khẩu -> mắt nhắm, đang hiện -> mắt mở (trước bị ngược) */}
+          <Icon name={visible ? 'eye' : 'eye-off'} size={18} />
         </button>
       }
       {...rest}

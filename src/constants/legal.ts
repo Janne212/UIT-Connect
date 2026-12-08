@@ -300,7 +300,7 @@ export const STUDENT_GUIDE: DocSection[] = [
             'Mở form đăng tải',
             'Vào trang Sản phẩm sinh viên hoặc Hồ sơ sinh viên, chọn nút Thêm sản phẩm mới.',
           ],
-          ['Chọn loại nội dung', 'Chọn một trong ba loại: Project, Product hoặc Paper.'],
+          ['Chọn loại nội dung', 'Chọn một trong ba loại: Dự án / Đồ án (Project), Sản phẩm hoàn thiện (Product) hoặc Bài báo khoa học (Paper).'],
           [
             'Tải tệp đính kèm',
             'Kéo thả hoặc chọn tệp JPG, PNG, PDF (tối đa 10MB mỗi tệp). Hệ thống sẽ tự động điền thông tin chung từ tệp. Xem lại Tiêu đề, Mô tả và Mô tả tóm tắt do hệ thống sinh ra, chỉnh sửa nếu cần.',

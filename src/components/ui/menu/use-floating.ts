@@ -62,10 +62,8 @@ export function useFloating(
   }, [placement, panelRef, triggerRef, cap])
 
   useLayoutEffect(() => {
-    if (!open) {
-      setStyle(null)
-      return
-    }
+    // U-35: đóng thì giữ vị trí cũ để khung chạy hiệu ứng đóng tại chỗ (usePresence)
+    if (!open) return
     update()
     // đo lại sau khi khung đã vẽ để biết kích thước thật
     const id = requestAnimationFrame(update)
@@ -100,9 +98,12 @@ export function useFloating(
   return style
 }
 
-/** Khung chung của mọi danh sách thả xuống (ô chọn, menu ⋮, gợi ý thẻ) */
+/** Khung chung của mọi danh sách thả xuống (ô chọn, menu ⋮, gợi ý thẻ). Hiệu ứng mở / đóng: dropdownMotion */
 export const dropdownPanelClass =
-  'fixed z-[65] overflow-y-auto rounded-control border border-line bg-white p-1 shadow-pop animate-pop-in'
+  'fixed z-[65] overflow-y-auto rounded-control border border-line bg-white p-1 shadow-pop'
+
+/** U-35: hiệu ứng mở / đóng của khung thả xuống (dùng cùng usePresence) */
+export const dropdownMotion = (closing: boolean) => (closing ? 'pointer-events-none animate-pop-out' : 'animate-pop-in')
 
 /** Một dòng trong danh sách thả xuống */
 export const dropdownItemClass = (active: boolean, danger = false) =>

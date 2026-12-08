@@ -66,17 +66,20 @@ export type CatalogFilters = {
   field?: string
   fields?: string[]
   skill?: string
+  /** U-19: nhiều kỹ năng, bài có ít nhất một kỹ năng trong danh sách */
+  skills?: string[]
   sort?: 'newest' | 'oldest' | 'views'
   page: number
   pageSize: number
 }
 
-// Bài đã duyệt, đang hiện, chưa xóa; lọc lĩnh vực (OR giữa các lĩnh vực chọn) VÀ kỹ năng; từ khóa có / không dấu
+// Bài đã duyệt, đang hiện, chưa xóa; lọc lĩnh vực (OR giữa các lĩnh vực chọn) VÀ kỹ năng (OR giữa các kỹ năng chọn, U-19); từ khóa có / không dấu
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function catalog<T>(db: DB, columns: string, f: CatalogFilters, build: (q: any) => unknown) {
+async function catalog<T>(db: DB, columns: string, f: CatalogFilters, build: (q: any) => unknown): Promise<{ rows: T[]; total: number }> {
   const fieldNames = [...new Set([...(f.fields ?? []), ...(f.field ? [f.field] : [])])]
-  const [fieldIds, skillIds] = await Promise.all([tagIdsByName(db, fieldNames, true), tagIdsByName(db, f.skill ? [f.skill] : [], false)])
-  if ((fieldNames.length && !fieldIds.length) || (f.skill && !skillIds.length)) return { rows: [] as T[], total: 0 }
+  const skillNames = [...new Set([...(f.skills ?? []), ...(f.skill ? [f.skill] : [])])]
+  const [fieldIds, skillIds] = await Promise.all([tagIdsByName(db, fieldNames, true), tagIdsByName(db, skillNames, false)])
+  if ((fieldNames.length && !fieldIds.length) || (skillNames.length && !skillIds.length)) return { rows: [] as T[], total: 0 }
   const cols = [columns, fieldIds.length ? 'tf:PostTag!inner(tag_id)' : '', skillIds.length ? 'ts:PostTag!inner(tag_id)' : '']
     .filter(Boolean).join(', ')
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -91,6 +94,12 @@ async function catalog<T>(db: DB, columns: string, f: CatalogFilters, build: (q:
     : q.order('published_at', { ascending: f.sort === 'oldest' })
   const offset = (f.page - 1) * f.pageSize
   const { data, error, count } = await q.range(offset, offset + f.pageSize - 1)
+  // D-14: trang vượt quá số trang (kết quả vừa ít đi) -> PostgREST báo PGRST103.
+  // Trả trang rỗng kèm tổng số thật để giao diện lùi về trang cuối, không báo lỗi.
+  if (error?.code === 'PGRST103' && f.page > 1) {
+    const first = await catalog<T>(db, columns, { ...f, page: 1 }, build)
+    return { rows: [] as T[], total: first.total }
+  }
   if (error) throw error
   return { rows: (data ?? []) as T[], total: count ?? 0 }
 }

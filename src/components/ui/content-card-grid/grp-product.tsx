@@ -23,7 +23,12 @@ export default function ContentCardGrid({
       {(title || aside) && (
         <div className="mb-5 flex items-end justify-between gap-4">
           {title && <h2 className="text-section">{title}</h2>}
-          {aside && <div className="shrink-0 text-caption font-semibold text-brand">{aside}</div>}
+          {/* U-29: link ("Xem tất cả …") thành nút viên thuốc nổi trên nền trang; chữ thường giữ nguyên */}
+          {aside && (
+            <div className="shrink-0 text-caption font-semibold text-brand [&_a]:inline-flex [&_a]:h-8 [&_a]:items-center [&_a]:rounded-pill [&_a]:border [&_a]:border-brand/30 [&_a]:bg-white [&_a]:px-3.5 [&_a]:text-small [&_a]:shadow-card [&_a]:transition-colors [&_a:hover]:border-brand [&_a:hover]:bg-brand [&_a:hover]:text-on-brand">
+              {aside}
+            </div>
+          )}
         </div>
       )}
       <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">{children}</div>
