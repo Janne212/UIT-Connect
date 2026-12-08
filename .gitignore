@@ -4,5 +4,8 @@ out
 next-env.d.ts
 *.tsbuildinfo
 .env*.local
+.env.example
 .DS_Store
 .env
+# chứng chỉ HTTPS tự ký của `next dev --experimental-https`
+certificates

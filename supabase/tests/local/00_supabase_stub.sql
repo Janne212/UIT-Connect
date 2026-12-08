@@ -17,7 +17,18 @@ begin
   if not exists (select 1 from pg_roles where rolname = 'service_role') then
     create role service_role nologin noinherit bypassrls;
   end if;
+  -- role Supabase Auth dùng để gọi Custom Access Token Hook
+  if not exists (select 1 from pg_roles where rolname = 'supabase_auth_admin') then
+    create role supabase_auth_admin nologin noinherit;
+  end if;
 end $$;
+
+-- Supabase cài sẵn pgcrypto trong schema extensions (seed dùng crypt()/gen_salt() để băm mật khẩu).
+-- Quyền giống Supabase: chỉ anon / authenticated / service_role có USAGE; supabase_auth_admin KHÔNG có sẵn
+-- (migration access_control tự cấp cho hook, xem B-01).
+create schema if not exists extensions;
+create extension if not exists pgcrypto with schema extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
 
 grant usage on schema public to anon, authenticated, service_role;
 alter default privileges in schema public grant all on tables    to anon, authenticated, service_role;
@@ -28,12 +39,37 @@ alter default privileges in schema public grant all on sequences to anon, authen
 create schema if not exists auth;
 grant usage on schema auth to anon, authenticated, service_role;
 
+-- Các cột seed ghi vào (cùng tên với auth.users của Supabase)
 create table if not exists auth.users (
-  id                 uuid primary key default gen_random_uuid(),
-  email              text unique,
-  raw_user_meta_data jsonb not null default '{}'::jsonb,
-  banned_until       timestamptz,
-  created_at         timestamptz not null default now()
+  instance_id            uuid,
+  id                     uuid primary key default gen_random_uuid(),
+  aud                    text,
+  role                   text,
+  email                  text unique,
+  encrypted_password     text,
+  email_confirmed_at     timestamptz,
+  last_sign_in_at        timestamptz,
+  raw_app_meta_data      jsonb,
+  raw_user_meta_data     jsonb not null default '{}'::jsonb,
+  banned_until           timestamptz,
+  confirmation_token     text,
+  recovery_token         text,
+  email_change           text,
+  email_change_token_new text,
+  created_at             timestamptz not null default now(),
+  updated_at             timestamptz
+);
+
+create table if not exists auth.identities (
+  id              uuid primary key default gen_random_uuid(),
+  provider_id     text not null,
+  user_id         uuid not null references auth.users(id) on delete cascade,
+  identity_data   jsonb not null,
+  provider        text not null,
+  last_sign_in_at timestamptz,
+  created_at      timestamptz,
+  updated_at      timestamptz,
+  unique (provider_id, provider)
 );
 
 -- Giống Supabase: đọc "sub" trong JWT claims mà PostgREST đặt cho mỗi request
@@ -69,7 +105,15 @@ create table if not exists storage.objects (
 );
 alter table storage.objects enable row level security;
 grant select, insert, update, delete on storage.objects to authenticated, service_role;
-grant select on storage.buckets to authenticated, service_role;
+grant select on storage.objects to anon;
+grant select on storage.buckets to anon, authenticated, service_role;
+
+-- Supabase có sẵn publication cho Realtime (migration thêm bảng Notification vào đây)
+do $$ begin
+  if not exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    create publication supabase_realtime;
+  end if;
+end $$;
 
 create or replace function storage.foldername(name text) returns text[]
 language plpgsql immutable
