@@ -17,7 +17,7 @@ import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
 import ManagementStats from '@/components/ui/stats-grp/management'
 import { useToast } from '@/components/ui/toast/toast'
-import { computeStats, listMyPosts, type PostRow } from '@/api/posts'
+import { computeStats, listMyDeletedPosts, listMyPosts, type PostRow } from '@/api/posts'
 import { deleteProblem, resubmitProblem, setProblemHidden } from '@/api/problems'
 import { deleteProduct, resubmitProduct, setProductHidden } from '@/api/products'
 import { POST_STATUS } from '@/constants/options'
@@ -43,6 +43,8 @@ export default function PostsManager() {
   const [toDelete, setToDelete] = useState<PostRow | null>(null)
   const [reasonOf, setReasonOf] = useState<PostRow | null>(null)
   const { data, loading } = useApi(() => listMyPosts(session), [session.userId])
+  // B-10: lịch sử bài đã xóa (chỉ chủ bài xem; chế độ dữ liệu mẫu không có)
+  const deleted = useApi(() => listMyDeletedPosts(), [session.userId])
 
   const all = data ?? []
   const stats = computeStats(all)
@@ -245,6 +247,24 @@ export default function PostsManager() {
           />
         )}
       </ListPanel>
+
+      {!!deleted.data?.length && (
+        <details className="rounded-card border border-line bg-white px-5 py-4">
+          <summary className="cursor-pointer text-body font-semibold text-text">
+            Bài đã xóa ({deleted.data.length})
+          </summary>
+          <ul className="mt-3 divide-y divide-line">
+            {deleted.data.map((d) => (
+              <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-caption">
+                <span className="text-text-2">
+                  <span className="font-semibold text-text-3">{d.code}</span> · {d.title}
+                </span>
+                <span className="text-text-3">Đã xóa {formatDate(d.deletedAt)}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
 
       <ConfirmDialog
         open={!!toDelete}

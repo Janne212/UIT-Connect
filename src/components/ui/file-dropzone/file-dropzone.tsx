@@ -26,7 +26,7 @@ function formatSize(bytes: number) {
 
 /**
  * Vùng kéo thả tệp (Figma: "Tải tệp đính kèm" - JPG, PNG, PDF, tối đa 10MB mỗi tệp).
- * Hiện chỉ lưu tên + dung lượng; khi có backend thì upload tệp thật trong onChange.
+ * Giữ kèm đối tượng File: chạy với backend thì tệp được tải lên Storage khi gửi form (src/api/backend/upload.ts).
  */
 export default function FileDropzone({
   value,
@@ -49,7 +49,7 @@ export default function FileDropzone({
         onError?.(`Tệp "${f.name}" vượt quá ${maxSizeMb}MB.`)
         continue
       }
-      next.push({ name: f.name, size: formatSize(f.size) })
+      next.push({ name: f.name, size: formatSize(f.size), file: f })
     }
     onChange(multiple ? [...value, ...next] : next.slice(0, 1))
   }

@@ -9,7 +9,8 @@ import FormField from '@/components/ui/formfield/formfield'
 import PasswordInput from '@/components/ui/input/password'
 import Select from '@/components/ui/input/select'
 import TextInput from '@/components/ui/input/text'
-import { ApiError, registerCompany, registerStudent } from '@/api/auth'
+import { ApiError, registerCompany, registerCompanyAccount, registerStudent, registerStudentAccount } from '@/api/auth'
+import { BACKEND } from '@/api/backend/config'
 import { COHORT_OPTIONS, FACULTY_OPTIONS } from '@/constants/options'
 import { useAction } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
@@ -32,7 +33,28 @@ export default function RegisterForm({ type }: { type: AccountType }) {
     agree: false,
   })
   const [errors, setErrors] = useState<Errors<Field>>({})
-  const action = useAction(async () =>
+  // Chế độ BACKEND (C-03): đăng ký xong không đăng nhập, về trang chủ kèm thông báo (cần xác nhận email hay không)
+  const backendAction = useAction(async () => {
+    const res = isStudent
+      ? await registerStudentAccount({
+          name: form.name,
+          email: form.email,
+          faculty: form.faculty,
+          cohort: form.cohort,
+          phone: form.phone,
+          password: form.password,
+        })
+      : await registerCompanyAccount({
+          name: form.name,
+          email: form.email,
+          phone: form.phone,
+          website: form.website,
+          password: form.password,
+        })
+    window.location.assign(`/?registered=${res.confirm ? 'confirm' : '1'}`)
+    return null
+  })
+  const mockAction = useAction(async () =>
     isStudent
       ? registerStudent({
           name: form.name,
@@ -50,6 +72,7 @@ export default function RegisterForm({ type }: { type: AccountType }) {
           password: form.password,
         }),
   )
+  const action = BACKEND ? backendAction : mockAction
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }))
@@ -66,9 +89,7 @@ export default function RegisterForm({ type }: { type: AccountType }) {
         ? 'Vui lòng nhập email.'
         : !isEmail(form.email)
           ? 'Email không hợp lệ.'
-          : isStudent && !/@(gm\.)?uit\.edu\.vn$/i.test(form.email.trim())
-            ? 'Sinh viên đăng ký bằng email trường (@gm.uit.edu.vn).'
-            : undefined,
+          : undefined,
       phone: !isPhone(form.phone) ? 'Số điện thoại không hợp lệ.' : undefined,
       website: !isStudent && !isUrl(form.website) ? 'Website không hợp lệ.' : undefined,
       password: form.password.length < 8 ? 'Mật khẩu tối thiểu 8 ký tự.' : undefined,
@@ -76,7 +97,11 @@ export default function RegisterForm({ type }: { type: AccountType }) {
     }
     setErrors(next)
     if (hasErrors(next)) return
-    const session = await action.run()
+    if (BACKEND) {
+      await backendAction.run()
+      return
+    }
+    const session = await mockAction.run()
     if (session) {
       signIn(session, { next: isStudent ? '/settings/student' : '/settings/company', welcome: 'new' })
     }

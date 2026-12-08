@@ -18,8 +18,9 @@ export interface ContentCardShellProps {
   /** Ngày hiển thị ở chân thẻ */
   footerText: string
   action: ReactNode
+  /** Làm mờ thẻ (bài đã hết hạn) - vẫn bấm vào xem chi tiết được */
   muted?: boolean
-  /** Trang chi tiết - trên điện thoại cả thẻ là vùng bấm */
+  /** Trang chi tiết - bấm vào bất kỳ đâu trên thẻ để mở (cả điện thoại lẫn máy tính) */
   href?: string
   /** Huy hiệu hiện trên thẻ dạng ngang (điện thoại) */
   mobileBadges?: ReactNode
@@ -29,6 +30,7 @@ export interface ContentCardShellProps {
 /**
  * Khung chung của thẻ Bài toán (challenge) và thẻ Sản phẩm (product):
  * ảnh bìa -> logo chủ sở hữu đè lên ảnh -> tiêu đề -> mô tả -> tag -> chân thẻ.
+ * Cả thẻ là vùng bấm (U-04): tiêu đề là link, lớp ::after của link phủ kín thẻ; nút ở chân thẻ nằm trên lớp phủ.
  */
 export default function ContentCardShell({
   cover,
@@ -69,14 +71,14 @@ export default function ContentCardShell({
           <span className="shrink-0">{footerText}</span>
         </p>
       </div>
-      {href && !muted && <Icon name="chevron-right" size={16} className="mt-1 shrink-0 text-text-3" />}
+      {href && <Icon name="chevron-right" size={16} className="mt-1 shrink-0 text-text-3" />}
     </>
   )
   const compactCls = `flex items-start gap-3 rounded-card border border-line bg-white p-3 shadow-card sm:hidden ${muted ? 'opacity-80' : ''}`
 
   return (
     <>
-      {href && !muted ? (
+      {href ? (
         <Link href={href} className={`${compactCls} active:bg-brand-softer`}>
           {compactBody}
         </Link>
@@ -84,7 +86,7 @@ export default function ContentCardShell({
         <div className={compactCls}>{compactBody}</div>
       )}
       <article
-        className={`group hidden flex-col sm:flex overflow-hidden rounded-card border border-line bg-white shadow-card card-hover ${
+        className={`group relative hidden flex-col sm:flex overflow-hidden rounded-card border border-line bg-white shadow-card card-hover ${
           muted ? 'opacity-90' : ''
         } ${className}`}
       >
@@ -111,7 +113,18 @@ export default function ContentCardShell({
               )}
             </span>
           </div>
-          <h3 className="mt-3 line-clamp-2 text-subtitle">{title}</h3>
+          <h3 className="mt-3 line-clamp-2 text-subtitle">
+            {href ? (
+              <Link
+                href={href}
+                className="after:absolute after:inset-0 after:z-[2] after:rounded-card after:content-[''] focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-brand/40"
+              >
+                {title}
+              </Link>
+            ) : (
+              title
+            )}
+          </h3>
           <p className="mt-1 line-clamp-2 min-h-10 text-caption leading-5 text-text-3">{summary}</p>
           <ul className="mt-3 flex flex-wrap gap-1.5">
             {shown.map((t) => (
@@ -128,7 +141,8 @@ export default function ContentCardShell({
           <div className="mt-auto pt-3">
             <div className="flex items-center justify-between gap-3 border-t border-line-2 pt-3">
               <span className="text-caption text-muted">{footerText}</span>
-              {action}
+              {/* nằm trên lớp phủ của link tiêu đề để nút vẫn có hiệu ứng hover / focus riêng */}
+              <div className="relative z-[3]">{action}</div>
             </div>
           </div>
         </div>

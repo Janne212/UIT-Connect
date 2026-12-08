@@ -14,7 +14,9 @@ import Pagination from '@/components/ui/pagination/pagination'
 import ManagementStats from '@/components/ui/stats-grp/management'
 import { useToast } from '@/components/ui/toast/toast'
 import ReasonModal from '@/components/shared/reason-modal/reason-modal'
-import { approvePost, computeStats, listReviewQueue, rejectPost, type PostRow } from '@/api/posts'
+import SpamReports from './spam-reports'
+import { approvePost, computeStats, getReviewStats, listReviewQueue, rejectPost, type PostRow } from '@/api/posts'
+import { todayVN, addDaysISO } from '@/lib/time'
 import { POST_REJECT_REASONS, POST_STATUS } from '@/constants/options'
 import { useAction, useApi } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
@@ -35,12 +37,20 @@ export default function ReviewView() {
   const { data, loading } = useApi(() => listReviewQueue(query), [query])
   const reject = useAction(rejectPost)
 
+  // T-03: số liệu đếm ở server (danh sách chỉ tải các bài chờ duyệt + một phần bài đã chốt gần đây)
+  const server = useApi(() => getReviewStats(), [])
   const all = data ?? []
-  const stats = computeStats(all)
-  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
-  const approvedThisWeek = all.filter(
-    (r) => r.status === 'approved' && (r.review.reviewedAt ?? '') >= weekAgo,
-  ).length
+  const local = computeStats(all)
+  const weekAgo = addDaysISO(todayVN(), -7)
+  const stats = {
+    ...local,
+    pending: server.data?.pending ?? local.pending,
+    rejected: server.data?.rejected ?? local.rejected,
+    resubmitted: server.data?.resubmitted ?? local.resubmitted,
+  }
+  const approvedThisWeek =
+    server.data?.approvedThisWeek ??
+    all.filter((r) => r.status === 'approved' && (r.review.reviewedAt ?? '') >= weekAgo).length
   const filtered = all.filter((r) => tab === 'all' || r.status === tab)
   const paged = paginate(filtered, page, PER_PAGE)
 
@@ -124,6 +134,7 @@ export default function ReviewView() {
   return (
     <PageContainer className="flex flex-col gap-6">
       <PageSectionHeader title="Duyệt bài đăng" />
+      <SpamReports />
       <ManagementStats
         className="max-sm:hidden"
         items={[

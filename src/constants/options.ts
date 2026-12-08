@@ -1,6 +1,7 @@
 import type { SelectOption } from '@/components/ui/input/select'
 import type { ConnectionStatus, PostStatus, ProductKind } from '@/types'
 import type { StatusTone } from '@/components/ui/badge/status-badge'
+import { COLLABORATION_TYPE_LABEL } from '@/lib/constants'
 
 /** Số mục mỗi trang (danh sách dạng thẻ: 6, như Figma) */
 export const PAGE_SIZE = 6
@@ -58,12 +59,11 @@ export const PRODUCT_KIND_OPTIONS: SelectOption[] = (Object.keys(PRODUCT_KIND_LA
   }),
 )
 
-export const COLLABORATION_OPTIONS: SelectOption[] = [
-  { value: 'Hợp tác nghiên cứu, có hỗ trợ kinh phí', label: 'Hợp tác nghiên cứu, có hỗ trợ kinh phí' },
-  { value: 'Hợp tác nghiên cứu, không kinh phí', label: 'Hợp tác nghiên cứu, không kinh phí' },
-  { value: 'Thực tập có hướng dẫn', label: 'Thực tập có hướng dẫn' },
-  { value: 'Đặt hàng sản phẩm', label: 'Đặt hàng sản phẩm' },
-]
+// L-10: đúng 4 hình thức hợp tác của database (enum CollaborationType, nhãn ở src/lib/constants.ts)
+export const COLLABORATION_OPTIONS: SelectOption[] = Object.values(COLLABORATION_TYPE_LABEL).map((label) => ({
+  value: label,
+  label,
+}))
 
 export const FACULTY_OPTIONS: SelectOption[] = [
   'Khoa học Máy tính',

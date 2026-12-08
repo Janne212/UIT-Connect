@@ -137,6 +137,7 @@ export const PROTECTED_ROUTES: { prefix: string; roles: Role[]; exact?: boolean 
   { prefix: '/profiles/student', roles: ['student'], exact: true },
   { prefix: '/profiles/company', roles: ['company'], exact: true },
   { prefix: '/groups', roles: ['student'], exact: true },
+  { prefix: '/groups/join', roles: ['student'], exact: true },
   { prefix: '/forms/product', roles: ['student'] },
   { prefix: '/forms/problem', roles: ['company'] },
   { prefix: '/manage/student-posts', roles: ['student'] },
