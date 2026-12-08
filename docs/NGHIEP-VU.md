@@ -243,7 +243,8 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 - `Post.search_tsv` là cột sinh `to_tsvector('simple', app.f_unaccent(title || ' ' || summary || ' ' || search_owner))`, index GIN `ix_post_search`.
 - `search_owner` = tên chủ bài (U-07): bài toán → tên DN; sản phẩm của nhóm → tên nhóm + họ tên thành viên đang hoạt động (tài khoản còn `is_active`); sản phẩm cá nhân → họ tên người đăng (nếu tài khoản còn hoạt động). Trigger tính lại khi đổi tên DN / nhóm / SV, khóa / mở tài khoản, vào / rời nhóm; không đổi `updated_at`. Hàm: `app.post_owner_texts(uuid[])`, `app.refresh_post_owner(uuid[])` (chỉ cập nhật dòng thay đổi).
 - Frontend: `normalizeKeyword()` (bỏ dấu, ký tự đặc biệt) → `textSearch('search_tsv', …, { type: 'plain', config: 'simple' })`: mọi từ phải khớp **nguyên từ**, chưa tìm theo tiền tố (D-03). Trang Duyệt bài dùng chung cột này. Chế độ dữ liệu mẫu (`src/api/problems.ts`, `products.ts`) khớp tiêu đề, tóm tắt, tên DN / nhóm / tác giả.
-- Lọc nhiều nhãn: bài có **ít nhất một** nhãn đã chọn.
+- Lọc nhiều nhãn: bài có **ít nhất một** nhãn đã chọn trong cùng một ô lọc; giữa các ô (Lĩnh vực, Kỹ năng, Trạng thái / Phân loại) là **và**. Lĩnh vực (`fields`) và Kỹ năng (`skills`) chọn được nhiều giá trị (U-19).
+- Trang vượt quá số trang (kết quả vừa ít đi): `catalog()` bắt `PGRST103`, trả trang rỗng kèm tổng số; giao diện lùi về trang cuối (D-14).
 
 **Tệp**
 - Bucket private `post-attachments` (10 MB), `connection-attachments` (20 MB); bucket công khai `avatars` (1 MB, JPG / PNG / WEBP, mỗi người chỉ ghi vào `{user_id}/`).

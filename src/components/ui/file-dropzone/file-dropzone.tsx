@@ -16,6 +16,11 @@ export interface FileDropzoneProps {
   compact?: boolean
   invalid?: boolean
   onError?: (message: string) => void
+  /**
+   * U-22 (B-04): mỗi tệp MỚI có ô "Khách xem được" (Attachment.isPublic, mặc định bật).
+   * Tệp đã lưu chỉ hiện trạng thái (đổi quyền xem tệp đã lưu chưa hỗ trợ).
+   */
+  visibility?: boolean
 }
 
 function formatSize(bytes: number) {
@@ -37,6 +42,7 @@ export default function FileDropzone({
   compact = false,
   invalid,
   onError,
+  visibility = false,
 }: FileDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
@@ -49,7 +55,7 @@ export default function FileDropzone({
         onError?.(`Tệp "${f.name}" vượt quá ${maxSizeMb}MB.`)
         continue
       }
-      next.push({ name: f.name, size: formatSize(f.size), file: f })
+      next.push({ name: f.name, size: formatSize(f.size), file: f, ...(visibility ? { isPublic: true } : {}) })
     }
     onChange(multiple ? [...value, ...next] : next.slice(0, 1))
   }
@@ -116,13 +122,32 @@ export default function FileDropzone({
               key={`${f.name}-${i}`}
               className="flex items-center gap-3 rounded-control bg-surface-2 px-3 py-2"
             >
-              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand text-white">
+              <span className="inline-flex size-8 items-center justify-center rounded-lg bg-brand text-on-brand">
                 <Icon name="file" size={16} />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-body font-medium text-text">{f.name}</span>
                 <span className="text-caption text-text-3">{f.size}</span>
               </span>
+              {visibility &&
+                (f.file ? (
+                  <label className="flex shrink-0 cursor-pointer items-center gap-1.5 text-caption text-text-2 select-none">
+                    <input
+                      type="checkbox"
+                      checked={f.isPublic !== false}
+                      onChange={(e) =>
+                        onChange(value.map((x, j) => (j === i ? { ...x, isPublic: e.target.checked } : x)))
+                      }
+                      className="size-3.5 accent-[var(--color-brand)]"
+                    />
+                    Khách xem được
+                  </label>
+                ) : (
+                  <span className="flex shrink-0 items-center gap-1 text-caption text-text-3">
+                    {f.isPublic === false && <Icon name="lock" size={12} />}
+                    {f.isPublic === false ? 'Chỉ người đã đăng nhập' : 'Khách xem được'}
+                  </span>
+                ))}
               <button
                 type="button"
                 aria-label={`Xoá ${f.name}`}

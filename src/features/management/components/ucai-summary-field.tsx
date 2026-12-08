@@ -180,10 +180,11 @@ export default function UcaiSummaryField({
           <span className="pointer-events-none absolute inset-px flex animate-[fade-in_150ms_ease-out] items-center gap-2 rounded-control bg-white/60 px-3 text-body text-brand backdrop-blur-[3px]">
             <Icon name="sparkles" size={14} className="animate-pulse" />
             <span className="animate-pulse">UCAI đang tóm tắt</span>
-            <span className="inline-flex gap-0.5" aria-hidden="true">
-              <span className="size-1 animate-bounce rounded-full bg-brand [animation-delay:-0.3s]" />
-              <span className="size-1 animate-bounce rounded-full bg-brand [animation-delay:-0.15s]" />
-              <span className="size-1 animate-bounce rounded-full bg-brand" />
+            {/* U-35: ba chấm sáng dần lần lượt, không nảy */}
+            <span className="inline-flex gap-1" aria-hidden="true">
+              <span className="size-1 animate-dot-wave rounded-full bg-brand" />
+              <span className="size-1 animate-dot-wave rounded-full bg-brand [animation-delay:0.15s]" />
+              <span className="size-1 animate-dot-wave rounded-full bg-brand [animation-delay:0.3s]" />
             </span>
           </span>
         )}

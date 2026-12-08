@@ -21,6 +21,8 @@ export interface ChallengeCardProps {
   /** Số ngày còn lại (khi state = open) */
   daysLeft?: number
   coverUrl?: string
+  /** U-16: thẻ đứng (grid) hoặc hàng ngang (list) */
+  layout?: 'grid' | 'list'
   className?: string
 }
 
@@ -37,6 +39,7 @@ export default function ChallengeCard({
   state,
   daysLeft,
   coverUrl,
+  layout = 'grid',
   className,
 }: ChallengeCardProps) {
   const expired = state === 'expired'
@@ -46,7 +49,8 @@ export default function ChallengeCard({
         Đã hết hạn
       </StatusBadge>
     ) : state === 'connected' ? (
-      <StatusBadge tone="info">Đã kết nối</StatusBadge>
+      // U-29: trên ảnh bìa dùng nền xanh đậm chữ trắng
+      <StatusBadge tone="solid">Đã kết nối</StatusBadge>
     ) : (
       <StatusBadge tone="warning">Còn {daysLeft} ngày</StatusBadge>
     )
@@ -55,6 +59,7 @@ export default function ChallengeCard({
     <ContentCardShell
       href={href}
       className={className}
+      layout={layout}
       muted={expired}
       mobileBadges={
         <>
@@ -72,9 +77,12 @@ export default function ChallengeCard({
       cover={
         <CardCover
           src={coverUrl}
+          field={field}
+          seed={href}
+          variant={layout === 'list' ? 'fill' : 'card'}
           muted={expired}
           leftBadge={
-            <StatusBadge tone={expired ? 'neutral' : 'info'} className={expired ? 'bg-white' : ''}>
+            <StatusBadge tone={expired ? 'neutral' : 'category'} className={expired ? 'bg-white' : ''}>
               {field}
             </StatusBadge>
           }
@@ -87,7 +95,8 @@ export default function ChallengeCard({
       title={title}
       summary={summary}
       tags={tags}
-      footerText={state === 'connected' ? `Đăng ${date}` : date}
+      // U-33: mọi thẻ chỉ ghi ngày (trước bài đã kết nối ghi "Đăng <ngày>", bài khác chỉ có ngày)
+      footerText={date}
       // U-05: bài đã hết hạn vẫn mở xem chi tiết được (chỉ không gửi kết nối được nữa)
       action={
         <LinkButton

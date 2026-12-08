@@ -66,7 +66,7 @@ PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54
 
 | Bộ | Mô phỏng | Tài khoản | Bài đăng | Kết nối | Thông báo | Thời gian nạp |
 |---|---|---|---|---|---|---|
-| `demo` | Dữ liệu giả của frontend | 20 | 46 | | | vài giây |
+| `demo` | Dữ liệu giả của frontend | 20 | 81 | | | vài giây |
 | `small` (mặc định của `supabase db reset`) | Web mới chạy khoảng 5 tháng | ~230 | ~400 | ~80 | ~1.100 | vài giây |
 | `large` | Web đã chạy khoảng 3 năm | ~21.600 | ~56.000 | ~7.700 | ~82.000 | khoảng 1 phút |
 

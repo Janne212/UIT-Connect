@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
+import { safeInternalPath } from '@/lib/utils'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
@@ -75,6 +76,8 @@ export default function ProblemForm() {
   const toast = useToast()
   const params = useSearchParams()
   const editId = params.get('edit')
+  // U-20: mở từ trang chi tiết bài (?from=/...) thì lưu / hủy xong quay lại trang đó, không về trang quản lý
+  const back = safeInternalPath(params.get('from'), '/manage/company-posts')
   const version = useDbVersion()
   const draftKey = `uit-connect:draft:problem:${session.userId}`
   const [v, setV] = useState<Values>(EMPTY)
@@ -151,11 +154,11 @@ export default function ProblemForm() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [editId, version])
 
-  // "Hủy": bỏ bài đang soạn (xóa bản nháp) hoặc bỏ các thay đổi chưa lưu, rồi về trang quản lý bài đăng
+  // "Hủy": bỏ bài đang soạn (xóa bản nháp) hoặc bỏ các thay đổi chưa lưu, rồi về trang quản lý bài đăng (hoặc trang chi tiết đã mở form, U-20)
   const leave = () => {
     if (!editId) draft.discard()
     setCancelOpen(false)
-    router.push('/manage/company-posts')
+    router.push(back)
   }
   const requestCancel = () => (sameValues(v, original) ? leave() : setCancelOpen(true))
 
@@ -192,7 +195,7 @@ export default function ProblemForm() {
           ? 'Đã lưu thay đổi. Bài đăng chuyển về trạng thái Chờ duyệt.'
           : 'Đã đăng tải bài toán. Bài đăng đang chờ giảng viên duyệt.',
       )
-      router.push('/manage/company-posts')
+      router.push(back)
     }
   }
 
@@ -209,6 +212,7 @@ export default function ProblemForm() {
         <FormSection title="Tải tệp đính kèm">
           <FileDropzone
             value={v.attachments}
+            visibility
             onChange={(a) => set('attachments', a)}
             onError={(m) => toast.show(m, 'danger')}
           />

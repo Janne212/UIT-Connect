@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import NotificationListItem from '@/components/ui/list-item/notification'
 import ListPanel, { NotificationGroupLabel } from '@/components/ui/list-panel/notification'
 import PageSectionHeader from '@/components/ui/pagehero/section'
@@ -38,7 +39,7 @@ export default function NotificationsView() {
   const [tab, setTab] = useState<'all' | NotificationCategory>('all')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
-  const { data, loading } = useApi(() => listNotifications(session.userId), [session.userId])
+  const { data, loading, error, reload } = useApi(() => listNotifications(session.userId), [session.userId])
 
   const items = (data ?? []).filter(
     (n) => (tab === 'all' || n.category === tab) && matches(query, n.title, n.body),
@@ -88,7 +89,10 @@ export default function NotificationsView() {
           )
         }
       >
-        {loading && !data ? (
+        {error && !data ? (
+          // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện "Không có thông báo"
+          <LoadError variant="plain" onRetry={reload} retrying={loading} />
+        ) : loading && !data ? (
           <div className="h-60 animate-pulse bg-surface-2/50" />
         ) : items.length === 0 ? (
           <EmptyState

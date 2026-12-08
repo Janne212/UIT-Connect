@@ -11,7 +11,7 @@ export interface GroupInviteItemProps {
 /** Một lời mời vào nhóm (Figma: 15. Nhóm - tab Lời mời) */
 export default function GroupInviteItem({ name, description, meta, actions }: GroupInviteItemProps) {
   return (
-    <div className="flex flex-col gap-3 border-b border-line-2 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex animate-fade-in flex-col gap-3 border-b border-line-2 px-5 py-4 last:border-0 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="font-heading text-subtitle font-bold text-ink">{name}</p>
         <p className="text-body text-text-2">{description}</p>

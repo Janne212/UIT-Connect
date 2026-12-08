@@ -3,8 +3,8 @@ import type { ConnectionStatus, PostStatus, ProductKind } from '@/types'
 import type { StatusTone } from '@/components/ui/badge/status-badge'
 import { COLLABORATION_TYPE_LABEL } from '@/lib/constants'
 
-/** Số mục mỗi trang (danh sách dạng thẻ: 6, như Figma) */
-export const PAGE_SIZE = 6
+/** Số mục mỗi trang của trang danh sách. U-16: 12 (lưới 3 cột = 4 hàng; Figma cũ: 6) */
+export const PAGE_SIZE = 12
 
 export const FIELDS = [
   'Trí tuệ nhân tạo',
@@ -46,16 +46,39 @@ export const PROBLEM_STATE_OPTIONS: SelectOption[] = [
   { value: 'expired', label: 'Đã hết hạn' },
 ]
 
+/**
+ * U-15: tên tiếng Việt của 3 loại nội dung (trước là Project / Product / Paper, người không quen tiếng Anh khó phân
+ * biệt). Nhãn ngắn dùng trên thẻ, bảng; PRODUCT_KIND_INFO dùng ở form đăng và bộ lọc (kèm tên tiếng Anh + giải thích).
+ * Nhãn của bảng Quản lý bài đăng ở chế độ BACKEND nằm ở src/lib/mappers/posts.ts: sửa ở đây thì sửa cả ở đó.
+ */
 export const PRODUCT_KIND_LABEL: Record<ProductKind, string> = {
-  project: 'Project',
-  product: 'Product',
-  paper: 'Paper',
+  project: 'Dự án',
+  product: 'Sản phẩm',
+  paper: 'Bài báo',
 }
 
-export const PRODUCT_KIND_OPTIONS: SelectOption[] = (Object.keys(PRODUCT_KIND_LABEL) as ProductKind[]).map(
+export const PRODUCT_KIND_INFO: Record<ProductKind, { title: string; english: string; description: string }> = {
+  project: {
+    title: 'Dự án / Đồ án',
+    english: 'Project',
+    description: 'Đồ án môn học, khóa luận, dự án nghiên cứu hay thử nghiệm đang làm hoặc đã xong.',
+  },
+  product: {
+    title: 'Sản phẩm hoàn thiện',
+    english: 'Product',
+    description: 'Ứng dụng, phần mềm, thiết bị đã chạy được, người khác dùng thử hoặc triển khai được.',
+  },
+  paper: {
+    title: 'Bài báo khoa học',
+    english: 'Paper',
+    description: 'Công trình nghiên cứu đã đăng hoặc gửi đăng ở hội nghị, tạp chí khoa học.',
+  },
+}
+
+export const PRODUCT_KIND_OPTIONS: SelectOption[] = (Object.keys(PRODUCT_KIND_INFO) as ProductKind[]).map(
   (k) => ({
     value: k,
-    label: PRODUCT_KIND_LABEL[k],
+    label: `${PRODUCT_KIND_INFO[k].title} (${PRODUCT_KIND_INFO[k].english})`,
   }),
 )
 

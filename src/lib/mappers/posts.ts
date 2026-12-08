@@ -5,7 +5,8 @@ import { COLLABORATION_TYPE_LABEL, PROJECT_FORM_LABEL } from '@/lib/constants'
 import { dateVN } from '@/lib/time'
 import type { AttachmentRow, ContentRow, ItemRow, PostBaseRow, ProblemRow, ReviewRow, TagRow } from './rows'
 
-const PRODUCT_KIND_LABEL: Record<ProductKind, string> = { project: 'Project', product: 'Product', paper: 'Paper' }
+// U-15: cùng nhãn tiếng Việt với PRODUCT_KIND_LABEL của src/constants/options.ts (cột "Phân loại" của bảng quản lý)
+const PRODUCT_KIND_LABEL: Record<ProductKind, string> = { project: 'Dự án', product: 'Sản phẩm', paper: 'Bài báo' }
 
 export const paragraphs = (text: string | null | undefined) =>
   (text ?? '').split(/\n{2,}/).map((p) => p.trim()).filter(Boolean)

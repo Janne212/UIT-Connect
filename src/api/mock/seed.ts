@@ -1149,6 +1149,81 @@ extraProducts.forEach(([id, groupId, title, kind, faculty, tech, summary, author
   ),
 )
 
+// U-16: đợt bổ sung thứ hai để trang danh sách (12 bài mỗi trang) có nhiều trang và bộ lọc nhiều lựa chọn có dữ liệu
+// [id, doanh nghiệp, tiêu đề, lĩnh vực, kỹ năng (khớp SKILLS), thẻ thêm, tóm tắt]
+const moreProblems: [string, string, string, string, string[], string[], string][] = [
+  ['p-defect', 'c-technova', 'Phát hiện lỗi bề mặt sản phẩm trên dây chuyền', 'Thị giác máy tính', ['Computer Vision', 'PyTorch'], ['YOLO', 'Edge'], 'Nhận diện vết xước, móp méo trên ảnh chụp băng chuyền để loại sản phẩm lỗi tự động.'],
+  ['p-legal-qa', 'c-technova', 'Hỏi đáp văn bản pháp luật bằng mô hình ngôn ngữ', 'Trí tuệ nhân tạo', ['NLP', 'Python'], ['RAG', 'LLM'], 'Trả lời câu hỏi về luật lao động, trích dẫn đúng điều khoản trong văn bản gốc.'],
+  ['p-energy', 'c-tma', 'Dự báo điện năng tiêu thụ của tòa nhà văn phòng', 'Dữ liệu & Phân tích', ['Data', 'Machine Learning'], ['TimeSeries'], 'Dự báo tải điện theo giờ để điều chỉnh điều hòa, giảm chi phí vận hành.'],
+  ['p-phishing', 'c-mbb', 'Phát hiện email lừa đảo nhắm vào nhân viên', 'An toàn thông tin', ['Security', 'NLP'], ['Phishing'], 'Phân loại email nghi lừa đảo, giải thích dấu hiệu để nhân viên tự nhận biết.'],
+  ['p-booking', 'c-kms', 'Ứng dụng đặt phòng họp và chỗ ngồi linh hoạt', 'Web / Mobile', ['Web', 'Mobile', 'React'], ['Flutter'], 'Đặt phòng họp, chỗ ngồi theo ngày, check-in bằng mã QR và thống kê mức sử dụng.'],
+  ['p-cold-chain', 'c-tma', 'Giám sát nhiệt độ chuỗi cung ứng lạnh', 'Hệ nhúng & IoT', ['IoT', 'Cloud'], ['LoRa', 'MQTT'], 'Thiết bị đo nhiệt độ thùng hàng, cảnh báo khi vượt ngưỡng trong lúc vận chuyển.'],
+  ['p-sign', 'c-zalo', 'Nhận dạng ngôn ngữ ký hiệu tiếng Việt', 'Thị giác máy tính', ['Computer Vision', 'Machine Learning'], ['Pose'], 'Chuyển cử chỉ tay trong video thành văn bản để hỗ trợ người khiếm thính.'],
+  ['p-review-sentiment', 'c-vng', 'Phân tích cảm xúc đánh giá ứng dụng', 'Dữ liệu & Phân tích', ['NLP', 'Data'], ['Sentiment'], 'Gom nhóm phản hồi người chơi theo chủ đề và mức độ hài lòng để ưu tiên sửa lỗi.'],
+  ['p-api-gateway', 'c-kms', 'Giám sát và giới hạn truy cập API nội bộ', 'An toàn thông tin', ['Security', 'Cloud'], ['RateLimit'], 'Cổng API ghi nhật ký, phát hiện truy cập bất thường và giới hạn theo người dùng.'],
+  ['p-ocr-id', 'c-mbb', 'Đọc thông tin căn cước công dân từ ảnh chụp', 'Thị giác máy tính', ['Computer Vision', 'Python'], ['OCR', 'eKYC'], 'Trích xuất họ tên, số định danh từ ảnh chụp giấy tờ, kiểm tra ảnh bị chỉnh sửa.'],
+  ['p-tutor', 'c-technova', 'Trợ lý học lập trình cho sinh viên năm nhất', 'Trí tuệ nhân tạo', ['NLP', 'Web'], ['LLM', 'Education'], 'Gợi ý từng bước khi sinh viên bí bài tập, không đưa thẳng lời giải.'],
+  ['p-warehouse-robot', 'c-tma', 'Điều phối robot vận chuyển trong kho', 'Hệ nhúng & IoT', ['IoT', 'Python'], ['ROS', 'PathPlanning'], 'Lập lộ trình cho nhiều robot cùng lúc, tránh va chạm và tắc nghẽn lối đi.'],
+  ['p-loyalty', 'c-vng', 'Hệ thống tích điểm khách hàng thân thiết đa kênh', 'Web / Mobile', ['Web', 'Cloud', 'React'], ['Microservices'], 'Tích và đổi điểm thống nhất giữa ứng dụng, website và cửa hàng.'],
+  ['p-log-anomaly', 'c-kms', 'Phát hiện bất thường trong nhật ký hệ thống', 'Dữ liệu & Phân tích', ['Machine Learning', 'Data', 'Cloud'], ['AIOps'], 'Học mẫu nhật ký bình thường để báo sớm sự cố trước khi người dùng phát hiện.'],
+  ['p-medical-img', 'c-technova', 'Phân vùng tổn thương trên ảnh X-quang phổi', 'Thị giác máy tính', ['Computer Vision', 'PyTorch', 'Machine Learning'], ['Segmentation', 'Medical'], 'Khoanh vùng tổn thương trên ảnh X-quang, hỗ trợ bác sĩ sàng lọc nhanh.'],
+]
+
+moreProblems.forEach(([id, companyId, title, field, skills, extraTags, summary], i) =>
+  problems.push(
+    problem(id, companyId, title, {
+      field,
+      skills,
+      tags: [...skills, ...extraTags],
+      summary,
+      postedAt: `2026-${String(6 + (i % 6)).padStart(2, '0')}-${String(1 + ((i * 5) % 27)).padStart(2, '0')}`,
+      deadline: `2027-${String(1 + (i % 6)).padStart(2, '0')}-${String(3 + ((i * 3) % 25)).padStart(2, '0')}`,
+      views: 180 + ((i * 137) % 1400),
+      review: approved('2026-09-15'),
+    }),
+  ),
+)
+
+// [id, nhóm, tiêu đề, loại, khoa, lĩnh vực, công nghệ (có từ khớp SKILLS), tóm tắt, sinh viên đứng tên (thành viên nhóm)]
+const moreProducts: [string, string, string, Product['kind'], string, string, string[], string, string[]][] = [
+  ['pr-canteen', 'g-nesttech', 'Đặt món căng tin trước giờ nghỉ', 'product', 'SE', 'Web / Mobile', ['Mobile', 'React', 'Cloud'], 'Đặt và thanh toán món ăn trước, nhận tại quầy không phải xếp hàng.', ['s-hoai', 's-huy']],
+  ['pr-timetable', 'g-nesttech', 'Xếp thời khóa biểu tự động cho sinh viên', 'project', 'CS', 'Dữ liệu & Phân tích', ['Python', 'Data'], 'Gợi ý lịch học không trùng giờ, ưu tiên lớp gần nhau và khung giờ yêu thích.', ['s-hoai', 's-minhanh']],
+  ['pr-ocr-note', 'g-edubot', 'Số hóa vở ghi chép viết tay', 'project', 'CS', 'Thị giác máy tính', ['Computer Vision', 'PyTorch'], 'Nhận dạng chữ viết tay tiếng Việt, chuyển vở ghi thành tài liệu tìm kiếm được.', ['s-hoai', 's-binh']],
+  ['pr-quiz-gen', 'g-edubot', 'Sinh câu hỏi trắc nghiệm từ giáo trình', 'paper', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Machine Learning'], 'Tạo câu hỏi và phương án nhiễu từ tài liệu học, đánh giá độ khó tự động.', ['s-van', 's-minhc']],
+  ['pr-credit', 'g-fintech', 'Chấm điểm tín dụng cho người chưa có lịch sử vay', 'paper', 'IS', 'Dữ liệu & Phân tích', ['Machine Learning', 'Data'], 'Dùng dữ liệu thay thế để ước lượng rủi ro, so sánh với mô hình chấm điểm truyền thống.', ['s-van', 's-tung']],
+  ['pr-wallet-sec', 'g-fintech', 'Kiểm thử bảo mật ví điện tử mã nguồn mở', 'project', 'NC', 'An toàn thông tin', ['Security', 'Mobile'], 'Rà soát lỗ hổng xác thực và lưu trữ khóa trên ứng dụng ví, đề xuất bản vá.', ['s-van', 's-hoai']],
+  ['pr-club', 'g-pioneers', 'Cổng quản lý câu lạc bộ sinh viên', 'product', 'IS', 'Web / Mobile', ['Web', 'React'], 'Quản lý thành viên, sự kiện, điểm rèn luyện và thông báo cho các câu lạc bộ.', ['s-huy', 's-mai']],
+  ['pr-air', 'g-pioneers', 'Trạm đo chất lượng không khí giá rẻ', 'project', 'CE', 'Hệ nhúng & IoT', ['IoT', 'Cloud'], 'Đo bụi mịn, CO2 bằng cảm biến giá rẻ, hiển thị bản đồ chất lượng không khí khuôn viên.', ['s-huy']],
+  ['pr-summarize', 'g-askuit', 'Tóm tắt bài giảng từ video lớp học', 'project', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Python'], 'Chuyển giọng giảng viên thành văn bản và tóm tắt ý chính theo từng chương.', ['s-binh', 's-minhc']],
+  ['pr-faq-bot', 'g-askuit', 'Chatbot hỏi đáp thủ tục phòng đào tạo', 'product', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Web'], 'Trả lời câu hỏi về đăng ký học phần, học phí, kèm đường dẫn biểu mẫu chính thức.', ['s-binh']],
+  ['pr-helmet', 'g-horizon', 'Phát hiện người không đội mũ bảo hiểm', 'project', 'CS', 'Thị giác máy tính', ['Computer Vision', 'Machine Learning'], 'Nhận diện xe máy và mũ bảo hiểm từ camera cổng trường, thống kê theo khung giờ.', ['s-tunganh', 's-tung']],
+  ['pr-crowd', 'g-horizon', 'Ước lượng mật độ người trong hội trường', 'paper', 'CS', 'Thị giác máy tính', ['Computer Vision', 'PyTorch'], 'Mô hình đếm người từ ảnh đông đúc, so sánh các kiến trúc trên tập dữ liệu tự thu thập.', ['s-tunganh']],
+  ['pr-honeypot', 'g-k16', 'Mạng bẫy thu thập hành vi tấn công', 'paper', 'NC', 'An toàn thông tin', ['Security', 'Data'], 'Triển khai honeypot, phân tích kỹ thuật tấn công phổ biến vào hệ thống của trường.', ['s-duy', 's-an']],
+  ['pr-password', 'g-k16', 'Công cụ kiểm tra độ mạnh mật khẩu tiếng Việt', 'product', 'NC', 'An toàn thông tin', ['Security', 'Web'], 'Phát hiện mật khẩu dễ đoán dựa trên tên, ngày sinh và cụm từ tiếng Việt phổ biến.', ['s-duy']],
+  ['pr-kaggle', 'g-data', 'Bảng xếp hạng cuộc thi dữ liệu nội bộ', 'product', 'IS', 'Dữ liệu & Phân tích', ['Data', 'Web', 'Python'], 'Nộp bài, chấm điểm tự động và bảng xếp hạng công khai cho cuộc thi của câu lạc bộ.', ['s-van', 's-minhanh']],
+  ['pr-dropout', 'g-data', 'Dự báo sinh viên có nguy cơ bỏ học', 'paper', 'IS', 'Dữ liệu & Phân tích', ['Machine Learning', 'Data'], 'Phân tích điểm số và chuyên cần để cảnh báo sớm, giải thích yếu tố ảnh hưởng.', ['s-van', 's-hoai']],
+  ['pr-volunteer', 'g-hack', 'Nền tảng kết nối tình nguyện viên', 'product', 'SE', 'Web / Mobile', ['Web', 'Mobile', 'Cloud'], 'Đăng hoạt động tình nguyện, đăng ký tham gia và cấp chứng nhận điện tử.', ['s-hoai', 's-van']],
+  ['pr-xray', 'g-research', 'Phát hiện gãy xương trên ảnh X-quang', 'paper', 'CS', 'Thị giác máy tính', ['Computer Vision', 'PyTorch', 'Machine Learning'], 'Mô hình phát hiện vùng gãy xương, đánh giá cùng bác sĩ chẩn đoán hình ảnh.', ['s-van', 's-minhanh']],
+  ['pr-bus', 'g-mobile', 'Theo dõi xe buýt nội khu theo thời gian thực', 'product', 'SE', 'Web / Mobile', ['Mobile', 'IoT'], 'Hiển thị vị trí xe buýt trên bản đồ, báo giờ đến trạm cho sinh viên ký túc xá.', ['s-hoai', 's-minhanh']],
+  ['pr-garden', 'g-mobile', 'Tưới cây tự động cho vườn ký túc xá', 'project', 'CE', 'Hệ nhúng & IoT', ['IoT', 'Mobile'], 'Đo độ ẩm đất, tự bật bơm và điều khiển qua ứng dụng điện thoại.', ['s-hoai']],
+]
+
+moreProducts.forEach(([id, groupId, title, kind, faculty, field, tech, summary, authorIds], i) =>
+  products.push(
+    product(id, groupId, title, {
+      kind,
+      faculty,
+      field,
+      tech,
+      summary,
+      authorIds,
+      postedAt: `2026-${String(5 + (i % 7)).padStart(2, '0')}-${String(2 + ((i * 7) % 26)).padStart(2, '0')}`,
+      views: 120 + ((i * 89) % 1100),
+      review: approved('2026-09-20'),
+    }),
+  ),
+)
+
 // Thêm bài toán của FPT cho trang Quản lý bài đăng
 ;[
   ['p-fpt-hr', 'Xây dựng hệ thống chấm công bằng nhận diện khuôn mặt', 'Thị giác máy tính'],

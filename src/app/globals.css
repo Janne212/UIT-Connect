@@ -5,10 +5,20 @@
  * Giá trị lấy từ mockup Figma và code hiện có.
  *
  * Quy ước: chỉ đưa vào đây màu dùng ở nhiều component.
- * Màu hiếm (chỉ 1 component dùng) thì dùng trực tiếp bg-[#...] trong component đó.
+ * Màu hiếm (chỉ 1 component dùng) thì dùng trực tiếp bg-[#...] trong component đó
+ * (kèm dark:bg-[#...] nếu màu đó không hợp với chế độ tối).
+ *
+ * Chế độ sáng / tối (U-18): <html data-theme="dark"> đổi giá trị các biến màu bên dưới (khối html[data-theme='dark']),
+ * nên mọi class màu của Tailwind (bg-white, text-ink, border-line…) tự đổi theo. Lưu ý:
+ *  - `white` là màu NỀN của khung / thẻ (chế độ tối thành xanh đen). Chữ trắng trên nền màu dùng `text-on-brand`,
+ *    không dùng `text-white`.
+ *  - Lớp phủ tối sau popup dùng `bg-overlay/…`, không dùng `bg-ink/…` (ink là màu chữ, chế độ tối thành màu sáng).
+ *  - Chỉnh riêng cho chế độ tối: `dark:…` (biến thể khai báo bằng @custom-variant bên dưới).
  *
  * Font tự lưu trữ qua gói @fontsource-variable (nạp trong src/app/layout.tsx), không cần mạng khi build.
  */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
 
 @theme {
   /* ---- Font ---- */
@@ -50,7 +60,13 @@
   --color-line-strong: #cbd5e1; /* viền xám đậm hơn */
   --color-surface: #f1f5f9; /* chip tag, nền disabled */
   --color-surface-2: #f2f3ff;
-  --color-white: #ffffff;
+  --color-white: #ffffff; /* nền khung / thẻ (chế độ tối: xanh đen) */
+
+  /* ---- Chữ trên nền màu, lớp phủ (không đổi theo chế độ) ---- */
+  --color-on-brand: #ffffff; /* chữ / icon trên nền brand, danger (thay cho text-white) */
+  --color-on-accent: #0b1b4d; /* chữ trên nút cam */
+  --color-overlay: #0b1b4d; /* lớp phủ sau popup, menu trượt: bg-overlay/30 */
+  --color-page: #f4f7ff; /* nền trang */
 
   /* ---- Trạng thái ---- */
   --color-danger: #b91c1c; /* chữ lỗi, dấu *, khung nhắc nhở */
@@ -104,9 +120,132 @@
   --header-h: 64px; /* chiều cao header dính trên cùng */
 
   /* ---- Hiệu ứng ---- */
-  --animate-fade-in: fade-in 150ms ease-out;
-  --animate-pop-in: pop-in 180ms cubic-bezier(0.2, 0.9, 0.3, 1.2);
-  --animate-slide-up: slide-up 220ms ease-out;
+  /*
+    U-35: chuyển động êm kiểu trang Apple: nhanh lúc đầu rồi chậm dần, không nảy (trước có độ nảy 1.2), dài hơn
+    một chút. Hiệu ứng mở dùng ease-smooth; hiệu ứng đóng ngắn hơn, tăng tốc dần (ease-smooth-in).
+    Mặc định của class transition (không ghi duration / ease) cũng đổi theo.
+  */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth-in: cubic-bezier(0.4, 0, 0.9, 0.6);
+  --default-transition-duration: 220ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-out: fade-out 180ms cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+  --animate-pop-in: pop-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop-out: pop-out 160ms cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+  --animate-slide-up: slide-up 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-drawer-in: slide-in 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-drawer-out: slide-out 240ms cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+  --animate-toast-in: toast-in 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-tab-in: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1); /* nội dung tab mới */
+  --animate-rise-in: rise-in 640ms cubic-bezier(0.22, 1, 0.36, 1) both; /* thẻ hiện lần lượt (đặt animation-delay) */
+  --animate-dot-wave: dot-wave 1.2s ease-in-out infinite; /* ba chấm chờ (thay animate-bounce) */
+
+  /* Nền trang (PageBackground, U-23). Thời gian / độ lệch riêng từng phần tử đặt bằng style (--o, --dx, --dy…) */
+  --animate-twinkle: twinkle 4s ease-in-out infinite; /* sao (tối): chỉ đổi độ sáng, đứng yên tại chỗ */
+  --animate-sparkle: sparkle 4s ease-in-out infinite; /* sao / tia sáng 4 cánh: nhấp nháy tại chỗ */
+  --animate-sky-drift: sky-drift 30s ease-in-out infinite alternate; /* lớp sao trôi chậm */
+  --animate-meteor: meteor 17s linear infinite; /* sao băng */
+  --animate-mote: mote 14s ease-in-out infinite; /* đốm sáng lơ lửng (sáng) */
+  --animate-cloud: cloud 50s ease-in-out infinite alternate; /* mây trôi qua lại */
+  --animate-sun-glow: sun-glow 7s ease-in-out infinite alternate;
+  --animate-sun-rays: sun-rays 150s linear infinite;
+  --animate-logo-shine: logo-shine 900ms ease-out; /* vệt sáng quét qua logo khoa khi rê chuột (U-28) */
+
+  @keyframes logo-shine {
+    0% {
+      opacity: 0;
+      transform: translateX(0) skewX(-12deg);
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(650%) skewX(-12deg);
+    }
+  }
+
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: var(--o, 0.9);
+    }
+    50% {
+      opacity: calc(var(--o, 0.9) * 0.2);
+    }
+  }
+  @keyframes sparkle {
+    0%,
+    100% {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.2;
+      transform: scale(0.6);
+    }
+  }
+  @keyframes sky-drift {
+    to {
+      transform: translate(var(--dx, 10px), var(--dy, -6px));
+    }
+  }
+  @keyframes meteor {
+    0% {
+      opacity: 0;
+      transform: translate(0, 0);
+    }
+    1.5% {
+      opacity: 1;
+    }
+    7%,
+    100% {
+      opacity: 0;
+      transform: translate(var(--mx, -280px), var(--my, 140px));
+    }
+  }
+  @keyframes mote {
+    0%,
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      opacity: 0.35;
+      transform: translate3d(var(--dx, 6px), var(--dy, -16px), 0);
+    }
+  }
+  @keyframes cloud {
+    to {
+      transform: translateX(var(--shift, 60px));
+    }
+  }
+  @keyframes sun-glow {
+    from {
+      opacity: 0.8;
+      transform: scale(1);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.07);
+    }
+  }
+  @keyframes sun-rays {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
 
   @keyframes fade-in {
     from {
@@ -152,6 +291,44 @@
       transform: none;
     }
   }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes slide-out {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes dot-wave {
+    0%,
+    70%,
+    100% {
+      opacity: 0.3;
+      transform: scale(0.8);
+    }
+    35% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
 }
 
 @layer base {
@@ -161,12 +338,25 @@
 
   html {
     -webkit-text-size-adjust: 100%;
+    /*
+      U-35: luôn giữ chỗ cho thanh cuộn. Mở popup / menu điện thoại khóa cuộn trang (overflow: hidden); trước đây thanh
+      cuộn biến mất làm cả trang xô ngang khoảng 15 px (Windows). Nền html cùng màu trang để dải giữ chỗ không lộ màu khác.
+    */
+    scrollbar-gutter: stable;
+    background: var(--color-page);
+  }
+
+  html {
+    color-scheme: light;
+  }
+  html[data-theme='dark'] {
+    color-scheme: dark;
   }
 
   body {
     margin: 0;
     min-height: 100vh;
-    background: #f4f7ff;
+    background: var(--color-page);
     color: var(--color-text);
     font-family: var(--font-sans);
     font-size: var(--text-body);
@@ -214,8 +404,15 @@
     font-weight: 700;
     letter-spacing: -0.2px;
     margin: 0;
-    /* Chia đều các dòng của tiêu đề, không để 1 chữ rơi xuống dòng cuối */
+    /* Tiêu đề trang / mục: chia đều các dòng, không để 1 chữ rơi xuống dòng cuối */
     text-wrap: balance;
+  }
+
+  /* U-37: tiêu đề trong thẻ (h3, h4) chạy hết chiều ngang rồi mới xuống dòng, chỉ tránh dòng cuối còn 1 chữ.
+     "balance" chia đều các dòng nên tiêu đề dài hơn 1 dòng một chút bị bẻ ở khoảng nửa thẻ */
+  h3,
+  h4 {
+    text-wrap: pretty;
   }
 
   /* Đoạn văn: tránh dòng cuối chỉ còn 1 từ */
@@ -274,10 +471,11 @@
 
 /* Hiệu ứng bóng đổ nhẹ khi rê chuột qua một khối (thẻ trên trang chủ, danh sách...) */
 @utility card-hover {
+  /* U-35: dài hơn, đường cong êm (trước 200 ms ease) */
   transition:
-    box-shadow 200ms ease,
-    transform 200ms ease,
-    border-color 200ms ease;
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1);
   &:hover {
     box-shadow: 0 12px 28px -8px rgba(29, 78, 216, 0.16);
     border-color: rgb(29 78 216 / 0.22);
@@ -340,4 +538,134 @@
     color: var(--color-text-strong);
     font-weight: 600;
   }
+}
+
+/* ------------------------------------------------------------------ */
+/* Header dính trên cùng (U-09): trong suốt ở đầu trang, mờ nền dần khi cuộn */
+/* ------------------------------------------------------------------ */
+:root {
+  /* màu nền kính của header (r g b), độ đục do JS tính theo vị trí cuộn */
+  --header-glass: 244 247 255;
+  --header-line: 220 229 245;
+}
+
+/* ------------------------------------------------------------------ */
+/* Chế độ tối (U-18)                                                   */
+/* Không nằm trong @layer nên thắng các biến của @theme (nằm trong layer theme). */
+/* ------------------------------------------------------------------ */
+html[data-theme='dark'] {
+  --color-brand: #6b93ff;
+  --color-brand-hover: #86a7ff;
+  --color-brand-active: #4f7cf0;
+  --color-brand-soft: #24356c;
+  --color-brand-softer: #1a2750;
+
+  --color-accent: #ff8a33;
+  --color-accent-hover: #ff9f57;
+  --color-accent-soft: #3b2616;
+  --color-accent-text: #ffb27a;
+
+  --color-info-soft: #133149;
+  --color-info-softer: #10263a;
+
+  --color-ink: #eaf0ff;
+  --color-ink-2: #c3d3ff;
+  --color-text: #e3e9f6;
+  --color-text-strong: #ced7e8;
+  --color-text-2: #a9b5cb;
+  --color-text-3: #8c99b3;
+  --color-muted: #66728d;
+
+  /* U-23: thẻ (white) sáng hơn nền trang một bậc, viền rõ hơn, để nội dung nổi lên trên nền sao */
+  --color-line: #2c3b66;
+  --color-line-2: #253259;
+  --color-line-strong: #3b4c7c;
+  --color-surface: #1e2a4f;
+  --color-surface-2: #1b2648;
+  --color-white: #141e3c;
+  --color-page: #060a17;
+
+  --color-on-brand: #ffffff;
+  --color-on-accent: #0b1b4d;
+  --color-overlay: #01040d;
+
+  --color-danger: #f87171;
+  --color-danger-strong: #ef4444;
+  --color-danger-soft: #3a1720;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #392b0e;
+  --color-success: #4ade80;
+  --color-success-soft: #0f3020;
+
+  /* viền sáng mảnh ở mép trên (inset) + bóng đậm: thẻ trông nổi lên thay vì lõm xuống */
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 12px 32px -10px rgba(0, 0, 0, 0.65);
+  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  --header-glass: 8 13 30;
+  --header-line: 39 52 90;
+}
+
+html[data-theme='dark'] .bg-auth-panel {
+  background-image: linear-gradient(
+    141.43deg,
+    #2a1f2b 6.1385%,
+    #16224a 35.43%,
+    #102a45 75.337%,
+    #0f3336 109.15%
+  );
+}
+
+html[data-theme='dark'] .card-hover:hover {
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+  border-color: rgb(107 147 255 / 0.35);
+}
+
+/*
+ * U-35: khối hiện dần khi cuộn tới (kiểu trang Apple): mờ và thấp hơn 28 px rồi trồi lên. Chỉ ẩn khi có
+ * html[data-motion] (THEME_INIT_SCRIPT đặt khi người dùng không bật "giảm chuyển động"), nên khi chưa chạy JavaScript
+ * hoặc đã giảm chuyển động thì nội dung vẫn hiện đủ. Component Reveal thêm data-shown khi khối vào màn hình.
+ */
+html[data-motion] [data-reveal] {
+  transition:
+    opacity 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+html[data-motion] [data-reveal]:not([data-shown]) {
+  opacity: 0;
+  translate: 0 28px;
+}
+
+/* U-35: ảnh hiện dần khi tải xong (FadeImage) */
+html[data-motion] img[data-fade]:not([data-loaded]) {
+  opacity: 0;
+}
+
+/*
+ * U-35: đổi sáng / tối bằng View Transition (src/lib/theme.ts): cả trang hòa dần sang màu mới, kể cả gradient, bóng,
+ * ảnh (những thứ transition màu không đổi mượt được).
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * Đổi chế độ: chuyển màu nền / chữ mượt (tắt khi người dùng chọn giảm chuyển động).
+ * U-23: phần tử có class theme-anim (nền trang, nút gạt sáng / tối) giữ hiệu ứng riêng (mặt trời lặn, trăng mọc,
+ * nút gạt trượt); trước đây rule này ghi đè transition của chúng nên đổi chế độ bị giật.
+ */
+html.theme-switching,
+html.theme-switching *:not(.theme-anim, .theme-anim *),
+html.theme-switching *:not(.theme-anim, .theme-anim *)::before,
+html.theme-switching *:not(.theme-anim, .theme-anim *)::after {
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    fill 300ms ease !important;
 }

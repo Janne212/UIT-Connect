@@ -26,7 +26,7 @@ export default function ConnectionListItem({
     <button
       type="button"
       onClick={onOpen}
-      className="flex w-full items-center gap-4 border-b border-line-2 px-5 py-4 text-left transition-colors last:border-0 hover:bg-brand-softer/60"
+      className="flex w-full animate-fade-in items-center gap-4 border-b border-line-2 px-5 py-4 text-left transition-colors last:border-0 hover:bg-brand-softer/60"
     >
       <span className="min-w-0 flex-1">
         <span className="block font-heading text-subtitle font-bold text-ink">{title}</span>

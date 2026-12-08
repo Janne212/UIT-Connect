@@ -251,7 +251,7 @@ export default function ConnectionDetailModal({
                 <p>{c.proposal}</p>
                 {c.attachment && (
                   <div className="mt-3 flex items-center gap-3 rounded-control bg-surface-2 px-3 py-2.5">
-                    <span className="grid size-10 place-items-center rounded-lg bg-brand text-white">
+                    <span className="grid size-10 place-items-center rounded-lg bg-brand text-on-brand">
                       <Icon name="file" size={18} />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -287,7 +287,7 @@ export default function ConnectionDetailModal({
                       key={p.name}
                       className="flex items-center gap-3 border-b border-line-2 py-2.5 last:border-0"
                     >
-                      <Avatar initials={p.initials} tone={p.tone} size="lg" />
+                      <Avatar name={p.name} initials={p.initials} tone={p.tone} size="lg" />
                       <span>
                         <span className="block text-body font-medium text-text">{p.name}</span>
                         <span className="block text-small text-text-3">{p.role}</span>
@@ -595,9 +595,9 @@ function ProgressTab({
             <span
               className={`relative z-[1] grid size-7 shrink-0 place-items-center rounded-full text-caption font-semibold ${
                 passed
-                  ? 'bg-brand text-white'
+                  ? 'bg-brand text-on-brand'
                   : active
-                    ? 'bg-brand text-white ring-4 ring-brand-soft'
+                    ? 'bg-brand text-on-brand ring-4 ring-brand-soft'
                     : 'bg-surface-2 text-text-3'
               }`}
             >

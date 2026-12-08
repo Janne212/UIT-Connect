@@ -1,7 +1,7 @@
-import StudentProfileView from '@/features/profiles/components/student-profile-view'
+import { redirect } from 'next/navigation'
 
-/** Hồ sơ sinh viên - tab Sản phẩm */
-export default async function StudentProductsPage({ params }: { params: Promise<{ id: string }> }) {
+/** U-34: hồ sơ là một trang, tab Sản phẩm đổi ngay trong trang. Link cũ .../products chuyển về trang hồ sơ. */
+export default async function LegacyStudentProductsPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  return <StudentProfileView id={id} initialTab="products" />
+  redirect(`/profiles/student/${id}`)
 }

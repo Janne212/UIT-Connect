@@ -19,12 +19,17 @@ export interface FooterContactItem {
 }
 
 export interface FooterSocial {
-  name: 'facebook' | 'youtube' | 'linkedin' | 'instagram'
+  /** Tên icon. U-31: thêm globe (website) */
+  name: 'facebook' | 'youtube' | 'linkedin' | 'instagram' | 'globe'
   href: string
+  /** Nhãn đọc cho trình đọc màn hình / chú thích khi rê chuột */
+  label?: string
 }
 
 export interface FooterProps {
   logoSrc?: string
+  /** U-18: logo dùng ở giao diện tối */
+  logoDarkSrc?: string
   logoAlt?: string
   brandText?: string
   /** Đoạn giới thiệu dưới logo */
@@ -43,6 +48,7 @@ export interface FooterProps {
 
 export default function Footer({
   logoSrc,
+  logoDarkSrc,
   logoAlt = 'UIT Connect',
   brandText = 'Connect UIT',
   description,
@@ -58,7 +64,7 @@ export default function Footer({
       {/* Lớp nền mờ 25px như Figma (xanh nhạt trên -> đào dưới) */}
       <div
         aria-hidden="true"
-        className="absolute inset-0 -z-10 bg-gradient-to-b from-[#dce8ff] to-[#ffe9d6] blur-[25px]"
+        className="absolute inset-0 -z-10 bg-gradient-to-b from-[#dce8ff] to-[#ffe9d6] blur-[25px] dark:from-[#0d1530] dark:to-[#1a1428]"
       />
 
       <div className="page-container flex flex-col gap-8 pt-14 pb-5">
@@ -66,7 +72,16 @@ export default function Footer({
           {/* Thương hiệu */}
           <div className="flex flex-col gap-4">
             {logoSrc ? (
-              <img src={logoSrc} alt={logoAlt} className="h-9 w-auto self-start" />
+              <>
+                <img
+                  src={logoSrc}
+                  alt={logoAlt}
+                  className={`h-9 w-auto self-start ${logoDarkSrc ? 'dark:hidden' : ''}`}
+                />
+                {logoDarkSrc && (
+                  <img src={logoDarkSrc} alt={logoAlt} className="hidden h-9 w-auto self-start dark:block" />
+                )}
+              </>
             ) : (
               <span className="font-heading text-heading font-extrabold tracking-tight text-brand">
                 {brandText}
@@ -74,12 +89,13 @@ export default function Footer({
             )}
             {description && <p className="max-w-[290px] text-body leading-5 text-ink-2">{description}</p>}
             {socials.length > 0 && (
-              <ul className="flex items-center gap-3">
+              <ul className="flex flex-wrap items-center gap-3">
                 {socials.map((s) => (
                   <li key={s.name}>
                     <a
                       href={s.href}
-                      aria-label={s.name}
+                      aria-label={s.label ?? s.name}
+                      title={s.label ?? s.name}
                       target="_blank"
                       rel="noreferrer"
                       className="inline-flex size-9 items-center justify-center rounded-[10px] border-[1.5px] border-ink text-ink transition-colors hover:border-brand hover:bg-white/60 hover:text-brand"

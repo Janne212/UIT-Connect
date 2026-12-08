@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import GroupInviteItem from '@/components/ui/list-item/grp-invite'
 import GroupListItem from '@/components/ui/list-item/grp'
 import ListPanel from '@/components/ui/list-panel/grp'
@@ -122,7 +123,8 @@ export default function GroupsView() {
     </form>
   )
 
-  const loading = (tab === 'mine' ? mine : invites).loading && list.length === 0
+  const current = tab === 'mine' ? mine : invites
+  const loading = current.loading && list.length === 0
 
   if (!hydrated) return null
 
@@ -157,7 +159,10 @@ export default function GroupsView() {
           )
         }
       >
-        {loading ? (
+        {current.error && !current.data ? (
+          // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện "Chưa có nhóm nào"
+          <LoadError variant="plain" onRetry={current.reload} retrying={current.loading} />
+        ) : loading ? (
           <div className="h-40 animate-pulse bg-surface-2/50" />
         ) : filtered.length === 0 && !creating ? (
           tab === 'mine' ? (

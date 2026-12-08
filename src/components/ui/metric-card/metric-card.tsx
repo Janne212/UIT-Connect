@@ -19,7 +19,12 @@ const tones: Record<MetricTone, string> = {
 export default function MetricCard({ value, label, hint, tone = 'brand', className = '' }: MetricCardProps) {
   return (
     <div className={`rounded-card border border-line bg-white px-5 py-5 shadow-card ${className}`}>
-      <p className={`font-heading text-section font-bold ${tones[tone]}`}>{value}</p>
+      {/* U-13: số to hơn (trước 22px), chữ giữ nguyên */}
+      <p
+        className={`font-heading text-[34px] leading-[40px] font-extrabold tracking-tight tabular-nums sm:text-[40px] sm:leading-[46px] ${tones[tone]}`}
+      >
+        {value}
+      </p>
       <p className="mt-2 text-caption font-semibold tracking-wide text-text-strong uppercase">{label}</p>
       {hint && <p className="mt-1 text-caption text-text-3">{hint}</p>}
     </div>

@@ -1,8 +1,10 @@
 'use client'
 
 import { useEffect, type ReactNode } from 'react'
+import { MotionConfig } from 'framer-motion'
 import type { Session } from '@/types'
 import { SessionProvider } from '@/hooks/use-session'
+import { ThemeProvider } from '@/hooks/use-theme'
 import { ToastProvider } from '@/components/ui/toast/toast'
 import { hydrateFromStorage } from '@/api/mock/db'
 import { BACKEND } from '@/api/backend/config'
@@ -27,13 +29,18 @@ export default function Providers({
   }, [])
 
   return (
-    <SessionProvider initialSession={initialSession}>
-      <ToastProvider>
-        {children}
-        <LiveNotifications />
-        <SessionWatcher />
-        {BACKEND ? initialSession && <RealtimeNotifications userId={initialSession.userId} /> : <DevRoleSwitcher />}
-      </ToastProvider>
-    </SessionProvider>
+    // reducedMotion="user": người dùng bật "giảm chuyển động" trong hệ điều hành thì hiệu ứng trượt chỉ còn đổi tức thì
+    <MotionConfig reducedMotion="user">
+      <ThemeProvider>
+        <SessionProvider initialSession={initialSession}>
+          <ToastProvider>
+            {children}
+            <LiveNotifications />
+            <SessionWatcher />
+            {BACKEND ? initialSession && <RealtimeNotifications userId={initialSession.userId} /> : <DevRoleSwitcher />}
+          </ToastProvider>
+        </SessionProvider>
+      </ThemeProvider>
+    </MotionConfig>
   )
 }

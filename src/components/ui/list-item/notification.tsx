@@ -32,7 +32,7 @@ export default function NotificationListItem({
     <button
       type="button"
       onClick={onOpen}
-      className={`flex w-full items-start gap-4 border-b border-line-2 px-5 py-4 text-left transition-colors last:border-0 ${
+      className={`flex w-full animate-fade-in items-start gap-4 border-b border-line-2 px-5 py-4 text-left transition-colors last:border-0 ${
         unread ? 'bg-brand-softer hover:bg-brand-soft/60' : 'bg-white hover:bg-surface-2'
       }`}
     >

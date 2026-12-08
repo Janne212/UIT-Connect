@@ -10,6 +10,7 @@ import ContentCardGrid from '@/components/ui/content-card-grid/grp-product'
 import JoinCard from '@/components/ui/cta-banner/join'
 import DetailContentPanel from '@/components/ui/article-panel/detail-content'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import Icon from '@/components/ui/icon/icon'
 import AuthorCard from '@/components/ui/owner-info/author-card'
 import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
@@ -27,6 +28,8 @@ import { useAction, useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { formatDate } from '@/lib/format'
 import DetailSkeleton from './detail-skeleton'
+import AttachmentList from './attachment-list'
+import OwnerEditAction from './owner-edit-action'
 import PostStatusBanner from './post-status-banner'
 import ProductCardItem from './product-card-item'
 
@@ -36,7 +39,7 @@ export default function ProductDetailView({ id }: { id: string }) {
   const pathname = usePathname()
   const toast = useToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const { data: product, loading } = useApi(() => getProduct(id), [id])
+  const { data: product, loading, error, reload } = useApi(() => getProduct(id), [id])
   const similar = useApi(() => (product ? listSimilarProducts(product) : Promise.resolve([])), [product?.id])
   const connect = useAction(createProductConnection)
 
@@ -49,6 +52,14 @@ export default function ProductDetailView({ id }: { id: string }) {
   }, [id])
 
   if (loading && product === undefined) return <DetailSkeleton />
+  // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
+  if (error && product === undefined) {
+    return (
+      <PageContainer>
+        <LoadError onRetry={reload} retrying={loading} />
+      </PageContainer>
+    )
+  }
 
   const isAuthor = !!product && session?.role === 'student' && product.authorIds.includes(session.userId)
   const canSee = product && (product.status === 'approved' || isAuthor || session?.role === 'lecturer')
@@ -102,10 +113,20 @@ export default function ProductDetailView({ id }: { id: string }) {
       </LinkButton>
     )
   } else if (isAuthor) {
-    action = (
-      <LinkButton href="/manage/student-posts" variant="outline" fullWidth>
-        Quản lý bài đăng
-      </LinkButton>
+    // U-20: người quản lý sản phẩm (sản phẩm cá nhân: người đăng; sản phẩm nhóm: trưởng nhóm hiện tại) sửa thẳng
+    // từ trang chi tiết. Thành viên khác chỉ xem, vì database chỉ cho người quản lý sửa (app.owns_post).
+    const manager = personal ? product.authorIds[0] === session.userId : leaderId === session.userId
+    action = manager ? (
+      <OwnerEditAction
+        status={product.status}
+        editHref={`/forms/product?edit=${product.id}`}
+        from={pathname}
+        manageHref="/manage/student-posts"
+      />
+    ) : (
+      <p className="rounded-control bg-surface px-3 py-2.5 text-center text-caption text-text-3">
+        Bạn là thành viên của sản phẩm này. Chỉ trưởng nhóm có thể chỉnh sửa bài đăng.
+      </p>
     )
   } else if (can(session.role, 'connectToProduct')) {
     action = existing ? (
@@ -144,7 +165,8 @@ export default function ProductDetailView({ id }: { id: string }) {
   ]
 
   return (
-    <PageContainer className="flex flex-col gap-6">
+    // U-35: tải xong thì nội dung hiện dần (trước: khung chờ đổi sang nội dung cái rụp)
+    <PageContainer className="flex animate-fade-in flex-col gap-6">
       {(isAuthor || session?.role === 'lecturer') && (
         <PostStatusBanner status={product.status} review={product.review} />
       )}
@@ -152,6 +174,8 @@ export default function ProductDetailView({ id }: { id: string }) {
         title={product.title}
         badge={PRODUCT_KIND_LABEL[product.kind].toUpperCase()}
         coverUrl={product.coverUrl}
+        field={product.field}
+        seed={product.id}
         views={product.views}
         author={ownerName}
         authorHref={ownerHref}
@@ -173,7 +197,7 @@ export default function ProductDetailView({ id }: { id: string }) {
                           key={m.label}
                           className="rounded-control border border-brand-soft bg-brand-softer px-4 py-4"
                         >
-                          <p className="font-heading text-section font-bold text-brand">{m.value}</p>
+                          <p className="font-heading text-[30px] leading-9 font-extrabold tracking-tight text-brand">{m.value}</p>
                           <p className="mt-1 text-caption text-text-3">{m.label}</p>
                         </div>
                       ))}
@@ -215,6 +239,10 @@ export default function ProductDetailView({ id }: { id: string }) {
                     ),
                   },
                 ]
+              : []),
+            // U-22: tệp đính kèm khi đăng bài (trước đây chọn tệp xong không nơi nào hiện)
+            ...(product.attachments.length
+              ? [{ title: 'Tệp đính kèm', content: <AttachmentList items={product.attachments} signedIn={!!session} /> }]
               : []),
           ]}
         />

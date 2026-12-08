@@ -28,7 +28,9 @@ export default function AuthPromoPanel({
     <aside className="bg-auth-panel sticky top-6 hidden self-start h-[calc(100dvh-24px)] flex-col overflow-hidden rounded-t-[20px] border border-b-0 border-brand/40 px-10 pt-8 pb-7 shadow-pop lg:flex">
       <Link href="/" aria-label="UIT Connect - Trang chủ" className="self-start">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/logo.svg" alt="UIT Connect" className="h-9 w-auto" />
+        <img src="/logo.svg" alt="UIT Connect" className="h-9 w-auto dark:hidden" />
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/logo-white.svg" alt="UIT Connect" className="hidden h-9 w-auto dark:block" />
       </Link>
       <div className="my-auto max-w-[440px] py-6">
         <h1 className="text-[30px] leading-[40px]">{title}</h1>

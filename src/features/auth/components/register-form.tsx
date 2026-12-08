@@ -35,7 +35,7 @@ export default function RegisterForm({ type }: { type: AccountType }) {
   const [errors, setErrors] = useState<Errors<Field>>({})
   // Đăng ký xong, đang chuyển trang: giữ nút khóa để không gửi lần hai
   const [leaving, setLeaving] = useState(false)
-  // Chế độ BACKEND (C-04, thay C-03): đăng ký xong đã đăng nhập, vào trang hồ sơ như chế độ dữ liệu mẫu.
+  // Chế độ BACKEND (C-04, thay C-03): đăng ký xong đã đăng nhập, vào trang chính của vai trò như chế độ dữ liệu mẫu (U-11).
   // Project bật xác nhận email thì chưa có phiên: về trang chủ kèm hướng dẫn mở email xác nhận.
   const backendAction = useAction(async () => {
     const res = isStudent
@@ -104,7 +104,9 @@ export default function RegisterForm({ type }: { type: AccountType }) {
     const session = await action.run()
     if (session) {
       setLeaving(true)
-      signIn(session, { next: isStudent ? '/settings/student' : '/settings/company', welcome: 'new' })
+      // U-11: đăng ký xong vào thẳng trang chính của vai trò (SV: Bài toán doanh nghiệp, DN: Sản phẩm sinh viên),
+      // không qua trang hồ sơ / trang giới thiệu / đăng nhập nữa
+      signIn(session, { welcome: 'new' })
     }
   }
 

@@ -3,7 +3,8 @@
 import { useCallback, useId, useRef, useState, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../icon/icon'
-import { dropdownItemClass, dropdownPanelClass, useFloating } from '../menu/use-floating'
+import { dropdownItemClass, dropdownMotion, dropdownPanelClass, useFloating } from '../menu/use-floating'
+import { usePresence } from '@/hooks/use-presence'
 import { inputBaseClass, inputSizeClass, inputStateClass, type InputSize } from './text'
 
 export interface SelectOption {
@@ -47,6 +48,8 @@ export default function Select({
   const autoId = useId()
   const listId = `${id ?? autoId}-list`
   const [open, setOpen] = useState(false)
+  // U-35: giữ khung thêm một lúc khi đóng để chạy hiệu ứng đóng
+  const panel = usePresence(open, 160)
   const [active, setActive] = useState(0)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLUListElement>(null)
@@ -132,7 +135,7 @@ export default function Select({
           className={`shrink-0 text-text-3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
         />
       </button>
-      {open &&
+      {panel.mounted &&
         createPortal(
           <ul
             ref={panelRef}
@@ -143,7 +146,7 @@ export default function Select({
                 ? { top: style.top, left: style.left, minWidth: style.minWidth, maxHeight: style.maxHeight }
                 : { visibility: 'hidden' }
             }
-            className={dropdownPanelClass}
+            className={`${dropdownPanelClass} ${dropdownMotion(panel.closing)}`}
           >
             {placeholder && !placeholderIsOption && (
               <li role="option" aria-selected={!selected}>

@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../icon/icon'
+import { usePresence } from '@/hooks/use-presence'
 
 export type ModalSize = 'sm' | 'md' | 'lg'
 
@@ -35,6 +36,8 @@ const sizes: Record<ModalSize, string> = {
 /**
  * Modal - khung popup dùng chung (Figma: các "Cửa sổ ...").
  * Đóng bằng Esc, nút X hoặc bấm nền mờ. Khoá cuộn trang khi mở.
+ * U-35: đóng cũng có hiệu ứng (nền mờ đi, khung thu nhỏ nhẹ) thay vì biến mất ngay; lúc đóng vẫn vẽ nội dung cũ
+ * (nơi gọi thường xoá dữ liệu ngay khi đóng) để khung không bị co lại giữa chừng.
  */
 export default function Modal({
   open,
@@ -53,6 +56,10 @@ export default function Modal({
   const panelRef = useRef<HTMLDivElement>(null)
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
+  const { mounted, closing } = usePresence(open, 180)
+  const last = useRef({ title, footer, children })
+  if (open) last.current = { title, footer, children }
+  const view = open ? { title, footer, children } : last.current
 
   useEffect(() => {
     if (!open) return
@@ -71,30 +78,32 @@ export default function Modal({
     }
   }, [open])
 
-  if (!open || typeof document === 'undefined') return null
+  if (!mounted || typeof document === 'undefined') return null
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6">
+    <div
+      className={`fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 ${closing ? 'pointer-events-none' : ''}`}
+    >
       <div
         aria-hidden="true"
-        className="absolute inset-0 animate-fade-in bg-ink/30 backdrop-blur-[2px]"
+        className={`absolute inset-0 bg-overlay/30 backdrop-blur-[2px] ${closing ? 'animate-fade-out' : 'animate-fade-in'}`}
         onClick={persistent ? undefined : onClose}
       />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-labelledby={title ? titleId : undefined}
+        aria-labelledby={view.title ? titleId : undefined}
         tabIndex={-1}
-        className={`relative flex max-h-[calc(100dvh-24px)] w-full animate-pop-in flex-col overflow-hidden rounded-modal bg-white shadow-modal outline-none sm:max-h-[calc(100dvh-48px)] ${
+        className={`relative flex max-h-[calc(100dvh-24px)] w-full ${closing ? 'animate-pop-out' : 'animate-pop-in'} flex-col overflow-hidden rounded-modal bg-white shadow-modal outline-none sm:max-h-[calc(100dvh-48px)] ${
           fixedHeight ? 'h-[min(600px,calc(100dvh-24px))]' : ''
         } ${sizes[size]} ${className}`}
       >
-        {(title || !hideClose) && (
+        {(view.title || !hideClose) && (
           <div className="flex shrink-0 items-center justify-between gap-4 px-4 pt-4 pb-2 sm:px-5">
-            {title ? (
+            {view.title ? (
               <h2 id={titleId} className="font-sans text-subtitle font-semibold text-text">
-                {title}
+                {view.title}
               </h2>
             ) : (
               <span />
@@ -111,10 +120,10 @@ export default function Modal({
             )}
           </div>
         )}
-        <div className={`min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-5 ${bodyClassName}`}>{children}</div>
-        {footer && (
+        <div className={`min-h-0 flex-1 overflow-y-auto px-4 pb-5 sm:px-5 ${bodyClassName}`}>{view.children}</div>
+        {view.footer && (
           <div className="flex shrink-0 flex-wrap items-center justify-end gap-2.5 border-t border-line-2 px-4 py-3 sm:px-5">
-            {footer}
+            {view.footer}
           </div>
         )}
       </div>
