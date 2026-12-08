@@ -844,7 +844,7 @@ export const notifications: AppNotification[] = [
     body: 'FPT Software vừa gửi yêu cầu kết nối tới nhóm NestTech.',
     createdAt: '2026-12-04T09:15:00',
     read: false,
-    href: '/connections',
+    href: '/connections?open=cn-edge-llm',
   },
   {
     id: 'n3',
@@ -868,7 +868,7 @@ export const notifications: AppNotification[] = [
     body: 'Lý do: mô tả chưa đủ chi tiết, thiếu phương pháp thực nghiệm.',
     createdAt: '2026-11-27T14:00:00',
     read: false,
-    href: '/manage/student-posts',
+    href: '/products/pr-edubot',
   },
   {
     id: 'n5',
@@ -880,7 +880,7 @@ export const notifications: AppNotification[] = [
     body: 'MB Bank xác nhận hoàn thành hợp tác và để lại đánh giá 5/5.',
     createdAt: '2026-11-26T09:00:00',
     read: true,
-    href: '/connections',
+    href: '/connections?open=cn-mbb',
   },
   {
     id: 'n6',
@@ -916,7 +916,7 @@ export const notifications: AppNotification[] = [
     body: 'Nghiêm Thúy Hoài gửi đề xuất cho bài toán “Tối ưu hệ thống gợi ý sản phẩm”.',
     createdAt: '2026-12-01T10:00:00',
     read: false,
-    href: '/connections',
+    href: '/connections?open=cn-recsys-hoai',
   },
   {
     id: 'n11',
@@ -928,7 +928,7 @@ export const notifications: AppNotification[] = [
     body: '“Xây dựng nền tảng quản lý năng lượng thông minh cho tòa nhà” cần bổ sung tiêu chí nghiệm thu.',
     createdAt: '2026-11-22T15:00:00',
     read: false,
-    href: '/manage/company-posts',
+    href: '/problems/p-energy',
   },
   {
     id: 'n12',
@@ -1242,5 +1242,12 @@ for (let i = 0; i < 8; i++) {
     ][i % 4],
     createdAt: `2026-11-${String(10 + i).padStart(2, '0')}T09:00:00`,
     read: true,
+    // U-01, U-02: thông báo duyệt bài -> trang chi tiết bài; thông báo kết nối -> mở popup kết nối
+    href: [
+      '/products/pr-recsys',
+      '/connections?open=cn-gnn-poc&tab=progress',
+      undefined,
+      undefined,
+    ][i % 4],
   })
 }

@@ -3,6 +3,9 @@ import { cache } from 'react';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import type { Role } from '@/types/backend';
+import type { Session } from '@/types';
+import { isSupabaseConfigured } from '@/lib/supabase/proxy';
+import { decodeSession, SESSION_COOKIE } from '@/lib/session';
 
 // Cột của "Profile" mà trang cần. Email đăng nhập chỉ nằm ở auth.users, client không đọc được.
 export const PROFILE_COLUMNS =
@@ -29,4 +32,16 @@ export async function requireRole(...roles: Role[]) {
 
 export function isStaff(role: Role | undefined | null) {
   return role === 'lecturer' || role === 'admin';
+}
+
+// Phiên dạng frontend ({ userId, role }) cho layout / trang server. Có Supabase: lấy từ phiên Supabase (admin hiện như
+// giảng viên — frontend chỉ có 3 vai trò). Chưa cấu hình Supabase: đọc cookie phiên giả của chế độ dữ liệu mẫu.
+export async function getServerSession(): Promise<Session | null> {
+  if (!isSupabaseConfigured()) {
+    const { cookies } = await import('next/headers');
+    return decodeSession((await cookies()).get(SESSION_COOKIE)?.value);
+  }
+  const profile = await getCurrentProfile();
+  if (!profile || !profile.is_active) return null;
+  return { userId: profile.id, role: profile.role === 'admin' ? 'lecturer' : profile.role };
 }

@@ -1,5 +1,6 @@
 import type {
-  CollaborationType, ConnectionStatus, MembershipStatus, PostType, ProjectForm, ReviewStatus, Role, SolveStatus, TagKind,
+  CollaborationType, ConnectionPhase, ConnectionStatus, MembershipStatus, PostType, ProjectForm, ReviewStatus, Role,
+  SolveStatus, TagKind,
 } from '@/types/backend';
 
 export const ROLE_LABEL: Record<Role, string> = {
@@ -18,7 +19,7 @@ export const POST_TYPE_LABEL: Record<PostType, string> = {
 
 // Trạng thái duyệt bài đăng (bảng theo dõi publish: chờ duyệt / hết hạn / bị từ chối / đã đăng)
 export const REVIEW_STATUS_LABEL: Record<ReviewStatus, string> = {
-  pending_review: 'Chờ duyệt',
+  pending: 'Chờ duyệt',
   approved: 'Đã đăng',
   rejected: 'Bị từ chối',
   expired: 'Hết hạn duyệt',
@@ -41,6 +42,18 @@ export const CONNECTION_STATUS_LABEL: Record<ConnectionStatus, string> = {
   completed: 'Đã hoàn thành',
 };
 
+// L-04: ba giai đoạn của kết nối đang triển khai (FLOW mục 7) — số thứ tự = ConnectionStage của frontend
+export const CONNECTION_PHASE_LABEL: Record<ConnectionPhase, string> = {
+  proposal_review: 'Chờ phê duyệt proposal',
+  execution: 'Thực hiện',
+  closing: 'Kết thúc',
+};
+export const CONNECTION_PHASE_STAGE: Record<ConnectionPhase, 1 | 2 | 3> = {
+  proposal_review: 1,
+  execution: 2,
+  closing: 3,
+};
+
 export const MEMBERSHIP_STATUS_LABEL: Record<MembershipStatus, string> = {
   invited: 'Đang mời',
   active: 'Thành viên',
@@ -50,13 +63,15 @@ export const MEMBERSHIP_STATUS_LABEL: Record<MembershipStatus, string> = {
   left: 'Đã rời nhóm',
 };
 
-// [XÁC NHẬN] nhãn tiếng Việt của các enum đánh dấu [XÁC NHẬN] trong schema
+// L-10: hình thức hợp tác là danh sách chọn 4 giá trị. Nhãn dùng đúng câu chữ form bài toán của frontend
+// (src/constants/options.ts COLLABORATION_OPTIONS lấy từ đây). [XÁC NHẬN] nhóm duyệt lại câu chữ.
 export const COLLABORATION_TYPE_LABEL: Record<CollaborationType, string> = {
-  research_funded: 'Nghiên cứu có tài trợ',
-  research_unfunded: 'Nghiên cứu không tài trợ',
-  internship: 'Thực tập',
+  research_funded: 'Hợp tác nghiên cứu, có hỗ trợ kinh phí',
+  research_unfunded: 'Hợp tác nghiên cứu, không kinh phí',
+  internship: 'Thực tập có hướng dẫn',
   other: 'Khác',
 };
+export const COLLABORATION_TYPES = Object.keys(COLLABORATION_TYPE_LABEL) as CollaborationType[];
 
 export const PROJECT_FORM_LABEL: Record<ProjectForm, string> = {
   graduation_project: 'Project tốt nghiệp',

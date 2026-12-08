@@ -10,6 +10,7 @@ import type {
   Student,
 } from '@/types'
 import * as seed from './seed'
+import { BACKEND } from '../backend/config'
 
 /**
  * "Cơ sở dữ liệu" giả chạy trong trình duyệt.
@@ -17,7 +18,9 @@ import * as seed from './seed'
  * - Mọi thay đổi được lưu vào localStorage (F5 không mất), bấm "Khôi phục dữ liệu mẫu" để xoá
  * - Component đăng ký lắng nghe qua subscribe() để tự cập nhật
  *
- * KHI CÓ BACKEND: xoá thư mục mock/ và viết lại các hàm trong src/api/*.ts bằng fetch().
+ * Chế độ BACKEND (có biến môi trường Supabase, xem src/api/backend/config.ts): không nạp dữ liệu mẫu, không đọc / ghi
+ * localStorage; các mảng dưới đây chỉ là BỘ NHỚ ĐỆM của dữ liệu đã tải từ server (src/api/backend/client.ts đổ vào bằng
+ * prime()) để các hàm đọc đồng bộ (getStudentSync, getGroupSync…) của component vẫn chạy.
  */
 
 export interface MockDB {
@@ -35,6 +38,9 @@ export interface MockDB {
 const STORAGE_KEY = 'uit-connect:mock-db:v2'
 
 function createSeed(): MockDB {
+  if (BACKEND) {
+    return { accounts: [], students: [], companies: [], lecturers: [], groups: [], problems: [], products: [], connections: [], notifications: [] }
+  }
   // structuredClone để không sửa trực tiếp vào seed
   return structuredClone({
     accounts: seed.accounts,
@@ -51,11 +57,15 @@ function createSeed(): MockDB {
 
 let db: MockDB = createSeed()
 let loaded = false
+/** version: đổi mỗi khi bộ nhớ có thay đổi (kể cả nạp thêm dữ liệu đệm) -> component đọc đồng bộ vẽ lại.
+ *  dataVersion: chỉ đổi khi DỮ LIỆU thay đổi (ghi / làm mới) -> useApi gọi lại hàm đọc. Tách hai số để việc đổ dữ liệu
+ *  đệm sau một lần đọc không kéo theo một lần đọc mới (vòng lặp). */
 let version = 0
+let dataVersion = 0
 const listeners = new Set<() => void>()
 
 function load() {
-  if (loaded || typeof window === 'undefined') return
+  if (loaded || typeof window === 'undefined' || BACKEND) return
   loaded = true
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
@@ -66,7 +76,7 @@ function load() {
 }
 
 function persist() {
-  if (typeof window === 'undefined') return
+  if (typeof window === 'undefined' || BACKEND) return
   try {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify(db))
   } catch {
@@ -88,6 +98,7 @@ export function hydrateFromStorage() {
   if (loaded) return
   load()
   version++
+  dataVersion++
   listeners.forEach((l) => l())
 }
 
@@ -96,6 +107,7 @@ export function write(mutator: (draft: MockDB) => void) {
   load()
   mutator(db)
   version++
+  dataVersion++
   persist()
   listeners.forEach((l) => l())
 }
@@ -109,10 +121,57 @@ export function getVersion() {
   return version
 }
 
+export function getDataVersion() {
+  return dataVersion
+}
+
+/** Chế độ BACKEND: dữ liệu trên server đã đổi -> mọi useApi đang mở đọc lại */
+export function invalidate() {
+  version++
+  dataVersion++
+  listeners.forEach((l) => l())
+}
+
+type Keyed = { id: string }
+/** Chế độ BACKEND: gộp dữ liệu vừa tải vào bộ nhớ đệm (thay bản cũ cùng id). Không làm useApi đọc lại. */
+export function prime(patch: { [K in keyof MockDB]?: MockDB[K] }, replace: (keyof MockDB)[] = []) {
+  let changed = false
+  for (const key of Object.keys(patch) as (keyof MockDB)[]) {
+    const incoming = patch[key] as Keyed[] | undefined
+    if (!incoming) continue
+    if (replace.includes(key)) {
+      ;(db[key] as Keyed[]) = [...incoming]
+      changed = true
+      continue
+    }
+    if (!incoming.length) continue
+    const list = db[key] as Keyed[]
+    const index = new Map(list.map((x, i) => [x.id, i]))
+    for (const item of incoming) {
+      const i = index.get(item.id)
+      if (i === undefined) list.push(item)
+      else list[i] = item
+    }
+    changed = true
+  }
+  if (changed) {
+    version++
+    listeners.forEach((l) => l())
+  }
+}
+
+/** Chế độ BACKEND: bỏ một bản ghi khỏi bộ nhớ đệm (vd. kết nối vừa rút, bài vừa xóa) */
+export function evict(key: keyof MockDB, id: string) {
+  ;(db[key] as Keyed[]) = (db[key] as Keyed[]).filter((x) => x.id !== id)
+  version++
+  listeners.forEach((l) => l())
+}
+
 /** Xoá mọi thay đổi, quay về dữ liệu mẫu ban đầu */
 export function resetDb() {
   db = createSeed()
   version++
+  dataVersion++
   if (typeof window !== 'undefined') {
     try {
       window.localStorage.removeItem(STORAGE_KEY)
@@ -125,6 +184,7 @@ export function resetDb() {
 
 /** Giả lập độ trễ mạng để thấy trạng thái loading */
 export function delay<T>(value: T, ms = 150): Promise<T> {
+  if (BACKEND) return Promise.resolve(value)
   return new Promise((resolve) => setTimeout(() => resolve(value), ms))
 }
 

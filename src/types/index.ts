@@ -28,11 +28,15 @@ export interface Account {
 /* ------------------------------------------------------------------ */
 
 export interface Achievement {
+  /** Id trong database (backend); giữ lại khi sửa để không mất cờ "nổi bật" do giảng viên đặt */
+  id?: string
   title: string
   year: string
 }
 
 export interface Experience {
+  /** Id trong database (backend) */
+  id?: string
   period: string
   title: string
   organization: string
@@ -131,6 +135,12 @@ export interface ReviewInfo {
 export interface Attachment {
   name: string
   size: string
+  /** Backend: id tệp để tải qua /attachments/<id> */
+  id?: string
+  /** Backend: khách tải được (true) hay chỉ thấy tên tệp (false) — B-04 */
+  isPublic?: boolean
+  /** Tệp chọn từ máy, chưa tải lên (form đăng bài) */
+  file?: File
 }
 
 export interface Problem {
@@ -158,6 +168,8 @@ export interface Problem {
   review: ReviewInfo
   attachments: Attachment[]
   coverUrl?: string
+  /** Backend: trạng thái giải quyết (đang mở / có nhóm thực hiện / đã giải quyết) */
+  solveStatus?: 'open' | 'in_progress' | 'solved'
 }
 
 export type ProductKind = 'project' | 'product' | 'paper'

@@ -23,7 +23,7 @@ export async function getPublishBoard(db: DB, user: { id: string; role: Role }, 
     return {
       id: p.id, postType: POST_TYPE_LABEL[p.post_type], code: p.post_code, title: p.title, owner: p.owner,
       status: p.review_status, statusLabel: REVIEW_STATUS_LABEL[p.review_status], submissionNo: r?.submission_no ?? null,
-      submittedAt: r?.submitted_at ?? p.created_at, deadline: r?.status === 'pending_review' ? r.expires_at : null,
+      submittedAt: r?.submitted_at ?? p.created_at, deadline: r?.status === 'pending' ? r.expires_at : null,
       decidedAt: r?.decided_at ?? null,
       reason: r?.status === 'rejected' ? [r.ReasonOption?.label, r.reason_note].filter(Boolean).join(' — ') : null,
       canResubmit: p.review_status === 'expired' || (p.review_status === 'rejected' && !!r?.allow_resubmit),

@@ -1,17 +1,18 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import { getVersion, subscribe } from '@/api/mock/db'
+import { getDataVersion, getVersion, subscribe } from '@/api/mock/db'
 
 /**
  * Gọi một hàm trong src/api và tự gọi lại khi dữ liệu thay đổi.
  *
  *   const { data, loading } = useApi(() => listProblems(filters), [filters])
  *
- * KHI CÓ BACKEND: có thể thay bằng SWR / React Query mà không phải sửa component.
+ * Chế độ BACKEND: các hàm src/api gọi server; ghi xong gọi invalidate() để mọi useApi đang mở đọc lại.
  */
 export function useApi<T>(fetcher: () => Promise<T>, deps: unknown[] = []) {
-  const version = useDbVersion()
+  // chỉ đọc lại khi dữ liệu đổi (ghi / làm mới), không đọc lại khi bộ nhớ đệm vừa được đổ thêm
+  const version = useSyncExternalStore(subscribe, getDataVersion, () => 0)
   const [data, setData] = useState<T | undefined>(undefined)
   const [error, setError] = useState<Error | null>(null)
   const [loading, setLoading] = useState(true)

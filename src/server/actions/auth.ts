@@ -5,14 +5,14 @@ import { createClient } from '@/lib/supabase/server';
 import { getCurrentProfile } from '@/lib/auth/session';
 import { ROLE_HOME } from '@/constants/roles';
 import { zodErrorState } from '@/lib/errors';
+import { safeInternalPath } from '@/lib/utils';
 import { formToObject } from '@/lib/validation/form';
 import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from '@/lib/validation/schemas';
 import type { ActionState } from '@/types/backend';
 
 // Chỉ chấp nhận đường dẫn nội bộ để tránh chuyển hướng ra ngoài site (open redirect)
 function safeNext(value: FormDataEntryValue | null, fallback: string): string {
-  const next = typeof value === 'string' ? value : '';
-  return next.startsWith('/') && !next.startsWith('//') && !next.startsWith('/\\') ? next : fallback;
+  return safeInternalPath(typeof value === 'string' ? value : null, fallback);
 }
 
 // ---------------------------------------------------------------- Chức năng 1: Đăng nhập
@@ -26,7 +26,7 @@ export async function signIn(_prev: ActionState, formData: FormData): Promise<Ac
     if (error.code === 'user_banned') return { error: 'Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.' };
     return { error: 'Email hoặc mật khẩu không đúng' }; // đúng câu trong acceptance criteria
   }
-  // Điều hướng theo vai trò (docs/FLOW.md mục 2): có ?next thì quay lại, không thì về trang chính của vai trò
+  // Điều hướng theo vai trò (docs/LUONG-CHUC-NANG.md mục 19.2): có ?next thì quay lại, không thì về trang chính của vai trò
   const { data: profile } = await supabase.from('Profile').select('role').eq('id', data.user.id).single();
   const role = profile?.role;
   const home = role === 'admin' ? ROLE_HOME.lecturer : role && role in ROLE_HOME ? ROLE_HOME[role as keyof typeof ROLE_HOME] : '/';

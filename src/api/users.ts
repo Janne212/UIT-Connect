@@ -1,6 +1,9 @@
 import type { Company, Lecturer, Role, Session, Student } from '@/types'
 import { getInitials } from '@/components/ui/avatar/avatar'
-import { delay, read, write } from './mock/db'
+import { delay, prime, read, write } from './mock/db'
+import { BACKEND } from './backend/config'
+import { act, call, ensure } from './backend/client'
+import { updateCompanyAction, updateStudentAction } from '@/server/bridge/actions'
 
 /** Thông tin hiển thị gọn của một người dùng (header, popup tài khoản, danh sách) */
 export interface UserSummary {
@@ -42,6 +45,7 @@ export function summarizeLecturer(l: Lecturer): UserSummary {
 export function getUserSummarySync(session: Session | null): UserSummary | null {
   if (!session) return null
   const db = read()
+  if (BACKEND) ensure(session.role === 'student' ? 'students' : session.role === 'company' ? 'companies' : 'lecturers', session.userId)
   if (session.role === 'student') {
     const s = db.students.find((x) => x.id === session.userId)
     return s ? summarizeStudent(s) : null
@@ -55,30 +59,55 @@ export function getUserSummarySync(session: Session | null): UserSummary | null 
 }
 
 export async function getStudent(id: string) {
+  if (BACKEND) {
+    const s = await call('getStudent', id)
+    if (s) prime({ students: [s] })
+    return s
+  }
   return delay(read().students.find((s) => s.id === id) ?? null)
 }
 
 export async function getCompany(id: string) {
+  if (BACKEND) {
+    const c = await call('getCompany', id)
+    if (c) prime({ companies: [c] })
+    return c
+  }
   return delay(read().companies.find((c) => c.id === id) ?? null)
 }
 
 export function getStudentSync(id: string) {
-  return read().students.find((s) => s.id === id) ?? null
+  const s = read().students.find((s) => s.id === id) ?? null
+  if (BACKEND && !s) ensure('students', id)
+  return s
 }
 
 export function getCompanySync(id: string) {
-  return read().companies.find((c) => c.id === id) ?? null
+  const c = read().companies.find((c) => c.id === id) ?? null
+  if (BACKEND && !c) ensure('companies', id)
+  return c
 }
 
 export function getLecturerSync(id: string) {
-  return read().lecturers.find((l) => l.id === id) ?? null
+  const l = read().lecturers.find((l) => l.id === id) ?? null
+  if (BACKEND && !l) ensure('lecturers', id)
+  return l
 }
 
 export async function listCompanies() {
+  if (BACKEND) {
+    const list = await call('listCompanies')
+    prime({ companies: list })
+    return list
+  }
   return delay(read().companies)
 }
 
 export async function updateStudent(id: string, patch: Partial<Student>) {
+  if (BACKEND) {
+    await act(updateStudentAction(patch))
+    return getStudent(id)
+  }
   write((db) => {
     const s = db.students.find((x) => x.id === id)
     if (s) Object.assign(s, patch)
@@ -89,6 +118,10 @@ export async function updateStudent(id: string, patch: Partial<Student>) {
 }
 
 export async function updateCompany(id: string, patch: Partial<Company>) {
+  if (BACKEND) {
+    await act(updateCompanyAction(patch))
+    return getCompany(id)
+  }
   write((db) => {
     const c = db.companies.find((x) => x.id === id)
     if (c) Object.assign(c, patch)
@@ -98,6 +131,11 @@ export async function updateCompany(id: string, patch: Partial<Company>) {
 
 /** Tìm sinh viên theo tên / email / MSSV (popup mời thành viên) */
 export async function searchStudents(query: string, excludeIds: string[] = []) {
+  if (BACKEND) {
+    const list = await call('searchStudents', query, excludeIds)
+    prime({ students: list })
+    return list
+  }
   const q = query.trim().toLowerCase()
   if (!q) return delay([] as Student[])
   return delay(

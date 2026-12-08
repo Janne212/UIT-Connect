@@ -1,8 +1,22 @@
 import type { Connection, Session } from '@/types'
 import { matches } from '@/lib/format'
-import { ApiError } from './auth'
-import { delay, newId, nowISO, read, todayISO, write, type MockDB } from './mock/db'
+import { ApiError } from './errors'
+import { delay, newId, nowISO, prime, read, todayISO, write, type MockDB } from './mock/db'
 import { pushNotification } from './notifications'
+import { BACKEND } from './backend/config'
+import { act, call, ensure, remember } from './backend/client'
+import { uploadAttachments } from './backend/upload'
+import {
+  acceptConnectionAction,
+  approveProposalAction,
+  cancelConnectionAction,
+  completeConnectionAction,
+  createConnectionAction,
+  rejectConnectionAction,
+  reportProgressAction,
+  updateConnectionRequestAction,
+  withdrawConnectionAction,
+} from '@/server/bridge/actions'
 
 /* ------------------------------------------------------------------ */
 /* Ai đứng ở bên nào của kết nối                                       */
@@ -16,6 +30,7 @@ export function isStudentSide(c: Connection, s: Session) {
   if (s.role !== 'student') return false
   if (c.student.studentId === s.userId) return true
   const g = c.student.groupId ? read().groups.find((x) => x.id === c.student.groupId) : null
+  if (BACKEND && c.student.groupId && !g) ensure('groups', c.student.groupId)
   return !!g?.members.some((m) => m.studentId === s.userId)
 }
 
@@ -49,6 +64,7 @@ export function getDirection(c: Connection, s: Session): 'sent' | 'received' {
 
 /** Tên bên sinh viên (nhóm hoặc cá nhân) */
 export function studentPartyName(c: Connection, db: MockDB = read()) {
+  if (BACKEND) ensure(c.student.groupId ? 'groups' : 'students', c.student.groupId ?? c.student.studentId)
   if (c.student.groupId) return db.groups.find((g) => g.id === c.student.groupId)?.name ?? 'Nhóm sinh viên'
   return db.students.find((s) => s.id === c.student.studentId)?.name ?? 'Sinh viên'
 }
@@ -66,6 +82,11 @@ export function listMyConnectionsSync(session: Session) {
 }
 
 export async function listMyConnections(session: Session, tab: ConnectionTab = 'all', query = '') {
+  if (BACKEND) {
+    const res = await call('listMyConnections')
+    remember(res.entities)
+    prime({ connections: res.connections }, ['connections'])
+  }
   const db = read()
   let items = listMyConnectionsSync(session)
   if (tab === 'sent')
@@ -87,6 +108,13 @@ export async function listMyConnections(session: Session, tab: ConnectionTab = '
 }
 
 export async function getConnection(id: string) {
+  if (BACKEND) {
+    const res = await call('getConnection', id)
+    if (!res) return null
+    remember(res.entities)
+    prime({ connections: [res.connection] })
+    return res.connection
+  }
   return delay(read().connections.find((c) => c.id === id) ?? null)
 }
 
@@ -143,8 +171,17 @@ function notifyOtherSide(
   } else {
     targets.push(c.companyId)
   }
+  // U-01: bấm thông báo -> trang Tiến trình kết nối, mở luôn popup của kết nối này
   new Set(targets).forEach((userId) =>
-    pushNotification(db, { userId, category: 'connection', badge, tone, title, body, href: '/connections' }),
+    pushNotification(db, {
+      userId,
+      category: 'connection',
+      badge,
+      tone,
+      title,
+      body,
+      href: `/connections?open=${c.id}`,
+    }),
   )
 }
 
@@ -172,6 +209,10 @@ export async function createProblemConnection(
   session: Session,
   input: ProblemConnectionInput,
 ) {
+  if (BACKEND) {
+    if (input.mode === 'group' && !input.groupId) throw new ApiError('Vui lòng chọn một nhóm.', 'groupId')
+    return act(createConnectionAction({ problemId, mode: input.mode, groupId: input.groupId }))
+  }
   const db = read()
   const problem = db.problems.find((p) => p.id === problemId)
   if (!problem) throw new ApiError('Bài toán không tồn tại.')
@@ -217,8 +258,9 @@ export async function createProblemConnection(
   return delay(id, 300)
 }
 
-/** Doanh nghiệp gửi yêu cầu tới sản phẩm (tới nhóm sở hữu sản phẩm) */
+/** Doanh nghiệp gửi yêu cầu tới sản phẩm (tới nhóm sở hữu sản phẩm, hoặc sinh viên đăng sản phẩm cá nhân) */
 export async function createProductConnection(productId: string, session: Session) {
+  if (BACKEND) return act(createConnectionAction({ productId }))
   const db = read()
   const product = db.products.find((p) => p.id === productId)
   if (!product) throw new ApiError('Sản phẩm không tồn tại.')
@@ -232,7 +274,8 @@ export async function createProductConnection(productId: string, session: Sessio
       target: 'product',
       productId,
       companyId: session.userId,
-      student: { groupId: product.groupId },
+      // U-03: sản phẩm cá nhân (không có nhóm) -> kết nối gửi tới chính sinh viên đăng sản phẩm
+      student: product.groupId ? { groupId: product.groupId } : { studentId: product.authorIds[0] },
       initiator: 'company',
       createdBy: session.userId,
       title: product.title,
@@ -250,7 +293,7 @@ export async function createProductConnection(productId: string, session: Sessio
       d,
       c,
       session,
-      'Doanh nghiệp tạo kết nối với sản phẩm của nhóm',
+      product.groupId ? 'Doanh nghiệp tạo kết nối với sản phẩm của nhóm' : 'Doanh nghiệp tạo kết nối với sản phẩm của bạn',
       `${company?.name} vừa gửi yêu cầu kết nối tới ${studentPartyName(c, d)}.`,
     )
   })
@@ -262,6 +305,10 @@ export async function createProductConnection(productId: string, session: Sessio
 /* ------------------------------------------------------------------ */
 
 export async function withdrawConnection(id: string, session: Session) {
+  if (BACKEND) {
+    await act(withdrawConnectionAction(id))
+    return true
+  }
   write((db) => {
     const c = db.connections.find((x) => x.id === id)
     if (!c || c.status !== 'pending' || getDirection(c, session) !== 'sent') return
@@ -283,6 +330,7 @@ export async function updateConnectionRequest(
   session: Session,
   patch: Pick<Connection, 'context' | 'proposal'> & { resourcesText: string },
 ) {
+  if (BACKEND) return act(updateConnectionRequestAction(id, patch))
   mutate(id, session, (c) => {
     if (c.status !== 'pending') return
     c.context = patch.context.trim()
@@ -300,6 +348,7 @@ export async function updateConnectionRequest(
 /* ------------------------------------------------------------------ */
 
 export async function acceptConnection(id: string, session: Session) {
+  if (BACKEND) return act(acceptConnectionAction(id))
   mutate(id, session, (c, db) => {
     if (c.status !== 'pending') return
     c.status = 'in_progress'
@@ -316,6 +365,7 @@ export async function acceptConnection(id: string, session: Session) {
 }
 
 export async function rejectConnection(id: string, session: Session, reason: string, note: string) {
+  if (BACKEND) return act(rejectConnectionAction(id, reason, note))
   mutate(id, session, (c, db) => {
     if (!['pending', 'in_progress'].includes(c.status)) return
     c.status = 'rejected'
@@ -332,6 +382,7 @@ export async function rejectConnection(id: string, session: Session, reason: str
 
 /** Giai đoạn 1: doanh nghiệp phê duyệt proposal */
 export async function approveProposal(id: string, session: Session) {
+  if (BACKEND) return act(approveProposalAction(id))
   mutate(id, session, (c, db) => {
     if (c.status !== 'in_progress' || c.stage !== 1) return
     c.stage = 2
@@ -350,6 +401,7 @@ export async function approveProposal(id: string, session: Session) {
 
 /** Giai đoạn 2: bên sinh viên báo cáo tiến độ (25% / 50% / 75% / 100%) */
 export async function reportProgress(id: string, session: Session) {
+  if (BACKEND) return act(reportProgressAction(id))
   mutate(id, session, (c, db) => {
     if (c.status !== 'in_progress' || c.stage !== 2) return
     if (!canReportProgress(c, session)) throw new ApiError('Chỉ Trưởng nhóm được cập nhật tiến độ.')
@@ -377,6 +429,7 @@ export async function completeConnection(
   session: Session,
   completion: NonNullable<Connection['completion']>,
 ) {
+  if (BACKEND) return act(completeConnectionAction(id, completion))
   mutate(id, session, (c, db) => {
     if (c.status !== 'in_progress') return
     c.status = 'completed'
@@ -396,7 +449,19 @@ export async function completeConnection(
 }
 
 /** Luồng 8: Hủy kết nối (cả hai bên, khi đang triển khai) */
-export async function cancelConnection(id: string, session: Session, reason: string, note: string) {
+/** Hủy khi đang triển khai. L-16: chế độ BACKEND bắt buộc kèm biên bản thỏa thuận chấm dứt (tải lên trước khi hủy) */
+export async function cancelConnection(
+  id: string,
+  session: Session,
+  reason: string,
+  note: string,
+  agreement?: { name: string; size: string; file?: File },
+) {
+  if (BACKEND) {
+    if (!agreement?.file) throw new ApiError('Hãy đính kèm biên bản thỏa thuận chấm dứt hợp tác.', 'cancelFiles')
+    await uploadAttachments('connection', id, [agreement], 'termination_agreement')
+    return act(cancelConnectionAction(id, reason, note))
+  }
   mutate(id, session, (c, db) => {
     if (c.status !== 'in_progress') return
     c.status = 'cancelled'

@@ -1,8 +1,9 @@
 import type { z } from 'zod';
 import type { DB } from '@/lib/db';
 import { mapDbError } from '@/lib/errors';
-import type { companySchema, profileSchema, teamSchema } from '@/lib/validation/schemas';
+import type { companySchema, profileSchema, studentProfileSchema, teamSchema } from '@/lib/validation/schemas';
 import type { ActionState } from '@/types/backend';
+import type { Json } from '@/types/database';
 
 const orNull = <T>(v: T | undefined) => (v === undefined ? null : v);
 
@@ -22,6 +23,7 @@ export async function upsertCompany(db: DB, userId: string, input: z.infer<typeo
     representative_email: orNull(input.representative_email),
     representative_phone: orNull(input.representative_phone),
     representative_website: orNull(input.representative_website),
+    ...(input.extra ? { extra: JSON.parse(JSON.stringify(input.extra)) as { [key: string]: Json } } : {}),
   };
   const { data: existing, error: readErr } = await db.from('Company').select('id').eq('owner_id', userId).maybeSingle();
   if (readErr) return { error: mapDbError(readErr) };
@@ -55,12 +57,20 @@ export async function updateProfile(db: DB, userId: string, input: z.infer<typeo
   return { ok: true, message: 'Đã lưu hồ sơ' };
 }
 
+// T-04: hồ sơ sinh viên + kỹ năng (nhãn theo tên) + kinh nghiệm + thành tích trong MỘT giao dịch (RPC save_student_profile).
+// Phần nào không gửi thì giữ nguyên. Kinh nghiệm / thành tích có id thì sửa tại chỗ.
+export async function saveStudentProfile(db: DB, input: z.infer<typeof studentProfileSchema>): Promise<ActionState> {
+  const { error } = await db.rpc('save_student_profile', { p: JSON.parse(JSON.stringify(input)) as Json });
+  if (error) return { error: mapDbError(error) };
+  return { ok: true, message: 'Đã lưu hồ sơ' };
+}
+
 // ---------------------------------------------------------------- Nhóm sinh viên
 export async function createTeam(db: DB, userId: string, input: z.infer<typeof teamSchema>): Promise<ActionState> {
   // trigger tự thêm người tạo làm trưởng nhóm đang hoạt động
   const { data, error } = await db
     .from('StudentTeam')
-    .insert({ name: input.name, description: orNull(input.description), created_by: userId })
+    .insert({ name: input.name, description: orNull(input.description), team_type: orNull(input.team_type), created_by: userId })
     .select('id')
     .single();
   if (error) return { error: mapDbError(error) };
@@ -70,7 +80,7 @@ export async function createTeam(db: DB, userId: string, input: z.infer<typeof t
 export async function updateTeam(db: DB, teamId: string, input: z.infer<typeof teamSchema>): Promise<ActionState> {
   const { data, error } = await db
     .from('StudentTeam')
-    .update({ name: input.name, description: orNull(input.description) })
+    .update({ name: input.name, description: orNull(input.description), team_type: orNull(input.team_type) })
     .eq('id', teamId)
     .select('id')
     .maybeSingle();
@@ -124,6 +134,8 @@ export async function respondTeamInvitation(db: DB, userId: string, teamId: stri
   return { ok: true, message: accept ? 'Đã vào nhóm' : 'Đã từ chối lời mời' };
 }
 
+// Rời nhóm. T-07: trưởng nhóm rời được khi nhóm chỉ còn mình -> nhóm tự giải tán (trigger tg_team_dissolve);
+// nhóm còn người khác thì phải chuyển quyền trước.
 export async function leaveTeam(db: DB, userId: string, teamId: string): Promise<ActionState> {
   const { data, error } = await db.from('TeamMember').update({ membership_status: 'left' })
     .eq('team_id', teamId).eq('profile_id', userId).eq('membership_status', 'active').select('profile_id');

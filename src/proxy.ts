@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server'
+import type { Session } from '@/types'
 import { decodeSession, SESSION_COOKIE } from '@/lib/session'
 import { findRouteRule, GUEST_ONLY_ROUTES, ROLE_HOME } from '@/constants/roles'
 import { isSupabaseConfigured, updateSession } from '@/lib/supabase/proxy'
@@ -10,33 +11,50 @@ import { isSupabaseConfigured, updateSession } from '@/lib/supabase/proxy'
  * - Chưa đăng nhập vào trang cần đăng nhập  -> /login?next=<trang đang mở>
  * - Đăng nhập rồi mà vào sai vai trò         -> trang chủ của vai trò đó
  * - Đăng nhập rồi mà vào /login, /register   -> trang chủ của vai trò đó
+ *
+ * Có cấu hình Supabase (.env.local): phiên = JWT Supabase (làm mới mỗi request, vai trò từ claim user_role; admin dùng
+ * giao diện giảng viên). Chưa có: cookie phiên giả của chế độ dữ liệu mẫu. Đây chỉ là điều hướng; quyền thật do RLS.
  */
 export async function proxy(request: NextRequest) {
-  // Có cấu hình Supabase (.env.local) thì làm mới phiên Supabase; chưa có thì frontend chạy dữ liệu giả như cũ
-  const pass = () => (isSupabaseConfigured() ? updateSession(request) : NextResponse.next())
+  let response = NextResponse.next()
+  let session: Session | null
+  if (isSupabaseConfigured()) {
+    const res = await updateSession(request)
+    response = res.response
+    const role = res.user?.role === 'admin' ? 'lecturer' : res.user?.role
+    session = res.user && (role === 'student' || role === 'company' || role === 'lecturer') ? { userId: res.user.id, role } : null
+  } else {
+    session = decodeSession(request.cookies.get(SESSION_COOKIE)?.value)
+  }
+
+  // Chuyển hướng nhưng giữ cookie phiên Supabase vừa làm mới
+  const redirect = (url: URL) => {
+    const r = NextResponse.redirect(url)
+    response.cookies.getAll().forEach((c) => r.cookies.set(c))
+    return r
+  }
   const { pathname, search } = request.nextUrl
-  const session = decodeSession(request.cookies.get(SESSION_COOKIE)?.value)
 
   if (GUEST_ONLY_ROUTES.some((r) => pathname === r || pathname.startsWith(r + '/'))) {
-    if (session) return NextResponse.redirect(new URL(ROLE_HOME[session.role], request.url))
-    return pass()
+    if (session) return redirect(new URL(ROLE_HOME[session.role], request.url))
+    return response
   }
 
   const rule = findRouteRule(pathname)
-  if (!rule) return pass()
+  if (!rule) return response
 
   if (!session) {
     const url = new URL('/login', request.url)
     url.searchParams.set('next', pathname + search)
-    return NextResponse.redirect(url)
+    return redirect(url)
   }
   if (!rule.roles.includes(session.role)) {
-    return NextResponse.redirect(new URL(ROLE_HOME[session.role], request.url))
+    return redirect(new URL(ROLE_HOME[session.role], request.url))
   }
-  return pass()
+  return response
 }
 
 export const config = {
   // Bỏ qua file tĩnh và nội bộ của Next
-  matcher: ['/((?!_next/|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)'],
+  matcher: ['/((?!_next/|favicon.ico|.*\.(?:svg|png|jpg|jpeg|webp|ico|woff2?)$).*)'],
 }

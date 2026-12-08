@@ -3,6 +3,9 @@ import { PRODUCT_KIND_LABEL } from '@/constants/options'
 import { matches } from '@/lib/format'
 import { delay, read, todayISO, write } from './mock/db'
 import { pushNotification } from './notifications'
+import { BACKEND } from './backend/config'
+import { act, call, meta } from './backend/client'
+import { reviewPostAction } from '@/server/bridge/actions'
 
 /**
  * Bài đăng ở dạng bảng (trang Quản lý bài đăng & Duyệt bài).
@@ -49,7 +52,10 @@ function rows(): PostRow[] {
     title: p.title,
     status: p.status,
     category: PRODUCT_KIND_LABEL[p.kind],
-    author: db.groups.find((g) => g.id === p.groupId)?.name ?? '',
+    // sản phẩm của nhóm -> tên nhóm; sản phẩm cá nhân (U-03) -> tên sinh viên đăng
+    author: p.groupId
+      ? (db.groups.find((g) => g.id === p.groupId)?.name ?? '')
+      : (db.students.find((s) => s.id === p.authorIds[0])?.name ?? ''),
     proposals: db.connections.filter((c) => c.productId === p.id).length,
     postedAt: p.postedAt,
     review: p.review,
@@ -61,6 +67,7 @@ function rows(): PostRow[] {
 
 /** Bài đăng của người dùng hiện tại (SV: sản phẩm mình đứng tên, DN: bài toán của mình) */
 export function listMyPostsSync(session: Session): PostRow[] {
+  if (BACKEND) return meta.myPosts
   const db = read()
   return rows()
     .filter((r) => {
@@ -78,11 +85,16 @@ export function listMyPostsSync(session: Session): PostRow[] {
 }
 
 export async function listMyPosts(session: Session) {
+  if (BACKEND) {
+    meta.myPosts = await call('listMyPosts')
+    return meta.myPosts
+  }
   return delay(listMyPostsSync(session))
 }
 
 /** Hàng đợi duyệt của giảng viên */
 export async function listReviewQueue(query = '') {
+  if (BACKEND) return call('listReviewQueue', query)
   return delay(
     rows()
       .filter((r) => matches(query, r.title, r.author, r.id))
@@ -96,6 +108,7 @@ export async function listReviewQueue(query = '') {
 }
 
 export function countPendingReviewsSync() {
+  if (BACKEND) return meta.pendingReviews
   return rows().filter((r) => r.status === 'pending').length
 }
 
@@ -134,8 +147,35 @@ function ownerIds(kind: PostRow['kind'], id: string): { ids: string[]; role: Rol
   return p ? { ids: p.authorIds, role: 'student', title: p.title } : null
 }
 
+/** Bài đã xóa của tôi (B-10: lịch sử xóa, chỉ chủ bài xem) */
+export interface DeletedPostRow {
+  id: string
+  code: string
+  title: string
+  kind: PostRow['kind']
+  deletedAt: string
+}
+export async function listMyDeletedPosts(): Promise<DeletedPostRow[]> {
+  if (BACKEND) return call('listDeletedPosts')
+  return delay([])
+}
+
+/** Thống kê trang Duyệt bài (T-03: đếm ở server, không phụ thuộc số bài tải về) */
+export async function getReviewStats() {
+  if (BACKEND) return call('reviewStats')
+  const list = await listReviewQueue()
+  const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString().slice(0, 10)
+  return {
+    pending: list.filter((r) => r.status === 'pending').length,
+    approvedThisWeek: list.filter((r) => r.status === 'approved' && (r.review.reviewedAt ?? '') >= weekAgo).length,
+    rejected: list.filter((r) => r.status === 'rejected').length,
+    resubmitted: list.filter((r) => r.status === 'pending' && r.review.submitCount > 1).length,
+  }
+}
+
 /** Luồng 16: Duyệt yêu cầu publish */
 export async function approvePost(kind: PostRow['kind'], id: string, reviewerId: string) {
+  if (BACKEND) return act(reviewPostAction(id, 'approve'))
   const owner = ownerIds(kind, id)
   write((db) => {
     const item =
@@ -173,6 +213,7 @@ export async function rejectPost(
   note: string,
   allowResubmit: boolean,
 ) {
+  if (BACKEND) return act(reviewPostAction(id, 'reject', reason, note, allowResubmit))
   const owner = ownerIds(kind, id)
   write((db) => {
     const item =
@@ -195,7 +236,8 @@ export async function rejectPost(
         tone: 'danger',
         title: 'Bài đăng bị từ chối',
         body: `“${owner.title}”: ${reason}.`,
-        href: owner.role === 'company' ? '/manage/company-posts' : '/manage/student-posts',
+        // U-02: mở trang chi tiết bài (chủ bài xem được cả bài bị từ chối, kèm lý do)
+        href: kind === 'problem' ? `/problems/${id}` : `/products/${id}`,
       }),
     )
   })

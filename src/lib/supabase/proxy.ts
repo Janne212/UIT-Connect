@@ -8,6 +8,8 @@ export function isSupabaseConfigured() {
   return Boolean(process.env.NEXT_PUBLIC_SUPABASE_URL && process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY);
 }
 
+// Trả về response (mang cookie phiên đã làm mới) + người dùng theo JWT: id (sub) và vai trò (claim user_role do
+// Custom Access Token Hook public.custom_access_token_hook gắn; thiếu claim thì đọc Profile).
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
 
@@ -29,6 +31,12 @@ export async function updateSession(request: NextRequest) {
   );
 
   // getClaims() xác minh chữ ký JWT và làm mới token khi cần; không dùng getSession() trong mã server.
-  await supabase.auth.getClaims();
-  return response;
+  const { data } = await supabase.auth.getClaims();
+  const claims = data?.claims as { sub?: string; user_role?: string } | undefined;
+  let role = claims?.user_role ?? null;
+  if (claims?.sub && !role) {
+    const { data: profile } = await supabase.from('Profile').select('role, is_active').eq('id', claims.sub).maybeSingle();
+    role = profile?.is_active ? profile.role : null;
+  }
+  return { response, user: claims?.sub && role ? { id: claims.sub, role } : null };
 }

@@ -1,3 +1,4 @@
+import { daysLeftVN } from './time';
 // search_tsv lưu không dấu (app.f_unaccent) nên từ khóa phải bỏ dấu trước khi truy vấn.
 export function removeDiacritics(input: string): string {
   return input
@@ -31,6 +32,21 @@ export function formatDateTime(value: string | null | undefined): string {
   return value ? dateTimeFmt.format(new Date(value)) : '—';
 }
 
+/**
+ * Đích chuyển hướng lấy từ tham số (?next=…): chỉ nhận đường dẫn NỘI BỘ, ngược lại trả `fallback`.
+ * So origin sau khi chuẩn hóa URL như trình duyệt, nên chặn cả `//evil.com`, `/\evil.com`, `/<tab>/evil.com`.
+ */
+export function safeInternalPath(next: string | null | undefined, fallback: string): string {
+  if (!next || !next.startsWith('/')) return fallback;
+  try {
+    const base = 'https://uit-connect.invalid';
+    const url = new URL(next, base);
+    return url.origin === base ? `${url.pathname}${url.search}${url.hash}` : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
 export function cn(...classes: Array<string | false | null | undefined>): string {
   return classes.filter(Boolean).join(' ');
 }
@@ -56,9 +72,7 @@ export function toArray(values: FormDataEntryValue[]): string[] {
 
 // "Còn N ngày" tới một ngày (giờ Việt Nam); âm = đã quá hạn
 export function daysLeft(date: string | null | undefined): number {
-  if (!date) return 0;
-  const today = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
-  return Math.round((Date.parse(date) - Date.parse(today)) / 86_400_000);
+  return date ? daysLeftVN(date) : 0;
 }
 
 export function formatVnd(value: number | null | undefined): string {
