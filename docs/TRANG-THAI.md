@@ -80,6 +80,7 @@ Nhánh `feature/backend-giai-doan-2`, 07–08/12/2026, so với PR #3 (backend g
 | S-03 | Link xác nhận mẫu mặc định (`?code=`) bị coi là link hỏng | `/auth/confirm` nhận cả `token_hash` lẫn `code` | `src/app/auth/confirm/route.ts` |
 | S-04 | Tải tệp lỗi sau khi tạo bài → gửi lại sinh bài trùng | Tạo bài + đính kèm là một thao tác; tệp lỗi thì gỡ bài vừa tạo; sửa bài thì báo nội dung đã lưu | `src/api/backend/upload.ts`, `src/api/problems.ts`, `products.ts` |
 | S-05 | Tài liệu mâu thuẫn với luật hiện hành | Viết lại; nay gộp vào `CLAUDE.md` và `docs/` (D-11) | |
+| S-06 | Bộ mock large: đã đăng nhập thì danh sách Sản phẩm sinh viên và khối sản phẩm ở trang chủ trống ("Có lỗi xảy ra" sau 8 giây). Policy ghi `FOR ALL` của bảng con cũng là policy đọc, nên mỗi dòng `PostTag` nhúng trong danh sách gọi `app.owns_post()` (khoảng 154.000 lần, 33,7 giây > `statement_timeout` 8 giây của `authenticated`); danh sách lọc 3 loại bài không dùng được thứ tự của `ix_post_catalog` nên dựng phần nhúng cho mọi bài rồi mới sắp xếp (khách 2,5 giây) | Tách `ptags_write`, `pci_write`, `im_write`, `ctag_write` thành INSERT / UPDATE / DELETE (quyền không đổi, đọc chỉ qua `*_read`); thêm index `ix_post_catalog_time`, `ix_post_catalog_views`. Một trang còn khoảng 0,1 giây cho mọi vai trò và mọi kiểu sắp xếp | migration `20261208000004`, `20_tests.sql` mục 21 |
 
 Đã thử trên Supabase local sau khi sửa: đăng nhập 4 vai trò (claim `user_role` đúng); Storage và route tải tệp (khách / người đăng nhập / người ngoài đúng quyền); Realtime (chỉ người nhận thấy thông báo); ứng dụng Next (proxy chặn route, `/api/bridge` đọc đúng quyền, Server Action ghi được và chặn CSRF); đăng ký qua Supabase Auth (đăng ký, đăng nhập lại, báo lỗi mật khẩu ngắn / email trùng).
 
@@ -140,6 +141,7 @@ Nhánh `feature/backend-giai-doan-2`, 07–08/12/2026, so với PR #3 (backend g
 | D-09 | Bảng `ItemMember` không còn được ghi (L-18) | Khi chắc không cần: migration xóa bảng, policy `im_read`, trigger `tg_itemmember_check` |
 | D-10 | `src/lib/supabase/admin.ts` chưa nơi nào dùng | Giữ cho giai đoạn 2 (job có `CRON_SECRET`, thao tác admin) |
 | D-12 | Mất kết nối Realtime thì số thông báo chưa đọc không tự đồng bộ lại (kế hoạch L-21: đếm lại khi người dùng quay lại tab) | Gọi `countUnreadNotifications` khi tab được mở lại |
+| D-13 | Trang chi tiết sản phẩm (chế độ Supabase): các thẻ "Các sản phẩm tương tự" hiện "Nhóm sinh viên" thay vì tên nhóm (sản phẩm cá nhân hiện "Sinh viên" thay vì tên SV). `reads.listSimilarProducts` chỉ trả danh sách sản phẩm, `src/api/products.ts` không nạp nhóm / sinh viên vào bộ nhớ đệm, nên `getGroupSync` / `getStudentSync` trong `product-card-item.tsx` không tìm thấy và dùng chữ dự phòng (tìm thấy khi kiểm tra S-06, 08/12/2026) | `listSimilarProducts` ở lớp nối trả kèm `groups`, `students` như `searchProducts`, rồi `remember()` ở `src/api/products.ts`; kiểm tra tương tự cho `listSimilarProblems` (tên DN) |
 
 ## 22. Lý do các quyết định
 
