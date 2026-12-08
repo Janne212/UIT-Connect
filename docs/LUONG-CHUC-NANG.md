@@ -34,8 +34,8 @@ Quyền theo vai trò khai báo ở `src/constants/roles.ts`, route bị chặn 
 - **Ai:** khách. GV và quản trị viên **không** tự đăng ký. **Màn hình:** `/register/student`, `/register/company` (Figma 2, 3); công tắc Sinh viên / Doanh nghiệp đổi giữa hai trang.
 - **Các bước:** chọn loại tài khoản → SV nhập Họ và tên*, Email* (mọi email, C-02), Khoa/Chuyên ngành*, Khóa, Số điện thoại, Mật khẩu* (≥ 8); DN nhập Tên doanh nghiệp*, Email*, Số điện thoại, Website, Mật khẩu* → tick đồng ý Điều khoản dịch vụ và Chính sách quyền riêng tư (link mở tab mới) → **Đăng ký**.
 - **Kiểm tra:** thiếu trường bắt buộc, email sai định dạng / đã tồn tại, mật khẩu < 8, chưa tick đồng ý → báo lỗi ngay dưới ô.
-- **Kết quả:** tạo tài khoản, **không** tự đăng nhập (C-03): về trang chủ kèm "Đăng ký thành công. Hãy đăng nhập…" (bật xác nhận email: "Hãy mở email xác nhận tài khoản rồi đăng nhập"). Chế độ dữ liệu mẫu vẫn tự đăng nhập như bản demo. Lớp nối tạm dùng tên DN làm `full_name` (L-08) và tra mã khoa theo tên khoa của form (L-09).
-- **Code:** `features/auth/components/register-form.tsx`, `api/auth.ts` (`registerStudent`, `registerCompany`).
+- **Kết quả:** tạo tài khoản và **tự đăng nhập luôn** (C-04, thay C-03): vào trang hồ sơ của vai trò (SV `/settings/student`, DN `/settings/company`) kèm lời chào "Chào mừng … đến với UIT Connect", ở cả hai chế độ. Project bật xác nhận email thì chưa đăng nhập được: về trang chủ kèm "Đăng ký thành công. Hãy mở email xác nhận tài khoản rồi đăng nhập." Lớp nối tạm dùng tên DN làm `full_name` (L-08) và tra mã khoa theo tên khoa của form (L-09).
+- **Code:** `features/auth/components/register-form.tsx`, `api/auth.ts` (`registerStudent`, `registerCompany`; chế độ Supabase `registerStudentAccount`, `registerCompanyAccount`), `server/bridge/actions.ts` (`registerAction`).
 
 ### 19.2 Đăng nhập
 - **Ai:** khách (một form cho mọi vai trò). **Màn hình:** `/login` (Figma 4).
@@ -43,11 +43,12 @@ Quyền theo vai trò khai báo ở `src/constants/roles.ts`, route bị chặn 
 - **Kết quả:** có `?next=` → quay lại đúng trang đó; không có → trang chính của vai trò (SV `/problems`, DN `/products`, GV `/review`). Ghi nhớ: dữ liệu mẫu giữ 30 ngày / hết khi đóng trình duyệt; chế độ Supabase phiên tự làm mới, ô này chưa có tác dụng (L-17).
 - **Lỗi:** sai email hoặc mật khẩu → một câu chung "Email hoặc mật khẩu không đúng" dưới form (L-23). Chưa xác nhận email / bị khóa có câu riêng.
 - **Liên quan:** "Quên mật khẩu?" → `/forgot-password` (Figma 5): nhập email → báo đã gửi link khôi phục (hiệu lực 15 phút); trang đặt mật khẩu mới chưa có (L-12). Nút Google / Apple chờ backend (L-14). Đang đăng nhập mà mở `/login`, `/register` → về trang chính.
-- **Code:** `features/auth/components/login-form.tsx`, `hooks/use-session.tsx`, `proxy.ts`.
+- **Nhiều tab (S-07):** mọi tab của một trình duyệt dùng chung một phiên. Đăng nhập tài khoản khác hoặc đăng xuất ở một tab (hay phiên hết hạn) thì tab khác đang mở hiện hộp thoại **Phiên đăng nhập đã thay đổi**, không đóng được, chỉ có **Tải lại trang**: tab đó không còn thao tác dưới tài khoản cũ. Muốn dùng hai tài khoản cùng lúc thì mở cửa sổ ẩn danh hoặc trình duyệt khác.
+- **Code:** `features/auth/components/login-form.tsx`, `hooks/use-session.tsx`, `proxy.ts`, `components/shared/providers/session-watcher.tsx`, `lib/session-sync.ts`.
 
 ### 19.3 Đăng xuất
 - **Ai:** SV, DN, GV. Bấm avatar trên header → popup tài khoản (Figma "1. Cửa sổ tài khoản") → **Đăng xuất** → "Bạn có chắc muốn đăng xuất không?" (Figma "2. Cửa sổ đăng xuất") → **Đăng xuất**.
-- **Kết quả:** xóa phiên, tải lại trang chủ với header của khách. **Code:** `features/auth/components/account-menu.tsx`.
+- **Kết quả:** xóa phiên, tải lại trang chủ với header của khách; tab khác đang mở báo phiên đã thay đổi (19.2, S-07). **Code:** `features/auth/components/account-menu.tsx`.
 
 ### 19.4 Tạo yêu cầu kết nối (hai chiều)
 - **a) SV → bài toán của DN.** Điều kiện: đăng nhập SV, bài toán đã duyệt, còn hạn, SV / nhóm chưa có yêu cầu đang mở cho bài này. Các bước: `/problems/[id]` (Figma 8) → **Tạo kết nối bài toán** → popup "Chọn tư cách kết nối": **Kết nối cá nhân**, hoặc **Kết nối theo nhóm** → chọn nhóm (chỉ trưởng nhóm đại diện nhóm; nhóm mình chỉ là thành viên bị làm mờ) → **Gửi yêu cầu kết nối**. Kết quả: thông báo nổi "Yêu cầu kết nối đã được gửi…", nút đổi thành **Đã gửi kết nối · Xem tiến trình** (mở trang Tiến trình kết nối và popup của kết nối đó); DN nhận thông báo; yêu cầu nằm ở tab **Lời mời** của DN và tab **Yêu cầu** của SV.
@@ -127,7 +128,7 @@ Quyền theo vai trò khai báo ở `src/constants/roles.ts`, route bị chặn 
 
 ### 19.16 Duyệt bài
 - **Ai:** GV (admin dùng cùng giao diện). **Màn hình:** `/review` (Figma 16); header GV: Bài toán doanh nghiệp · Sản phẩm sinh viên · **Duyệt bài đăng**.
-- **Các bước:** (1) mặc định tab **Chờ duyệt** (bài chờ xếp đầu); thống kê Bài chờ duyệt, Đã duyệt tuần này, Đã từ chối, Yêu cầu duyệt lại (đếm ở server, T-03; danh sách tải mọi bài chờ duyệt + 300 bài đã chốt gần nhất) → (2) bấm tiêu đề xem chi tiết (GV xem cả bài chưa công khai, có dải trạng thái phía trên) → (3) ⋮ → **Duyệt** → **Đã duyệt**, công khai; tác giả nhận "Bài đăng đã được duyệt" → (4) hoặc ⋮ → **Từ chối** → popup: Lý do từ chối*, Nhận xét và yêu cầu chỉnh sửa*, tick **Cho phép tác giả chỉnh sửa và gửi duyệt lại** → **Xác nhận từ chối** → tác giả nhận thông báo kèm lý do → (5) bài đã duyệt vẫn **Gỡ duyệt (từ chối)** được; bài đã từ chối **Duyệt lại** được (T-01) → (6) bài gửi duyệt lại báo cho mọi GV (T-02).
+- **Các bước:** (1) mặc định tab **Chờ duyệt** (bài chờ xếp đầu); thống kê Bài chờ duyệt, Đã duyệt tuần này, Đã từ chối, Yêu cầu duyệt lại (đếm ở server, T-03; danh sách tải mọi bài chờ duyệt + 300 bài đã chốt gần nhất; tải lỗi thì hiện câu lỗi + **Thử lại**, S-08) → (2) bấm tiêu đề xem chi tiết (GV xem cả bài chưa công khai, có dải trạng thái phía trên) → (3) ⋮ → **Duyệt** → **Đã duyệt**, công khai; tác giả nhận "Bài đăng đã được duyệt" → (4) hoặc ⋮ → **Từ chối** → popup: Lý do từ chối*, Nhận xét và yêu cầu chỉnh sửa*, tick **Cho phép tác giả chỉnh sửa và gửi duyệt lại** → **Xác nhận từ chối** → tác giả nhận thông báo kèm lý do → (5) bài đã duyệt vẫn **Gỡ duyệt (từ chối)** được; bài đã từ chối **Duyệt lại** được (T-01) → (6) bài gửi duyệt lại báo cho mọi GV (T-02).
 - **Báo cáo spam kết nối** (chỉ chế độ Supabase, B-08): người gửi ≥ 5 yêu cầu trong 10 phút bị đưa vào báo cáo; GV **Quét ngay**, **Không phải spam**, **Xác nhận spam** (cảnh báo người gửi). Code: `features/management/components/spam-reports.tsx`, `api/moderation.ts`.
 - Ô tìm kiếm của trang dùng chung `search_tsv` nên tìm được cả theo tên chủ bài.
 - **Code:** `features/management/components/review-view.tsx`, `api/posts.ts` (`approvePost`, `rejectPost`).
@@ -137,8 +138,8 @@ Quyền theo vai trò khai báo ở `src/constants/roles.ts`, route bị chặn 
 | Luồng | Ai | Nơi | Ghi chú |
 |---|---|---|---|
 | Tạo nhóm | SV | `/groups` → **Tạo nhóm mới** | Nhập tên + mô tả ngay trong danh sách → **Tạo nhóm**; người tạo là trưởng nhóm |
-| Mời thành viên | Trưởng nhóm | Popup Chi tiết nhóm → tab **Mời tham gia** | Tìm theo tên (không dấu), MSSV hoặc email đăng nhập (khớp chính xác) → **Mời**; hoặc gửi liên kết `/groups/join?code=…` (T-08). **Thu hồi** lời mời đang chờ |
-| Nhận lời mời | SV | `/groups?tab=invites` | **Đồng ý** → thành viên; **Từ chối** → lời mời biến mất khỏi danh sách (L-31) |
+| Mời thành viên | Trưởng nhóm | Popup Chi tiết nhóm → tab **Mời tham gia** | Tìm theo tên (không dấu), MSSV hoặc email đăng nhập (khớp chính xác) → **Mời**; hoặc gửi liên kết `/groups/join?code=…` (T-08). **Thu hồi** lời mời đang chờ. Nút đang gửi bị khóa; kết quả và lỗi báo bằng thông báo nổi (S-07) |
+| Nhận lời mời | SV | `/groups?tab=invites` | **Đồng ý** → thành viên; **Từ chối** → lời mời biến mất khỏi danh sách (L-31). Lời mời vừa bị thu hồi thì báo "Lời mời không còn hiệu lực" |
 | Gắn sản phẩm vào nhóm | Trưởng nhóm | Popup Chi tiết nhóm → tab **Sản phẩm** | **Thêm** sản phẩm của thành viên vào nhóm: chỉ có ở chế độ dữ liệu mẫu. Chế độ Supabase danh sách trống, gọi thì báo "Sản phẩm đã thuộc nhóm đăng bài" (L-19 tạm hoãn; U-03 không cho đổi cá nhân ↔ nhóm) |
 | Rời nhóm | Thành viên | Popup Chi tiết nhóm → ⋮ → **Rời nhóm** | Trưởng nhóm không rời được khi nhóm còn người khác (phải chuyển quyền trước); người cuối cùng rời thì nhóm giải tán (T-07) |
 | Chỉnh sửa hồ sơ | SV / DN | `/settings/student`, `/settings/company` | Đổi ảnh (≤ 1 MB; nút tải ảnh chưa có, T-05), thông tin, kỹ năng (thêm / xóa thẻ), thành tích, kinh nghiệm, đại diện kết nối |

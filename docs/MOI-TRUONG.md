@@ -20,7 +20,7 @@ Bảng biến môi trường và nơi ghi giá trị thật: `CLAUDE.md` mục 4
 1. `npx supabase link --project-ref <ref>` → `npx supabase db push`. **Không** nạp `supabase/seed/*` (mật khẩu chung `12345678`) và **không** chạy `supabase db reset --linked` (xóa database cloud rồi nạp seed).
 2. **Sau khi** migration đã chạy: Authentication → Hooks → **Customize Access Token** → hàm `public.custom_access_token_hook` (claim `user_role`). Bật trước khi có hàm thì mọi lần đăng nhập đều lỗi.
 3. Authentication → URL Configuration: Site URL và Redirect URLs của trang web (gồm `<site>/auth/confirm`).
-4. Authentication → Providers → Email: mật khẩu tối thiểu 8 ký tự; thời hạn link email 900 giây.
+4. Authentication → Providers → Email: mật khẩu tối thiểu 8 ký tự; thời hạn link email 900 giây. **Confirm email** (project mới mặc định bật): tắt thì đăng ký xong vào thẳng trang hồ sơ (C-04, như Supabase local `enable_confirmations = false`); để bật thì Supabase chưa cấp phiên, người dùng về trang chủ, phải mở email xác nhận rồi mới đăng nhập. Nhóm chọn trước khi mở cho người dùng.
 5. (Khuyến nghị) Authentication → Email Templates: link dạng `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (khôi phục: `&type=recovery&next=/reset-password`) để mở được trên thiết bị khác. Mẫu mặc định `{{ .ConfirmationURL }}` vẫn chạy nhưng chỉ đăng nhập được khi mở link trên đúng trình duyệt đã đăng ký.
 6. Sau cùng mới điền URL + publishable key vào `.env.local`: có hai biến này là giao diện chuyển sang gọi backend.
 - Ngày 08/12/2026 project thật **chưa chạy migration nào**.
@@ -31,8 +31,8 @@ Bảng biến môi trường và nơi ghi giá trị thật: `CLAUDE.md` mục 4
 |---|---|---|
 | `npm run typecheck` | `npm install` | Kiểu TypeScript |
 | `npm run build` | | Build Next.js |
-| `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **345 kiểm tra** |
-| `npm run test:backend` (`tests/backend/run.sh`) | thêm PostgREST 12 (`POSTGREST_BIN`, hoặc `POSTGREST_DOCKER=1` để chạy image `postgrest/postgrest:v12.2.12`) | **17 kịch bản** end-to-end theo FLOW qua PostgREST với RLS thật, đúng đường frontend gọi: Zod + `lib/services` (ghi), `server/bridge/reads` (đọc) |
+| `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **350 kiểm tra** |
+| `npm run test:backend` (`tests/backend/run.sh`) | thêm PostgREST 12 (`POSTGREST_BIN`, hoặc `POSTGREST_DOCKER=1` để chạy image `postgrest/postgrest:v12.2.12`) | **19 kịch bản** end-to-end theo FLOW qua PostgREST với RLS thật, đúng đường frontend gọi: Zod + `lib/services` (ghi), `server/bridge/reads` (đọc) |
 
 - `SEED=none|demo|small|large` nạp bộ mock trước khi test; `REUSE_DB=1` dùng lại database của lần chạy trước (bỏ bước nạp).
 - Database test tạo mới mỗi lần (`uitc_test`, `uitc_backend_test`) với file giả lập Supabase `supabase/tests/local/00_supabase_stub.sql`. **Không chạy file giả lập này trên Supabase thật.** Stub không có Auth / Storage / Realtime thật, nên migration mới phải thử thêm trên Supabase local.
@@ -48,7 +48,7 @@ PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54
   PGURL=postgres://postgres:postgres@localhost:5432/postgres bash tests/backend/run.sh
 ```
 
-- **Kết quả gần nhất (08/12/2026, `SEED=large`):** 345/345 kiểm tra SQL, 17/17 kịch bản end-to-end; nạp bộ large khoảng 1 phút (56.046 bài, khoảng 7.710 kết nối; số kết nối lệch nhẹ giữa các lần nạp vì mốc thời gian tính theo `now()`). Migration đã chạy sạch trên Supabase local thật, kèm thử đăng nhập 4 vai trò, Storage, Realtime và ứng dụng Next (mục 20, S-xx).
+- **Kết quả gần nhất (08/12/2026, `SEED=large`, sau S-08):** 350/350 kiểm tra SQL, 19/19 kịch bản end-to-end (kịch bản giảng viên đọc hàng đợi không lọc dưới 8 giây; bỏ bản sửa S-08 thì hỏng: 29,6 giây); nạp bộ large khoảng 1 phút (56.046 bài, khoảng 7.710 kết nối; số kết nối lệch nhẹ giữa các lần nạp vì mốc thời gian tính theo `now()`). Migration đã chạy sạch trên Supabase local thật, kèm thử đăng nhập 4 vai trò, Storage, Realtime và ứng dụng Next (mục 20, S-xx).
 - **Tài khoản thử** (`supabase/tests/local/10_test_accounts.sql`, `tests/backend/harness.ts`):
 
 | Mã | Vai trò | Đặc điểm |
