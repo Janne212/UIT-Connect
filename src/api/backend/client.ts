@@ -1,6 +1,7 @@
 import type { Session } from '@/types'
 import type { BridgeResult } from '@/server/bridge/types'
 import type { Entities, EntityRefs, ReadName, Reads, Snapshot } from '@/server/bridge/reads'
+import { isSessionChanged, reportSession } from '@/lib/session-sync'
 import { ApiError } from '../errors'
 import { invalidate, prime, read } from '../mock/db'
 
@@ -15,6 +16,7 @@ type Args<K extends ReadName> = Reads[K] extends (v: never, ...a: infer A) => un
 type Ret<K extends ReadName> = Awaited<ReturnType<Reads[K]>>
 
 const NETWORK_ERROR = 'Không kết nối được máy chủ, vui lòng thử lại'
+const SESSION_CHANGED = 'Phiên đăng nhập đã thay đổi ở tab hoặc cửa sổ khác. Hãy tải lại trang rồi thử lại.'
 
 export async function call<K extends ReadName>(fn: K, ...args: Args<K>): Promise<Ret<K>> {
   let body: BridgeResult<Ret<K>>
@@ -41,9 +43,24 @@ export async function act<T>(promise: Promise<BridgeResult<T>>, options: { refre
   } catch {
     throw new ApiError(NETWORK_ERROR)
   }
-  if (!res.ok) throw new ApiError(res.error, res.field)
+  if (!res.ok) {
+    // S-07: thao tác bị từ chối có thể vì cookie phiên vừa đổi sang tài khoản khác ở tab khác (server chạy dưới tài
+    // khoản đó, vd. "Chỉ trưởng nhóm được mời thành viên"): hỏi lại phiên, đã đổi thì báo đúng nguyên nhân
+    if (await sessionChanged()) throw new ApiError(SESSION_CHANGED)
+    throw new ApiError(res.error, res.field)
+  }
   if (options.refresh !== false) await refresh()
   return res.data
+}
+
+/** S-07: phiên hiện tại của trình duyệt còn đúng là phiên lúc tải trang không (khác thì SessionWatcher bắt tải lại) */
+async function sessionChanged() {
+  try {
+    reportSession((await call('session'))?.userId ?? null)
+  } catch {
+    // không hỏi được: giữ câu lỗi gốc
+  }
+  return isSessionChanged()
 }
 
 // ------------------------------------------------------------------ Dữ liệu của tôi (header, popup, đếm)
@@ -59,6 +76,10 @@ export const meta: {
 
 function applySnapshot(s: Snapshot | null) {
   meta.ready = true
+  // S-07: dữ liệu vừa tải là của phiên hiện tại; khác người dùng của tab này thì không trộn vào bộ nhớ đệm,
+  // SessionWatcher bắt tải lại trang
+  reportSession(s?.session.userId ?? null)
+  if (isSessionChanged()) return
   if (!s) {
     meta.session = null
     meta.unread = 0

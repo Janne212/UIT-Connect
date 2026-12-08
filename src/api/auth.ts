@@ -1,12 +1,19 @@
 import type { Session } from '@/types'
 import { getInitials } from '@/components/ui/avatar/avatar'
+import { readSessionCookie } from '@/lib/session'
 import { delay, newId, read, write } from './mock/db'
 import { ApiError } from './errors'
 import { BACKEND } from './backend/config'
-import { act } from './backend/client'
+import { act, call } from './backend/client'
 import { registerAction, requestPasswordResetAction, signInAction, signOutAction } from '@/server/bridge/actions'
 
 export { ApiError }
+
+/** S-07: phiên hiện tại của trình duyệt. Cookie phiên dùng chung mọi tab nên có thể khác phiên lúc tải trang */
+export async function getCurrentSession(): Promise<Session | null> {
+  if (BACKEND) return call('session')
+  return readSessionCookie()
+}
 
 /** Đăng nhập. Trả về phiên nếu đúng email + mật khẩu. */
 export async function login(email: string, password: string): Promise<Session> {
@@ -34,7 +41,10 @@ export interface RegisterStudentInput {
   password: string
 }
 
-/** Chế độ BACKEND: đăng ký xong KHÔNG đăng nhập (C-03); confirm = cần mở email xác nhận trước khi đăng nhập */
+/**
+ * Chế độ BACKEND: đăng ký xong đã đăng nhập luôn (C-04, thay C-03), trả `session`.
+ * confirm = project bật xác nhận email: chưa có phiên, phải mở email xác nhận rồi mới đăng nhập.
+ */
 export async function registerStudentAccount(input: RegisterStudentInput) {
   return act(registerAction({ role: 'student', ...input }), { refresh: false })
 }

@@ -22,6 +22,13 @@ export function decodeSession(value: string | undefined | null): Session | null 
   return { role: role as Role, userId }
 }
 
+/** Đọc cookie phiên ở trình duyệt (S-07: cookie dùng chung mọi tab nên có thể vừa đổi ở tab khác) */
+export function readSessionCookie(): Session | null {
+  if (typeof document === 'undefined') return null
+  const entry = document.cookie.split('; ').find((c) => c.startsWith(`${SESSION_COOKIE}=`))
+  return decodeSession(entry?.slice(SESSION_COOKIE.length + 1))
+}
+
 /** Ghi cookie phía trình duyệt. remember = false -> cookie phiên (đóng trình duyệt là mất) */
 export function writeSessionCookie(session: Session | null, remember = true) {
   if (typeof document === 'undefined') return

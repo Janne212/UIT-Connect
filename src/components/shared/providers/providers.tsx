@@ -10,6 +10,7 @@ import { bootstrap } from '@/api/backend/client'
 import RealtimeNotifications from './realtime-notifications'
 import DevRoleSwitcher from '../dev-role-switcher/dev-role-switcher'
 import LiveNotifications from './live-notifications'
+import SessionWatcher from './session-watcher'
 
 /** Bọc toàn bộ ứng dụng: phiên đăng nhập, thông báo nổi, dữ liệu (server hoặc dữ liệu mẫu) */
 export default function Providers({
@@ -30,6 +31,7 @@ export default function Providers({
       <ToastProvider>
         {children}
         <LiveNotifications />
+        <SessionWatcher />
         {BACKEND ? initialSession && <RealtimeNotifications userId={initialSession.userId} /> : <DevRoleSwitcher />}
       </ToastProvider>
     </SessionProvider>

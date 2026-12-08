@@ -24,7 +24,7 @@ import {
 import { searchStudents, getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
 import { PRODUCT_KIND_LABEL } from '@/constants/options'
-import { useAction, useApi, useDbVersion } from '@/hooks/use-api'
+import { useApi, useDbVersion } from '@/hooks/use-api'
 import { matches, timeAgo } from '@/lib/format'
 import type { Session } from '@/types'
 
@@ -61,7 +61,21 @@ export default function GroupDetailModal({
     () => (group && tab === 'products' ? listAttachableProducts(group.id) : Promise.resolve([])),
     [tab, group?.id],
   )
-  const leave = useAction(leaveGroup)
+  // S-07: khóa đúng nút đang gửi (bấm hai lần không gửi hai yêu cầu) và báo lỗi bằng toast, không để lỗi văng ra
+  const [busy, setBusy] = useState<string[]>([])
+  const perform = async (key: string, op: () => Promise<unknown>, success: string) => {
+    setBusy((b) => [...b, key])
+    try {
+      await op()
+      toast.show(success)
+      return true
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại', 'danger')
+      return false
+    } finally {
+      setBusy((b) => b.filter((k) => k !== key))
+    }
+  }
 
   if (!group) return null
   const groupProducts = read().products.filter((p) => p.groupId === group.id)
@@ -189,11 +203,14 @@ export default function GroupDetailModal({
                       <Button
                         size="xs"
                         variant="outline"
-                        disabled={!leader}
+                        disabled={!leader || busy.includes(`invite:${s.id}`)}
                         onClick={async () => {
-                          await inviteToGroup(group.id, s.id, session.userId)
-                          toast.show(`Đã gửi lời mời tới ${s.name}.`)
-                          setQuery('')
+                          const ok = await perform(
+                            `invite:${s.id}`,
+                            () => inviteToGroup(group.id, s.id, session.userId),
+                            `Đã gửi lời mời tới ${s.name}.`,
+                          )
+                          if (ok) setQuery('')
                         }}
                       >
                         Mời
@@ -263,7 +280,14 @@ export default function GroupDetailModal({
                           <Button
                             size="xs"
                             variant="danger-outline"
-                            onClick={() => revokeGroupInvite(group.id, inv.studentId)}
+                            disabled={busy.includes(`revoke:${inv.studentId}`)}
+                            onClick={() =>
+                              perform(
+                                `revoke:${inv.studentId}`,
+                                () => revokeGroupInvite(group.id, inv.studentId),
+                                `Đã thu hồi lời mời gửi tới ${s?.name ?? 'sinh viên'}.`,
+                              )
+                            }
                           >
                             Thu hồi
                           </Button>
@@ -312,11 +336,14 @@ export default function GroupDetailModal({
                         <Button
                           size="xs"
                           variant="outline"
-                          disabled={!leader}
-                          onClick={async () => {
-                            await attachProductToGroup(group.id, p.id)
-                            toast.show('Đã thêm sản phẩm vào nhóm.')
-                          }}
+                          disabled={!leader || busy.includes(`attach:${p.id}`)}
+                          onClick={() =>
+                            perform(
+                              `attach:${p.id}`,
+                              () => attachProductToGroup(group.id, p.id),
+                              'Đã thêm sản phẩm vào nhóm.',
+                            )
+                          }
                         >
                           Thêm
                         </Button>
@@ -335,14 +362,16 @@ export default function GroupDetailModal({
         title="Rời nhóm"
         message={`Bạn có chắc muốn rời ${group.name}?`}
         confirmLabel="Rời nhóm"
-        loading={leave.pending}
+        loading={busy.includes('leave')}
         onConfirm={async () => {
-          const ok = await leave.run(group.id, session.userId)
+          // không dùng useAction: .error đọc ngay sau await là giá trị của lần vẽ trước nên lần lỗi đầu không được báo
+          const ok = await perform(
+            'leave',
+            () => leaveGroup(group.id, session.userId),
+            `Bạn đã rời ${group.name}.`,
+          )
           setConfirmLeave(false)
-          if (ok) {
-            toast.show(`Bạn đã rời ${group.name}.`)
-            onClose()
-          } else if (leave.error) toast.show(leave.error.message, 'danger')
+          if (ok) onClose()
         }}
       />
     </Modal>
