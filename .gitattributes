@@ -1,0 +1,2 @@
+# Script shell phải giữ LF để chạy được trong bash/Docker/WSL (core.autocrlf=true sẽ đổi sang CRLF nếu không khai báo)
+*.sh text eol=lf
