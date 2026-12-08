@@ -31,7 +31,7 @@ Bảng biến môi trường và nơi ghi giá trị thật: `CLAUDE.md` mục 4
 |---|---|---|
 | `npm run typecheck` | `npm install` | Kiểu TypeScript |
 | `npm run build` | | Build Next.js |
-| `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **341 kiểm tra** |
+| `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **345 kiểm tra** |
 | `npm run test:backend` (`tests/backend/run.sh`) | thêm PostgREST 12 (`POSTGREST_BIN`, hoặc `POSTGREST_DOCKER=1` để chạy image `postgrest/postgrest:v12.2.12`) | **17 kịch bản** end-to-end theo FLOW qua PostgREST với RLS thật, đúng đường frontend gọi: Zod + `lib/services` (ghi), `server/bridge/reads` (đọc) |
 
 - `SEED=none|demo|small|large` nạp bộ mock trước khi test; `REUSE_DB=1` dùng lại database của lần chạy trước (bỏ bước nạp).
@@ -48,7 +48,7 @@ PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54
   PGURL=postgres://postgres:postgres@localhost:5432/postgres bash tests/backend/run.sh
 ```
 
-- **Kết quả gần nhất (08/12/2026, `SEED=large`):** 341/341 kiểm tra SQL, 17/17 kịch bản end-to-end; nạp bộ large khoảng 1 phút (56.046 bài, khoảng 7.710 kết nối; số kết nối lệch nhẹ giữa các lần nạp vì mốc thời gian tính theo `now()`). Migration đã chạy sạch trên Supabase local thật, kèm thử đăng nhập 4 vai trò, Storage, Realtime và ứng dụng Next (mục 20, S-xx).
+- **Kết quả gần nhất (08/12/2026, `SEED=large`):** 345/345 kiểm tra SQL, 17/17 kịch bản end-to-end; nạp bộ large khoảng 1 phút (56.046 bài, khoảng 7.710 kết nối; số kết nối lệch nhẹ giữa các lần nạp vì mốc thời gian tính theo `now()`). Migration đã chạy sạch trên Supabase local thật, kèm thử đăng nhập 4 vai trò, Storage, Realtime và ứng dụng Next (mục 20, S-xx).
 - **Tài khoản thử** (`supabase/tests/local/10_test_accounts.sql`, `tests/backend/harness.ts`):
 
 | Mã | Vai trò | Đặc điểm |

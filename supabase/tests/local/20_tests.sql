@@ -1233,3 +1233,19 @@ reset role;
 select test.login('L'); set role authenticated;
 select test.err($$update public."Profile" set role = 'admin' where id = test.id('L')$$, '42501', 'Giảng viên không tự nâng thành admin');
 reset role;
+
+-- ================================================================ 21. BẢNG CON CỦA BÀI: POLICY GHI TÁCH KHỎI POLICY ĐỌC (S-06)
+select test.ok(not exists (select 1 from pg_policies where schemaname = 'public' and cmd = 'ALL'
+                             and tablename in ('PostTag', 'PostContentItem', 'ItemMember', 'CompanyTag')),
+               'S-06: PostTag / PostContentItem / ItemMember / CompanyTag không còn policy FOR ALL (đọc chỉ qua *_read)');
+select test.login('A'); set role authenticated;
+insert into public."PostTag" (post_id, tag_id, sort_order) values (test.id('PJ'), test.tag('python'), 5);
+select test.ok(exists (select 1 from public."PostTag" where post_id = test.id('PJ') and tag_id = test.tag('python')),
+               'S-06: trưởng nhóm vẫn gắn được nhãn cho sản phẩm của nhóm');
+reset role;
+select test.login('D'); set role authenticated;
+select test.err($$insert into public."PostTag" (post_id, tag_id, sort_order) values (test.id('PJ'), test.tag('langchain'), 6)$$,
+                '42501', 'S-06: người ngoài nhóm không gắn được nhãn cho sản phẩm');
+delete from public."PostTag" where post_id = test.id('PJ');
+reset role;
+select test.ok((select count(*) from public."PostTag" where post_id = test.id('PJ')) = 2, 'S-06: người ngoài nhóm không xóa được nhãn của sản phẩm');

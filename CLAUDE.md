@@ -280,6 +280,7 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 | `20261208000001_notification_post_links.sql` | U-02: thông báo kết quả duyệt mở trang chi tiết bài |
 | `20261208000002_individual_items.sql` | U-03: sản phẩm cá nhân, kết nối DN → sản phẩm cá nhân |
 | `20261208000003_post_owner_search.sql` | U-07: tìm theo tên DN / nhóm / sinh viên (`Post.search_owner` gộp vào `search_tsv`) |
+| `20261208000004_catalog_read_performance.sql` | S-06: tách policy ghi `FOR ALL` của `PostTag`, `PostContentItem`, `ItemMember`, `CompanyTag` thành INSERT / UPDATE / DELETE; index `ix_post_catalog_time`, `ix_post_catalog_views` |
 
 1. Chạy theo thứ tự tên file trên database **trống**; mỗi file là một giao dịch.
 2. `0001`, `0002` là bản chép nguyên văn của nhóm: **không sửa**. Sửa lỗi bằng migration mới thay thế hàm, ghi rõ lỗi, mã FLAW và cách sửa ở đầu file. `supabase/migrations/` là nguồn duy nhất của schema; file gốc ngoài repo không chạy lên database nữa.
