@@ -45,6 +45,20 @@ export default function GroupsView() {
   const mine = useApi(() => listMyGroups(session.userId), [session.userId])
   const invites = useApi(() => listGroupInvites(session.userId), [session.userId])
   const create = useAction(createGroup)
+  // S-07: khóa lời mời đang xử lý (bấm hai lần không gửi hai yêu cầu) và báo lỗi bằng toast, không để lỗi văng ra
+  const [busy, setBusy] = useState<string[]>([])
+  const respond = async (groupId: string, groupName: string, accept: boolean) => {
+    setBusy((b) => [...b, groupId])
+    try {
+      if (accept) await acceptGroupInvite(groupId, session.userId)
+      else await declineGroupInvite(groupId, session.userId)
+      toast.show(accept ? `Bạn đã tham gia ${groupName}.` : `Đã từ chối lời mời vào ${groupName}.`)
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại', 'danger')
+    } finally {
+      setBusy((b) => b.filter((id) => id !== groupId))
+    }
+  }
 
   const list = (tab === 'mine' ? mine.data : invites.data) ?? []
   const filtered = list.filter((g) => matches(query, g.name, g.description))
@@ -187,17 +201,16 @@ export default function GroupsView() {
                       <Button
                         size="xs"
                         variant="danger-outline"
-                        onClick={() => declineGroupInvite(g.id, session.userId)}
+                        disabled={busy.includes(g.id)}
+                        onClick={() => respond(g.id, g.name, false)}
                       >
                         Từ chối
                       </Button>
                       <Button
                         size="xs"
                         variant="outline"
-                        onClick={async () => {
-                          await acceptGroupInvite(g.id, session.userId)
-                          toast.show(`Bạn đã tham gia ${g.name}.`)
-                        }}
+                        disabled={busy.includes(g.id)}
+                        onClick={() => respond(g.id, g.name, true)}
                       >
                         Đồng ý
                       </Button>

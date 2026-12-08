@@ -33,7 +33,10 @@ export default function RegisterForm({ type }: { type: AccountType }) {
     agree: false,
   })
   const [errors, setErrors] = useState<Errors<Field>>({})
-  // Chế độ BACKEND (C-03): đăng ký xong không đăng nhập, về trang chủ kèm thông báo (cần xác nhận email hay không)
+  // Đăng ký xong, đang chuyển trang: giữ nút khóa để không gửi lần hai
+  const [leaving, setLeaving] = useState(false)
+  // Chế độ BACKEND (C-04, thay C-03): đăng ký xong đã đăng nhập, vào trang hồ sơ như chế độ dữ liệu mẫu.
+  // Project bật xác nhận email thì chưa có phiên: về trang chủ kèm hướng dẫn mở email xác nhận.
   const backendAction = useAction(async () => {
     const res = isStudent
       ? await registerStudentAccount({
@@ -51,7 +54,8 @@ export default function RegisterForm({ type }: { type: AccountType }) {
           website: form.website,
           password: form.password,
         })
-    window.location.assign(`/?registered=${res.confirm ? 'confirm' : '1'}`)
+    if (res.session) return res.session
+    window.location.assign('/?registered=confirm')
     return null
   })
   const mockAction = useAction(async () =>
@@ -97,12 +101,9 @@ export default function RegisterForm({ type }: { type: AccountType }) {
     }
     setErrors(next)
     if (hasErrors(next)) return
-    if (BACKEND) {
-      await backendAction.run()
-      return
-    }
-    const session = await mockAction.run()
+    const session = await action.run()
     if (session) {
+      setLeaving(true)
       signIn(session, { next: isStudent ? '/settings/student' : '/settings/company', welcome: 'new' })
     }
   }
@@ -222,8 +223,8 @@ export default function RegisterForm({ type }: { type: AccountType }) {
         {err('agree') && <p className="mt-1 text-caption text-danger">{err('agree')}</p>}
       </div>
       {apiError && !apiError.field && <p className="text-caption text-danger">{apiError.message}</p>}
-      <Button type="submit" fullWidth disabled={action.pending}>
-        {action.pending ? 'Đang tạo tài khoản…' : 'Đăng ký'}
+      <Button type="submit" fullWidth disabled={action.pending || leaving}>
+        {action.pending ? 'Đang tạo tài khoản…' : leaving ? 'Đang đăng nhập…' : 'Đăng ký'}
       </Button>
       <p className="text-center text-body text-text-2">
         Đã có tài khoản?{' '}

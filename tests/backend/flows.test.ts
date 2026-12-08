@@ -107,6 +107,12 @@ describe('Tài khoản và hồ sơ', () => {
     assert.equal(seenByGuest?.name, 'Sinh viên A');
     assert.ok(!seenByGuest?.phone && !seenByGuest?.email, 'khách không đọc được số điện thoại / email liên hệ');
   });
+
+  test('S-07: phiên hiện tại theo cookie (tab đang mở đối chiếu với phiên lúc tải trang)', async () => {
+    assert.deepEqual(await reads.session(as('A')), { userId: IDS.A, role: 'student' });
+    assert.deepEqual(await reads.session(as('Q')), { userId: IDS.Q, role: 'lecturer' }, 'admin dùng giao diện giảng viên');
+    assert.equal(await reads.session(guest()), null);
+  });
 });
 
 // ================================================================== 2. Nhóm (luồng 17–19, T-07, T-08, L-30, L-31)
@@ -139,6 +145,30 @@ describe('Nhóm sinh viên', () => {
     assert.equal(joined?.id, ctx.teamA);
     assert.ok((await leaveTeam(db('X'), IDS.X, ctx.teamA))?.ok);
     assert.match((await leaveTeam(db('A'), IDS.A, ctx.teamA))?.error ?? '', /chuyển quyền/);
+  });
+
+  test('S-07: trưởng nhóm thu hồi lời mời và mời người khác cùng lúc đều được; tài khoản khác làm thì bị chặn, nhóm không đổi', async () => {
+    const t = await createTeam(db('A2'), IDS.A2, { name: `Nhóm Song Song ${RUN}` });
+    assert.ok(t?.ok, t?.error);
+    const team = t!.id!;
+    assert.ok((await teamMemberOp(db('A2'), IDS.A2, 'invite', team, IDS.B))?.ok);
+    // cookie phiên đã là tài khoản khác (đăng nhập ở tab khác) trong khi tab vẫn hiện giao diện trưởng nhóm: đúng hai lỗi đã gặp
+    assert.equal((await teamMemberOp(db('D'), IDS.D, 'remove', team, IDS.B))?.error, 'Sinh viên không còn trong nhóm');
+    assert.equal((await teamMemberOp(db('D'), IDS.D, 'invite', team, IDS.X))?.error, 'Chỉ trưởng nhóm được mời thành viên');
+    // chính trưởng nhóm bấm cùng lúc: cả hai thành công
+    const [revoked, invited] = await Promise.all([
+      teamMemberOp(db('A2'), IDS.A2, 'remove', team, IDS.B),
+      teamMemberOp(db('A2'), IDS.A2, 'invite', team, IDS.D),
+    ]);
+    assert.ok(revoked?.ok, revoked?.error);
+    assert.ok(invited?.ok, invited?.error);
+    const g = (await reads.getGroup(as('A2'), team))?.group;
+    assert.deepEqual(g?.members.map((m) => m.studentId), [IDS.A2]);
+    assert.deepEqual(g?.invites.map((i) => i.studentId), [IDS.D]);
+    assert.ok((await reads.listGroupsOf(as('A2'), IDS.A2)).some((x) => x.id === team), 'nhóm vẫn hiện ở Nhóm của tôi');
+    // bấm "Thu hồi" lần hai (trước đây nút không khóa khi đang gửi)
+    assert.equal((await teamMemberOp(db('A2'), IDS.A2, 'remove', team, IDS.B))?.error, 'Sinh viên không còn trong nhóm');
+    assert.ok((await leaveTeam(db('A2'), IDS.A2, team))?.ok, 'dọn dữ liệu: trưởng nhóm còn một mình rời -> nhóm giải tán');
   });
 
   test('T-07: trưởng nhóm còn một mình rời nhóm -> nhóm giải tán', async () => {
@@ -185,6 +215,12 @@ describe('Bài đăng và duyệt bài', () => {
   test('Giảng viên: hàng đợi, thống kê ở server, duyệt / từ chối có lý do, gỡ duyệt và duyệt lại (T-01)', async () => {
     const queue = await reads.listReviewQueue(as('L'), RUN);
     assert.ok(queue.some((r) => r.id === ctx.p1 && r.status === 'pending'));
+    // S-08: trang /review mở với ô tìm kiếm trống; Supabase hủy truy vấn quá 8 giây (statement_timeout của authenticated)
+    const started = Date.now();
+    const full = await reads.listReviewQueue(as('L'), '');
+    const ms = Date.now() - started;
+    assert.ok(ms < 8000, `S-08: hàng đợi không lọc đọc mất ${ms} ms`);
+    assert.ok(full.some((r) => r.id === ctx.p1 && r.status === 'pending'), 'S-08: hàng đợi không lọc có bài chờ duyệt');
     const stats = await reads.reviewStats(as('L'));
     assert.ok(stats.pending >= 4);
     await assert.rejects(reads.reviewStats(as('A')), /quyền/);

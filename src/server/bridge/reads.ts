@@ -125,6 +125,11 @@ export const reads = {
     }
   },
 
+  // S-07: phiên hiện tại của trình duyệt (cookie dùng chung mọi tab): tab đang mở đối chiếu với phiên lúc tải trang
+  async session(v: Viewer): Promise<Session | null> {
+    return sessionOf(v)
+  },
+
   async entities(v: Viewer, refs: EntityRefs): Promise<Entities> {
     return loadEntities(v, refs ?? {})
   },

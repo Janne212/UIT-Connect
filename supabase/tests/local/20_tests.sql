@@ -1249,3 +1249,18 @@ select test.err($$insert into public."PostTag" (post_id, tag_id, sort_order) val
 delete from public."PostTag" where post_id = test.id('PJ');
 reset role;
 select test.ok((select count(*) from public."PostTag" where post_id = test.id('PJ')) = 2, 'S-06: người ngoài nhóm không xóa được nhãn của sản phẩm');
+
+-- ================================================================ 22. TRANG DUYỆT BÀI: INDEX VÀ POLICY ĐỌC LƯỢT DUYỆT (S-08)
+select test.ok(exists (select 1 from pg_indexes where schemaname = 'public' and tablename = 'Post' and indexname = 'ix_post_recent_update'),
+               'S-08: có index ix_post_recent_update cho danh sách bài đã chốt gần đây');
+select test.ok((select qual from pg_policies where tablename = 'PostReview' and policyname = 'review_read') like '%SELECT app.is_staff()%',
+               'S-08: review_read tính is_staff() một lần cho cả truy vấn');
+select test.login('L'); set role authenticated;
+select test.ok((select count(*) from public."PostReview" where post_id = test.id('PJ')) >= 1, 'S-08: giảng viên vẫn đọc được lượt duyệt của mọi bài');
+reset role;
+select test.login('A'); set role authenticated;
+select test.ok((select count(*) from public."PostReview" where post_id = test.id('PJ')) >= 1, 'S-08: trưởng nhóm vẫn đọc được lượt duyệt bài của nhóm');
+reset role;
+select test.login('D'); set role authenticated;
+select test.ok((select count(*) from public."PostReview" where post_id = test.id('PJ')) = 0, 'S-08: người ngoài nhóm không đọc được lượt duyệt');
+reset role;

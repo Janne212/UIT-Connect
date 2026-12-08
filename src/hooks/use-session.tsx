@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react'
 import type { Session } from '@/types'
 import { markWelcome, writeSessionCookie } from '@/lib/session'
+import { stopSessionCheck } from '@/lib/session-sync'
 import { ROLE_HOME } from '@/constants/roles'
 import { safeInternalPath } from '@/lib/utils'
 import { BACKEND } from '@/api/backend/config'
@@ -30,6 +31,8 @@ export function SessionProvider({
   const [session] = useState<Session | null>(initialSession)
 
   const signIn = useCallback<SessionContextValue['signIn']>((next, options = {}) => {
+    // S-07: tab này tự đổi phiên rồi tải lại trang: không coi là "đổi phiên ở tab khác"
+    stopSessionCheck()
     // Chế độ BACKEND: cookie phiên Supabase đã được Server Action đăng nhập ghi; chế độ dữ liệu mẫu: cookie phiên giả
     if (!BACKEND) writeSessionCookie(next, options.remember ?? true)
     if (options.welcome !== false) markWelcome(options.welcome ?? 'back')
@@ -40,6 +43,7 @@ export function SessionProvider({
   }, [])
 
   const signOut = useCallback(() => {
+    stopSessionCheck()
     if (BACKEND) {
       void logout()
         .catch(() => undefined)

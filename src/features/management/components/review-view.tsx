@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState } from 'react'
 import PageContainer from '@/components/shared/page-container/page-container'
 import StatusBadge from '@/components/ui/badge/status-badge'
+import Button from '@/components/ui/button/button'
 import Checkbox from '@/components/ui/checkbox/checkbox'
 import PostTable, { type Column } from '@/components/ui/data-table/post-table'
 import TableRowActions from '@/components/ui/data-table/table-row-actions'
@@ -18,7 +19,7 @@ import SpamReports from './spam-reports'
 import { approvePost, computeStats, getReviewStats, listReviewQueue, rejectPost, type PostRow } from '@/api/posts'
 import { todayVN, addDaysISO } from '@/lib/time'
 import { POST_REJECT_REASONS, POST_STATUS } from '@/constants/options'
-import { useAction, useApi } from '@/hooks/use-api'
+import { useApi } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { formatDate, paginate } from '@/lib/format'
 
@@ -34,8 +35,24 @@ export default function ReviewView() {
   const [page, setPage] = useState(1)
   const [rejecting, setRejecting] = useState<PostRow | null>(null)
   const [allowResubmit, setAllowResubmit] = useState(true)
-  const { data, loading } = useApi(() => listReviewQueue(query), [query])
-  const reject = useAction(rejectPost)
+  // S-08: đọc lỗi thì báo lỗi + Thử lại (trước đây hiện như "Không có bài đăng nào")
+  const [attempt, setAttempt] = useState(0)
+  const { data, loading, error } = useApi(() => listReviewQueue(query), [query, attempt])
+  // D-15: bài đang được duyệt / từ chối (khóa thao tác, chỉ báo thành công khi server nhận)
+  const [busy, setBusy] = useState<string[]>([])
+  const perform = async (id: string, op: () => Promise<unknown>, success: string, tone?: 'info') => {
+    setBusy((b) => [...b, id])
+    try {
+      await op()
+      toast.show(success, tone)
+      return true
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại', 'danger')
+      return false
+    } finally {
+      setBusy((b) => b.filter((k) => k !== id))
+    }
+  }
 
   // T-03: số liệu đếm ở server (danh sách chỉ tải các bài chờ duyệt + một phần bài đã chốt gần đây)
   const server = useApi(() => getReviewStats(), [])
@@ -54,10 +71,8 @@ export default function ReviewView() {
   const filtered = all.filter((r) => tab === 'all' || r.status === tab)
   const paged = paginate(filtered, page, PER_PAGE)
 
-  const approve = async (r: PostRow) => {
-    await approvePost(r.kind, r.id, session.userId)
-    toast.show(`Đã duyệt “${r.title}”.`)
-  }
+  const approve = (r: PostRow) =>
+    perform(r.id, () => approvePost(r.kind, r.id, session.userId), `Đã duyệt “${r.title}”.`)
 
   const columns: Column<PostRow>[] = [
     {
@@ -107,7 +122,8 @@ export default function ReviewView() {
                     {
                       key: 'approve',
                       label: r.status === 'rejected' ? 'Duyệt lại' : 'Duyệt',
-                      onSelect: () => approve(r),
+                      disabled: busy.includes(r.id),
+                      onSelect: () => void approve(r),
                     },
                   ]
                 : []),
@@ -117,6 +133,7 @@ export default function ReviewView() {
                       key: 'reject',
                       label: r.status === 'approved' ? 'Gỡ duyệt (từ chối)' : 'Từ chối',
                       danger: true,
+                      disabled: busy.includes(r.id),
                       onSelect: () => {
                         setAllowResubmit(true)
                         setRejecting(r)
@@ -196,6 +213,17 @@ export default function ReviewView() {
       >
         {loading && !data ? (
           <div className="h-60 animate-pulse bg-surface-2/50" />
+        ) : error ? (
+          <EmptyState
+            icon="alert-circle"
+            title="Chưa tải được danh sách bài đăng"
+            description={error.message}
+            action={
+              <Button variant="outline" disabled={loading} onClick={() => setAttempt((n) => n + 1)}>
+                {loading ? 'Đang tải…' : 'Thử lại'}
+              </Button>
+            }
+          />
         ) : (
           <PostTable
             columns={columns}
@@ -231,7 +259,7 @@ export default function ReviewView() {
         noteLabel="Nhận xét và yêu cầu chỉnh sửa"
         requiredMessage="Phải nhập lý do thì mới từ chối được bài đăng"
         confirmLabel="Xác nhận từ chối"
-        pending={reject.pending}
+        pending={!!rejecting && busy.includes(rejecting.id)}
         extra={
           <Checkbox
             checked={allowResubmit}
@@ -241,9 +269,14 @@ export default function ReviewView() {
         }
         onSubmit={async (reason, note) => {
           if (!rejecting) return
-          await reject.run(rejecting.kind, rejecting.id, session.userId, reason, note, allowResubmit)
-          toast.show('Đã từ chối bài đăng và gửi thông báo cho tác giả.', 'info')
-          setRejecting(null)
+          const r = rejecting
+          const ok = await perform(
+            r.id,
+            () => rejectPost(r.kind, r.id, session.userId, reason, note, allowResubmit),
+            'Đã từ chối bài đăng và gửi thông báo cho tác giả.',
+            'info',
+          )
+          if (ok) setRejecting(null)
         }}
       />
     </PageContainer>

@@ -100,7 +100,7 @@ Chưa đăng nhập bị chuyển tới `/login?next=…`; admin đi theo cột 
 
 ### 13.1 Tài khoản
 
-- **Quyết định 06/12/2026 (đã làm):** mật khẩu ≥ 8 ký tự (C-01); nhận mọi email (C-02); đăng ký xong **không** giữ đăng nhập, về `/?registered=1` hoặc `/?registered=confirm` (C-03; chế độ dữ liệu mẫu vẫn tự đăng nhập như bản demo); đăng xuất về `/`.
+- **Quyết định 06/12/2026 (đã làm):** mật khẩu ≥ 8 ký tự (C-01); nhận mọi email (C-02); đăng xuất về `/`. **Quyết định 08/12/2026 (đã làm, thay C-03):** đăng ký xong tự đăng nhập, vào `/settings/student` / `/settings/company` (C-04); project bật xác nhận email thì chưa có phiên, về `/?registered=confirm`.
 - **Đăng ký:** `registerAction` → `registerSchema` → `supabase.auth.signUp` kèm metadata (`role`, `full_name`, `faculty_code`, `major`, `cohort`, `phone`, `accepted_terms`, `company_name`, `website`) → trigger `handle_new_user` tạo `Profile` (+ `Company`) → có phiên thì đăng xuất ngay → trình duyệt về trang chủ, trang chủ hiện thông báo (`live-notifications.tsx`).
 - **Xác nhận email / đặt lại mật khẩu:** link trong email → `/auth/confirm` nhận `?token_hash=…&type=…&next=…` (`verifyOtp`) hoặc `?code=…` (mẫu mặc định của Supabase, `exchangeCodeForSession`, S-03) → chuyển tới `next` qua `safeInternalPath`. Link sai / hết hạn → `/login?error=confirm` hoặc `/forgot-password?error=expired`. Link khôi phục trỏ tới `/reset-password`, **trang này chưa có** (L-12).
 - **Đăng nhập:** `signInWithPassword` → vai trò → `next` hoặc `ROLE_HOME`.
