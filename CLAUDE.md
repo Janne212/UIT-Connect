@@ -18,6 +18,7 @@ Số mục đánh liên tục qua các file, nên "mục 13.3" luôn chỉ đún
 | `docs/NGHIEP-VU.md` | 12–18 | Phân quyền (ma trận, vai trò ở lớp nối, route), vòng đời trạng thái, quy tắc nghiệp vụ, `SystemSetting`, dữ liệu / tìm kiếm / tệp / thông báo / thời gian, hợp đồng ghi dữ liệu, UCAI | Sửa luật, quyền, RPC, trigger, thông báo |
 | `docs/LUONG-CHUC-NANG.md` | 19 | Luồng giao diện theo vai trò (FLOW): màn hình, các bước, kết quả, file code | Sửa màn hình hay luồng |
 | `docs/TRANG-THAI.md` | 20–23 | Đã sửa, chưa sửa và tồn đọng, lý do các quyết định, lịch sử giai đoạn 1 | Trước khi sửa lỗi hay làm chức năng mới |
+| `docs/TESTCASES.md` | Phần A–C (đánh số riêng) | Bộ test case toàn website theo 4 giai đoạn (bài thực hành 5 IE104): chiến lược kiểm thử, test case chi tiết, truy vết yêu cầu, hồi quy / retest, thống kê | Viết hay chạy test, xem test case của chức năng đang sửa |
 | `HUONG-DAN-GITHUB.md` (chỉ trên nhánh `main`) | | Quy trình git của nhóm | Tóm tắt ở mục 3 |
 
 ---

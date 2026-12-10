@@ -2,7 +2,7 @@
 
 > Môn IE104 · Bài thực hành 5 "Thiết kế và lập trình kiểm thử cho dự án web".
 > Soạn theo 3 bộ slide của ThS. Nguyễn Thiện Phúc: *Kiểm thử phần mềm cơ bản cho ứng dụng Web*, *Các loại kiểm thử trong Software Testing (Website)*, *Sau kiểm thử: Deploy, Staging & Production, Giám sát*; và mẫu test case của bài thực hành 5.
-> Đối chiếu với: Task Description (4 giai đoạn theo màu), Requirement v0 (user story + acceptance criteria), sitemap Figma, code nhánh `develop` và `fix/session-review-register` (08/12/2026), `docs/NGHIEP-VU.md`, `docs/LUONG-CHUC-NANG.md`, `docs/TRANG-THAI.md`.
+> Đối chiếu với: Task Description (4 giai đoạn theo màu), Requirement v0 (user story + acceptance criteria), sitemap Figma, code nhánh `develop` (cập nhật 10/12/2026, sau PR #11: góp ý giao diện U-08–U-37, D-02, D-14), `docs/NGHIEP-VU.md`, `docs/LUONG-CHUC-NANG.md`, `docs/TRANG-THAI.md`.
 > **Tài liệu khác code thì code đúng** (quy ước của repo). Kết quả mong đợi ghi theo luật đã chốt; chỗ nào yêu cầu gốc khác hành vi hiện tại thì ghi rõ để nhóm quyết định (mục A.10).
 
 **Cấu trúc file**
@@ -26,7 +26,7 @@
 
 ## A.2 Phạm vi: 4 giai đoạn của website
 
-Task Description xếp chức năng theo **màu chữ** = giai đoạn phát triển. Bảng dưới gom đủ 4 giai đoạn và cho biết mã nhóm test case, tình trạng hiện thực (theo code 08/12/2026).
+Task Description xếp chức năng theo **màu chữ** = giai đoạn phát triển. Bảng dưới gom đủ 4 giai đoạn và cho biết mã nhóm test case, tình trạng hiện thực (theo code 10/12/2026).
 
 | GĐ | Màu | Chức năng (Task Description) | Mã nhóm TC | Hiện thực |
 |---|---|---|---|---|
@@ -39,7 +39,7 @@ Task Description xếp chức năng theo **màu chữ** = giai đoạn phát tri
 | 1 | Đỏ | Trang chi tiết project / product / paper | `PD` | Có |
 | 1 | Đỏ | Trang chi tiết bài toán / vấn đề | `BD` | Có |
 | 1 | Đỏ | Tìm kiếm sản phẩm / bài toán theo lĩnh vực | `SR` | Có (khớp nguyên từ, D-03) |
-| **2 · Cốt lõi** | Xanh dương | Tạo account | `RG` | Có (C-04: đăng ký xong tự đăng nhập) |
+| **2 · Cốt lõi** | Xanh dương | Tạo account | `RG` | Có (C-04, U-11: đăng ký xong tự đăng nhập, vào trang chính của vai trò) |
 | 2 | Xanh dương | Trang thông tin account (hồ sơ + chỉnh sửa) | `AC` | Có (nút tải ảnh chưa có, T-05) |
 | 2 | Xanh dương | Đăng xuất account | `LO` | Có (tự đăng xuất sau 30 phút: chưa có) |
 | 2 | Xanh dương | Form điền thông tin project / product / paper | `FP` | Có |
@@ -193,7 +193,7 @@ Cột **Kỹ thuật** bắt buộc dùng 1 trong 5 kỹ thuật dưới đây.
 | Vai trò | — | SV | SV | DN | DN | GV |
 | Bài còn hạn và đang mở | — | Y | N | — | — | — |
 | Là chủ bài | — | — | — | Y | N | — |
-| **Hành động** | "Đăng nhập để kết nối" | "Tạo kết nối bài toán" | Nhãn "Đã hết hạn", không nút gửi | "Quản lý bài đăng" | Không nút kết nối | Không nút kết nối |
+| **Hành động** | "Đăng nhập để kết nối" | "Tạo kết nối bài toán" | Nhãn "Đã hết hạn", không nút gửi | "Chỉnh sửa" (U-20) | Không nút kết nối | Không nút kết nối |
 
 Các bảng quyết định khác dùng trong Phần B: điều hướng theo vai trò sau đăng nhập, chặn route theo vai trò (mục 12.6 `NGHIEP-VU.md`), ai được gửi / chấp nhận / rút / hủy kết nối, quyền xem bài chưa duyệt, nút theo vai trò ở trang sản phẩm, `canReportProgress`.
 
@@ -398,12 +398,12 @@ Acceptance criteria: bấm Tạo kết nối → cửa sổ xác nhận; Submit 
 | TC-CN-17 | Cửa sổ xác nhận: Hủy | E2E | Functional · Tự động | Phân vùng tương đương | Đăng nhập D; P1 mở | — | `/problems/P1` → **Tạo kết nối bài toán** → popup → **Hủy** | Popup đóng; không có `ConnectionRequest` mới (đếm trước / sau); nút vẫn là "Tạo kết nối bài toán" | | |
 | TC-CN-18 | Cửa sổ xác nhận: Gửi | E2E | Functional · Tự động | Phân vùng tương đương | Đăng nhập D; P1 mở | Chọn **Kết nối cá nhân** | → **Gửi yêu cầu kết nối** | Thông báo nổi "Yêu cầu kết nối đã được gửi…"; nút đổi thành "Đã gửi kết nối · Xem tiến trình"; bấm nút → `/connections` mở popup đúng yêu cầu, ở tab **Yêu cầu** | | |
 | TC-CN-19 | Chọn nhóm khi không là trưởng nhóm | E2E | UI · Thủ công | Bảng quyết định | Đăng nhập B (thành viên N1) | — | `/problems/P1` → Tạo kết nối → **Kết nối theo nhóm** | N1 hiện nhưng bị làm mờ, không chọn được; chỉ gửi được với tư cách cá nhân | | |
-| TC-CN-20 | Nút theo vai trò (bài toán) | E2E | Functional · Tự động | Bảng quyết định | P1 mở; P3 hết hạn | Khách, A, C (chủ), C2, L | Mở `/problems/P1` (và `/problems/P3` với A) | Theo bảng quyết định A.5: khách "Đăng nhập để kết nối"; A "Tạo kết nối bài toán"; P3 với A: nhãn "Đã hết hạn", không có nút gửi; C "Quản lý bài đăng"; C2 và L không có nút kết nối | | |
+| TC-CN-20 | Nút theo vai trò (bài toán) | E2E | Functional · Tự động | Bảng quyết định | P1 mở; P3 hết hạn | Khách, A, C (chủ), C2, L | Mở `/problems/P1` (và `/problems/P3` với A) | Theo bảng quyết định A.5: khách "Đăng nhập để kết nối"; A "Tạo kết nối bài toán"; P3 với A: nhãn "Đã hết hạn", không có nút gửi; C "Chỉnh sửa" (U-20); C2 và L không có nút kết nối | | |
 | TC-CN-21 | Quét spam | Integration | Security · Tự động | Giá trị biên | Phiên D; 6 bài toán mở khác nhau | D gửi 4 yêu cầu trong 10 phút; sau đó gửi thêm yêu cầu thứ 5 | Gọi `app.scan_connection_spam()` sau mỗi đợt | Sau 4 yêu cầu: không có `SpamReport`; sau yêu cầu thứ 5: 1 `SpamReport` cho D, GV / admin nhận thông báo; tài khoản D không bị khóa | | |
 
 ### B5. Bảng theo dõi trạng thái matching (`TR`)
 
-Acceptance criteria: bảng hiện kết nối của tôi kèm trạng thái; không xem được kết nối của người khác; chưa có kết nối → trạng thái rỗng; hủy cần lý do (không nhập thì chưa hủy; chọn "không" thì giữ nguyên); hoàn thành cần điểm đánh giá. Vòng đời: mục 13.3 `NGHIEP-VU.md`.
+Acceptance criteria: bảng hiện kết nối của tôi kèm trạng thái; không xem được kết nối của người khác; chưa có kết nối → trạng thái rỗng; hủy cần lý do (không nhập thì chưa hủy; chọn "không" thì giữ nguyên); hoàn thành cần điểm đánh giá. Vòng đời: mục 13.3 `NGHIEP-VU.md`. Giao diện `/connections` (U-21): 3 tab có số đếm **Chờ phản hồi** (lọc Tất cả / Gửi tới bạn / Bạn đã gửi), **Đang triển khai**, **Đã kết thúc** (lọc Tất cả / Hoàn thành / Đã dừng); mở trang thì tự chọn tab có việc cần làm.
 
 | ID | Chức năng | Mức | Loại | Kỹ thuật | Tiền điều kiện | Dữ liệu vào | Bước thực hiện | Kết quả mong đợi | Kết quả thực tế | Trạng thái |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -428,13 +428,14 @@ Acceptance criteria: bảng hiện kết nối của tôi kèm trạng thái; kh
 | TC-TR-19 | Hết hạn phản hồi | Integration | Functional · Tự động | Giá trị biên | K1 pending với `expires_at` = now − 1 phút; K4 với `expires_at` = now + 1 phút | — | Chạy `app.expire_overdue()`; phiên C thử UPDATE K4 `status=expired` | K1 → `expired`, A nhận `connection_expired`; K4 vẫn `pending`; UPDATE của C → "Trạng thái expired do hệ thống đặt" | | |
 | TC-TR-20 | Không xem kết nối người khác | Integration | Security · Tự động | Bảng quyết định | K1 (A ↔ C) | Phiên D, phiên C2, `anon` | SELECT `ConnectionRequest` id = K1; gọi `reads.getConnection(K1)` | Cả 3 nhận 0 dòng / null; L (GV) đọc được | | |
 | TC-TR-21 | Trưởng nhóm tại thời điểm thao tác | Integration | Security · Tự động | Đoán lỗi | Kết nối N1 ở `execution` | `transfer_team_leadership(N1, B)` | A báo mốc; B báo mốc | A bị chặn; B báo được (quyền đi theo trưởng nhóm hiện tại, B-05) | | |
-| TC-TR-22 | Trạng thái rỗng | E2E | UI · Thủ công | Phân vùng tương đương | Đăng nhập D (chưa có kết nối nào) | — | Mở `/connections` | Empty state "Chưa có yêu cầu kết nối"; không có lỗi | | |
-| TC-TR-23 | Danh sách theo tab và nhãn | E2E | Functional · Thủ công | Phân vùng tương đương | C có: 1 yêu cầu nhận pending, 1 đang triển khai, 1 đã rút, 1 hoàn thành | — | Đăng nhập C → `/connections`, lần lượt các tab | Tab **Lời mời**: yêu cầu pending; đang triển khai ở tab tương ứng; đã rút / hoàn thành ở tab **Khác**; nhãn "Chờ phản hồi", "Đang triển khai", "Đã rút", "Đã hoàn thành"; mỗi dòng có tên bên còn lại và bài toán / sản phẩm | | |
-| TC-TR-24 | Luồng hợp tác trọn vẹn | E2E | Functional · Tự động | Chuyển trạng thái | K1 pending (A ↔ P1) | — | C **Chấp nhận** → **Phê duyệt** proposal → A báo 25 / 50 / 75 / 100 % → **Hoàn tất giai đoạn thực hiện** → C **Hoàn tất** → chọn 5 sao → **Kết thúc** | Từng bước đổi giai đoạn trên tab Tiến trình (1 Chờ phê duyệt → 2 Thực hiện → 3 Kết thúc); cuối cùng "Đã hoàn thành", kết nối chuyển sang tab Khác; A nhận thông báo kèm 5 sao | | |
+| TC-TR-22 | Trạng thái rỗng | E2E | UI · Thủ công | Phân vùng tương đương | Đăng nhập D (chưa có kết nối nào) | — | Mở `/connections`, lần lượt 3 tab | Mặc định tab **Chờ phản hồi**: "Không có yêu cầu đang chờ" kèm nút **Khám phá bài toán** (mở `/problems`); tab **Đang triển khai**: "Chưa có kết nối đang triển khai"; tab **Đã kết thúc**: "Chưa có kết nối đã kết thúc"; số đếm trên cả 3 tab = 0; không có lỗi | | |
+| TC-TR-23 | Danh sách theo tab và nhãn | E2E | Functional · Thủ công | Phân vùng tương đương | C có: 1 yêu cầu nhận pending, 1 yêu cầu gửi tới S1 pending, 1 đang triển khai, 1 đã rút, 1 hoàn thành | — | Đăng nhập C → `/connections`, lần lượt các tab và các nút lọc thêm | Số đếm: **Chờ phản hồi** 2, **Đang triển khai** 1, **Đã kết thúc** 2. Chờ phản hồi: lọc **Gửi tới bạn** chỉ còn yêu cầu nhận, **Bạn đã gửi** chỉ còn yêu cầu tới S1, mỗi dòng có nhãn chiều "Gửi tới bạn" / "Bạn đã gửi"; Đã kết thúc: lọc **Hoàn thành** → kết nối hoàn thành, **Đã dừng** → kết nối đã rút; nhãn trạng thái "Chờ phản hồi", "Đang triển khai", "Đã rút", "Đã hoàn thành"; mỗi dòng có tên bên còn lại và bài toán / sản phẩm | | |
+| TC-TR-24 | Luồng hợp tác trọn vẹn | E2E | Functional · Tự động | Chuyển trạng thái | K1 pending (A ↔ P1) | — | C **Chấp nhận** → **Phê duyệt** proposal → A báo 25 / 50 / 75 / 100 % → **Hoàn tất giai đoạn thực hiện** → C **Hoàn tất** → chọn 5 sao → **Kết thúc** | Từng bước đổi giai đoạn trên tab Tiến trình (1 Chờ phê duyệt → 2 Thực hiện → 3 Kết thúc); cuối cùng "Đã hoàn thành", kết nối chuyển từ tab **Đang triển khai** sang tab **Đã kết thúc** (lọc **Hoàn thành**); A nhận thông báo kèm 5 sao | | |
 | TC-TR-25 | Hoàn thành thiếu điểm | E2E | Functional · Tự động | Phân vùng tương đương | Kết nối ở giai đoạn 3 | Không chọn sao, nhập Kết quả đạt được | C bấm **Hoàn tất** → **Kết thúc** | Popup báo bắt buộc điểm đánh giá, không đóng; trạng thái vẫn "Đang triển khai" | | |
 | TC-TR-26 | Hủy rồi chọn "Không" | E2E | Functional · Thủ công | Chuyển trạng thái | Kết nối đang triển khai | Đủ lý do, mô tả, biên bản | ⋮ → **Hủy kết nối** → **Xác nhận hủy kết nối** → hộp "Bạn có chắc muốn hủy kết nối không?" → **Không** | Ở lại bảng theo dõi, trạng thái vẫn "Đang triển khai"; không có tệp biên bản mồ côi | | |
 | TC-TR-27 | Mở kết nối của người khác qua URL | E2E | Security · Tự động | Đoán lỗi | Đăng nhập D | `/connections?open=<K1>` | Mở URL | Thông báo "Không tìm thấy kết nối này hoặc bạn không còn quyền xem."; không hiện nội dung K1 | | |
 | TC-TR-28 | Báo lỗi đúng khi action thất bại | E2E | Functional · Thủ công | Đoán lỗi | K1 pending; ở tab khác, A rút K1 | — | C (đang mở popup K1 cũ) bấm **Chấp nhận** | Hiện câu lỗi của server, **không** báo "thành công" (retest D-15); trạng thái hiển thị cập nhật thành "Đã rút" | | |
+| TC-TR-29 | Tự chọn tab khi mở trang | E2E | Functional · Thủ công | Bảng quyết định | Chưa bấm chọn tab nào trong phiên | (a) C có 1 yêu cầu gửi tới mình đang chờ và 1 kết nối đang triển khai; (b) A không có yêu cầu gửi tới mình, có 1 kết nối đang triển khai và 1 yêu cầu đã gửi; (c) D chỉ có 1 yêu cầu đã gửi; (d) C2 chỉ có kết nối đã kết thúc | Đăng nhập từng tài khoản → mở `/connections` | (a) tab **Chờ phản hồi**; (b) tab **Đang triển khai**; (c) tab **Chờ phản hồi**; (d) tab **Đã kết thúc** (U-21: ưu tiên việc cần mình trả lời, rồi kết nối đang chạy) | | |
 
 ### B6. Dashboard quản lý của GV và duyệt bài (`RV`)
 
@@ -466,12 +467,13 @@ Acceptance criteria: dashboard hiện số bài chờ duyệt, vào được Duy
 | TC-PD-01 | Hiển thị đủ thông tin | E2E | Functional · Thủ công | Phân vùng tương đương | S1 đã duyệt | — | Mở `/products/S1` | Hiện tiêu đề, loại, mô tả, lĩnh vực, công nghệ, liên kết, nhóm N1 + danh sách thành viên (A trưởng nhóm, B), ngày đăng (giờ VN) | | |
 | TC-PD-02 | Quyền xem bài chưa duyệt | Integration | Security · Tự động | Bảng quyết định | S3 pending của N1 | Phiên `anon`, C, D, A, B, L | Gọi đọc chi tiết S3 | `anon`, C, D: không có dữ liệu (trang hiện "Không tìm thấy sản phẩm"); A, B (phía sở hữu), L: đọc được | | |
 | TC-PD-03 | Lý do từ chối | E2E | Functional · Thủ công | Phân vùng tương đương | S3 bị L từ chối với ghi chú "Thiếu link demo" | Đăng nhập A | Mở `/products/S3` | Dải trạng thái "Bị từ chối" kèm lý do và ghi chú của GV | | |
-| TC-PD-04 | Nút theo vai trò (sản phẩm) | E2E | Functional · Tự động | Bảng quyết định | S1 đã duyệt | Khách, C, D, A, L | Mở `/products/S1` | Khách "Đăng nhập để kết nối"; C "Tạo kết nối sản phẩm"; D không có nút kết nối; A (người quản lý) "Quản lý bài đăng"; L không có nút kết nối | | |
+| TC-PD-04 | Nút theo vai trò (sản phẩm) | E2E | Functional · Tự động | Bảng quyết định | S1 đã duyệt | Khách, C, D, A, B, L | Mở `/products/S1` | Khách "Đăng nhập để kết nối"; C "Tạo kết nối sản phẩm"; D và L không có nút kết nối ("Chỉ doanh nghiệp có thể gửi kết nối tới sản phẩm."); A (trưởng nhóm, người quản lý) "Chỉnh sửa" (U-20); B (thành viên) không có nút, thấy "Bạn là thành viên của sản phẩm này. Chỉ trưởng nhóm có thể chỉnh sửa bài đăng." | | |
 | TC-PD-05 | Lượt xem | Integration | Data · Tự động | Phân vùng tương đương | S1 `view_count = 10` | Phiên D | Gọi `increment_post_view(S1)`; rồi UPDATE thẳng `view_count = 999` | Sau RPC: 11; UPDATE thẳng bị chặn, giá trị vẫn 11 | | |
 | TC-PD-06 | Cột riêng tư với khách | Integration | Security · Tự động | Phân vùng tương đương | S1 đã duyệt | Phiên `anon` | SELECT thành viên / hồ sơ kèm `student_code`, `contact_email`, `phone`, `Attachment.storage_path` | PostgREST từ chối các cột không cấp cho `anon`; truy vấn không chọn các cột đó thì trả dữ liệu công khai | | |
 | TC-PD-07 | Id không tồn tại | E2E | UI · Thủ công | Đoán lỗi | — | `/products/00000000-0000-0000-0000-000000000000` | Mở URL | Hiện "Không tìm thấy sản phẩm", không có màn hình lỗi của Next.js | | |
 | TC-PD-08 | Sản phẩm cá nhân | E2E | Functional · Thủ công | Phân vùng tương đương | S2 của D đã duyệt | — | Mở `/products/S2` → bấm tên tác giả | Thẻ và trang chi tiết hiện tên D thay cho tên nhóm; mở `/profiles/student/D` với thông tin công khai | | |
 | TC-PD-09 | Sản phẩm tương tự | E2E | UI · Thủ công | Đoán lỗi | Chế độ Supabase; S1 có ≥ 1 sản phẩm tương tự của nhóm khác | — | Mở `/products/S1`, xem khối "Các sản phẩm tương tự" | Mỗi thẻ hiện đúng tên nhóm / tên SV, không hiện chữ dự phòng "Nhóm sinh viên" / "Sinh viên" (retest D-13) | | |
+| TC-PD-10 | Khối Tệp đính kèm | E2E | Functional · Thủ công | Bảng quyết định | S1 có 2 tệp: `bao-cao.pdf` (Khách xem được) và `so-do.png` (không công khai) | Khách; đăng nhập C | Mở `/products/S1`, xem khối **Tệp đính kèm**, bấm từng tệp | Mỗi tệp hiện tên và dung lượng (U-22). Khách: `bao-cao.pdf` có **Tải xuống** và tải được; `so-do.png` có biểu tượng khóa, "Chỉ người đã đăng nhập" và nút **Đăng nhập để xem** → `/login?next=%2Fproducts%2FS1`, đăng nhập xong quay về `/products/S1`. C: cả hai tệp có **Tải xuống** và tải được | | |
 
 ### B8. Trang chi tiết bài toán (`BD`)
 
@@ -508,12 +510,15 @@ Acceptance criteria: tìm theo tên bài toán / sản phẩm; chỉ trả bài 
 | TC-SR-15 | Lọc + tìm trên giao diện | E2E | Functional · Tự động | Phân vùng tương đương | `SEED=demo` | Chọn nhãn "Trí tuệ nhân tạo", nhập "chatbot" | Ở `/products` chọn nhãn rồi tìm; sau đó bỏ nhãn | Mọi thẻ hiện ra đều có nhãn đã chọn và chứa từ "chatbot"; bỏ nhãn → danh sách mở rộng; bấm bất kỳ đâu trên thẻ mở trang chi tiết (U-04) | | |
 | TC-SR-16 | Danh sách bài toán | E2E | Functional · Thủ công | Phân vùng tương đương | (a) `SEED=demo`; (b) database không có bài toán đã duyệt (`SEED=none`) | — | Mở `/problems` | (a) Mỗi thẻ có tiêu đề, tên DN đăng, ngày đăng, nhãn; chỉ bài đã duyệt; (b) trạng thái rỗng thân thiện, không báo lỗi | | |
 | TC-SR-17 | Danh sách khi đã đăng nhập | Integration | Functional · Tự động | Đoán lỗi | Chế độ Supabase, `SEED=large`; đăng nhập A | — | Gọi `searchProducts` trang 1 bằng phiên A và bằng `anon` | Cả hai trả 60 sản phẩm đã duyệt trong thời gian chấp nhận được; danh sách của người đã đăng nhập không rỗng (retest S-06) | | |
+| TC-SR-18 | Dòng số kết quả và kiểu hiển thị | E2E | Functional · Thủ công | Giá trị biên | `SEED=demo`; N sản phẩm đã duyệt (N > 12) | Trang 1; trang cuối; `q = "zzzkhongtontai"`; nút **Dạng danh sách** | Mở `/products` và `/problems`, đổi trang, tìm; chọn **Dạng danh sách** rồi tải lại trang | Ngay dưới khung tìm kiếm (U-16): trang 1 "Hiển thị 1–12 trên N sản phẩm" (`/problems`: "… bài đăng"); trang cuối "Hiển thị a–N trên N sản phẩm"; không khớp "Không có sản phẩm phù hợp"; tối đa 12 thẻ / trang. **Dạng danh sách** đổi sang dòng (ảnh bìa trái, nội dung phải), tải lại vẫn giữ (localStorage `uit-connect:list-layout` = `list`); ở 375 px không có nút đổi dạng, luôn là thẻ gọn | | |
+| TC-SR-19 | Lọc nhiều lĩnh vực và kỹ năng | Integration | Functional · Tự động | Bảng quyết định | Bài X: lĩnh vực AI, kỹ năng Python; Y: Web, React; Z: AI, React; W: không nhãn | (a) `fields=[AI, Web]`; (b) `fields=[AI]`, `skills=[React]`; (c) `skills=[Python, React]`; (d) `fields=[<tên lĩnh vực không tồn tại>]` | Gọi `searchProducts` | (a) X, Y, Z (**hoặc** trong cùng một ô); (b) chỉ Z (**và** giữa hai ô, U-19); (c) X, Y, Z; (d) danh sách rỗng, tổng 0, không lỗi | | |
+| TC-SR-20 | Chọn nhiều giá trị trên giao diện | E2E | Functional · Thủ công | Phân vùng tương đương | `SEED=demo` | Lĩnh vực: 2 giá trị; Kỹ năng: 1 giá trị | Ở `/problems` tick 2 lĩnh vực và 1 kỹ năng → **Áp dụng bộ lọc**; bấm x ở thẻ của một lĩnh vực trên dòng "Đang lọc" | Danh sách lựa chọn giữ mở khi tick, đầu danh sách hiện "Đã chọn 2" và nút **Bỏ chọn**; dòng "Đang lọc" có 3 thẻ (mỗi giá trị một thẻ); mọi bài hiện ra có ít nhất một lĩnh vực đã chọn và có kỹ năng đã chọn; bỏ một thẻ chỉ bỏ đúng giá trị đó, về trang 1, danh sách và dòng số kết quả cập nhật | | |
 
 ## GIAI ĐOẠN 2 — CỐT LÕI (màu xanh dương)
 
 ### B10. Tạo account (`RG`)
 
-Acceptance criteria: chọn loại tài khoản SV / DN, hiện đúng form; thiếu / sai định dạng → báo lỗi ngay tại ô, không tạo tài khoản; email đã tồn tại → báo, không tạo trùng; mật khẩu ≥ 8 ký tự; hợp lệ → tài khoản kích hoạt ngay, hồ sơ trống. Hành vi mới nhất (C-04, 08/12/2026): đăng ký xong **tự đăng nhập**, vào `/settings/student` hoặc `/settings/company` kèm lời chào.
+Acceptance criteria: chọn loại tài khoản SV / DN, hiện đúng form; thiếu / sai định dạng → báo lỗi ngay tại ô, không tạo tài khoản; email đã tồn tại → báo, không tạo trùng; mật khẩu ≥ 8 ký tự; hợp lệ → tài khoản kích hoạt ngay, hồ sơ trống. Hành vi mới nhất (C-04, 08/12/2026; đích đổi ở U-11, 09/12/2026): đăng ký xong **tự đăng nhập**, vào thẳng trang chính của vai trò (SV `/problems`, DN `/products`) kèm lời chào.
 
 | ID | Chức năng | Mức | Loại | Kỹ thuật | Tiền điều kiện | Dữ liệu vào | Bước thực hiện | Kết quả mong đợi | Kết quả thực tế | Trạng thái |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -530,7 +535,7 @@ Acceptance criteria: chọn loại tài khoản SV / DN, hiện đúng form; thi
 | TC-RG-11 | Leo thang vai trò | Integration | Security · Tự động | Đoán lỗi | — | Metadata `role: 'admin'`; rồi `role: 'lecturer'` | Gọi `supabase.auth.signUp` trực tiếp với metadata giả | Cả hai `Profile.role = student` (tài khoản X ở A.6) | | |
 | TC-RG-12 | Tự sửa cột được bảo vệ | Integration | Security · Tự động | Đoán lỗi | Phiên A | UPDATE `Profile` set `role='lecturer'`; set `student_code='99999999'`; set `is_active=false` | Gọi PostgREST bằng phiên A | Cả 3 bị chặn (`tg_profile_guard`), giá trị không đổi | | |
 | TC-RG-13 | Hồ sơ ban đầu trống | Integration | Data · Tự động | Phân vùng tương đương | Vừa đăng ký SV E và DN F | — | Đọc hồ sơ, danh sách bài của E và F | E: danh sách project / product / paper rỗng; F: danh sách bài toán rỗng; không có lỗi | | |
-| TC-RG-14 | Đăng ký trên giao diện (SV) | E2E | Functional · Tự động | Phân vùng tương đương | Project tắt xác nhận email | Form SV hợp lệ | `/register/student` → điền → tick đồng ý → **Đăng ký** | Tự đăng nhập (C-04), chuyển `/settings/student`, lời chào "Chào mừng … đến với UIT Connect"; header hiện avatar người dùng | | |
+| TC-RG-14 | Đăng ký trên giao diện (SV) | E2E | Functional · Tự động | Phân vùng tương đương | Project tắt xác nhận email | Form SV hợp lệ | `/register/student` → điền → tick đồng ý → **Đăng ký** | Tự đăng nhập (C-04), chuyển thẳng `/problems` (U-11; DN đăng ký thì `/products`), lời chào "Chào mừng … đến với UIT Connect"; header hiện avatar người dùng | | |
 | TC-RG-15 | Đăng ký khi bật xác nhận email | E2E | Functional · Thủ công | Phân vùng tương đương | Project bật xác nhận email | Form DN hợp lệ | `/register/company` → **Đăng ký** | Về trang chủ kèm "Đăng ký thành công. Hãy mở email xác nhận tài khoản rồi đăng nhập."; chưa có phiên; email xác nhận đến hộp thư | | |
 | TC-RG-16 | Bỏ trống trường bắt buộc | E2E | Functional · Tự động | Phân vùng tương đương | — | Bỏ trống Họ và tên, Email, Khoa, Mật khẩu; không tick đồng ý | Bấm **Đăng ký** | Lỗi hiện ngay dưới từng ô; không có request đăng ký nào được gửi (kiểm tra network); không có tài khoản mới | | |
 | TC-RG-17 | Đổi loại tài khoản | E2E | UI · Thủ công | Phân vùng tương đương | — | — | Ở `/register/student` bấm công tắc **Doanh nghiệp**; bấm link Điều khoản | Chuyển `/register/company`, form có Tên doanh nghiệp, Website; link Điều khoản / Chính sách mở tab mới | | |
@@ -583,8 +588,9 @@ Acceptance criteria: form có loại, tiêu đề, tóm tắt, mô tả, lĩnh v
 | TC-FP-10 | Kiểm MIME ở server | Integration | Security · Tự động | Đoán lỗi | Bài S3 của A | Tệp HTML đổi đuôi thành `.pdf` (`text/html`); tệp đúng nhưng đường dẫn `{id bài khác}/…` | Tải lên rồi `recordAttachmentAction` | Cả hai bị trigger / service từ chối; không có dòng `Attachment`; tệp vừa tải bị xóa khỏi Storage | | |
 | TC-FP-11 | Tự lưu nháp | E2E | Functional · Thủ công | Phân vùng tương đương | Đăng nhập A | Tiêu đề "Nháp thử", tóm tắt 20 ký tự | Nhập, đợi 1,5 s, tải lại trang | Dòng chữ cạnh nút báo giờ lưu; sau tải lại nội dung đã nhập vẫn còn | | |
 | TC-FP-12 | Hủy bài đang soạn | E2E | Functional · Thủ công | Bảng quyết định | Đang soạn (có nháp) | — | **Hủy** → "Hủy sản phẩm đang soạn?" → **Xóa nháp** | Về Quản lý bài đăng; mở lại form thì trống (nháp đã xóa); form chưa nhập gì bấm Hủy thì về luôn, không hỏi | | |
-| TC-FP-13 | Trường theo loại | E2E | UI · Thủ công | Bảng quyết định | Ở `/forms/product` | Chọn lần lượt Project, Product, Paper | Quan sát form | Paper: có ô "Ứng dụng của bài báo"; Project: có ô Hình thức; Product: không có 2 ô này | | |
+| TC-FP-13 | Trường theo loại | E2E | UI · Thủ công | Bảng quyết định | Ở `/forms/product` | Chọn lần lượt **Dự án / Đồ án** (Project), **Sản phẩm hoàn thiện** (Product), **Bài báo khoa học** (Paper) | Quan sát form | Mỗi ô có tên tiếng Việt, tên tiếng Anh ở dòng dưới và một câu giải thích, ba ô cao bằng nhau (U-15, U-30); Paper: có ô "Ứng dụng của bài báo"; Project: có ô Hình thức; Product: không có 2 ô này | | |
 | TC-FP-14 | Đăng với tư cách | E2E | Functional · Thủ công | Bảng quyết định | (a) D chưa làm trưởng nhóm nào; (b) A sửa S1 | — | (a) D mở `/forms/product`; (b) A mở `/forms/product?edit=S1` | (a) ô "Đăng sản phẩm với tư cách" chỉ có **Cá nhân** và link **Tạo nhóm**; (b) ô bị khóa (không đổi cá nhân ↔ nhóm sau khi đăng) | | |
+| TC-FP-15 | Quyền xem từng tệp | E2E | Functional · Thủ công | Phân vùng tương đương | Đăng nhập A, ở `/forms/product` | 2 tệp PDF; bỏ tick **Khách xem được** ở tệp thứ 2 | Chọn 2 tệp → bỏ tick ở tệp 2 → **Đăng tải**; L duyệt bài; khách mở trang chi tiết | Tệp mới mặc định có tick **Khách xem được** (U-22); trong database `Attachment.is_public` = `true` (tệp 1) và `false` (tệp 2); khách thấy tệp 2 có khóa "Chỉ người đã đăng nhập" (như TC-PD-10) | | |
 
 ### B14. Nhóm và thêm thành viên vào sản phẩm (`TM`)
 
@@ -632,7 +638,7 @@ Acceptance criteria: trưởng nhóm tìm theo MSSV / tên, chọn → sinh viê
 |---|---|---|---|---|---|---|---|---|---|---|
 | TC-PF-01 | Chi tiết nhóm | E2E | Functional · Thủ công | Phân vùng tương đương | N1 có A (trưởng), B; S1 đã duyệt, S3 chờ duyệt | — | Mở `/groups/N1` bằng C | Tên, mô tả nhóm; thành viên A (nhãn Trưởng nhóm), B; sản phẩm S1; **không** có S3 | | |
 | TC-PF-02 | Xem thành viên | E2E | Functional · Thủ công | Phân vùng tương đương | Ở `/groups/N1` | — | Bấm vào B | Mở `/profiles/student/B` với thông tin công khai (tên, khoa, kỹ năng, sản phẩm) | | |
-| TC-PF-03 | Chi tiết DN | E2E | Functional · Thủ công | Phân vùng tương đương | C có P1 (đã duyệt), P2 (chờ) | — | Mở `/profiles/company/C` và `/profiles/company/C/problems` bằng A | Tên, giới thiệu, lĩnh vực; danh sách có P1, không có P2 | | |
+| TC-PF-03 | Chi tiết DN | E2E | Functional · Thủ công | Phân vùng tương đương | C có P1 (đã duyệt), P2 (chờ) | — | Mở `/profiles/company/C` bằng A → tab **Bài toán**; rồi mở link cũ `/profiles/company/C/problems` | Tên, giới thiệu, lĩnh vực; tab Bài toán có P1, không có P2; đổi tab ngay trong trang, địa chỉ vẫn `/profiles/company/C` (U-34); link cũ chuyển về `/profiles/company/C` | | |
 | TC-PF-04 | Thành viên không hoạt động | Integration | Security · Tự động | Phân vùng tương đương | N1 có E `left`, F `declined`, G `invited` | Phiên `anon` | Đọc thành viên N1 | Chỉ trả A, B (đang hoạt động); không có email, SĐT, MSSV | | |
 | TC-PF-05 | Nhóm đã giải tán / id sai | E2E | UI · Thủ công | Đoán lỗi | Nhóm N9 đã giải tán | `/groups/N9`; `/groups/khong-ton-tai` | Mở URL | Trang "không tìm thấy" thân thiện, không lỗi 500 | | |
 | TC-PF-06 | Sản phẩm cá nhân trên hồ sơ SV | E2E | Functional · Thủ công | Phân vùng tương đương | D có S2 (cá nhân) và là thành viên nhóm có S5 | — | Mở `/profiles/student/D` | Liệt kê cả S2 và S5 | | |
@@ -672,6 +678,9 @@ Acceptance criteria: trưởng nhóm tìm theo MSSV / tên, chọn → sinh viê
 | TC-ED-08 | Quyền sửa đi theo trưởng nhóm | Integration | Security · Tự động | Đoán lỗi | Đã chuyển trưởng nhóm N1 từ A sang B | — | A gọi `update_post(S1)`; B gọi `update_post(S1)` | A bị từ chối; B sửa được (`owns_post` = trưởng nhóm hiện tại) | | |
 | TC-ED-09 | Sửa bài đã đăng trên giao diện | E2E | Functional · Tự động | Chuyển trạng thái | Đăng nhập A, S1 approved | Đổi tiêu đề | ⋮ → **Chỉnh sửa (gửi duyệt lại)** → sửa → **Lưu & gửi duyệt** | Form báo trước "Bài đang công khai sẽ tạm ẩn cho tới khi được duyệt lại"; sau lưu bài "Chờ duyệt", không còn ở `/products` | | |
 | TC-ED-10 | Hủy chỉnh sửa | E2E | Functional · Thủ công | Phân vùng tương đương | Đang sửa S1 | Đổi tiêu đề | **Hủy** → "Hủy chỉnh sửa?" → **Bỏ thay đổi** | Tiêu đề cũ giữ nguyên trong database; bản nháp của bài mới đang soạn dở (nếu có) không bị xóa | | |
+| TC-ED-11 | Sửa từ trang chi tiết | E2E | Functional · Tự động | Chuyển trạng thái | Đăng nhập A, S1 approved | Đổi tiêu đề | Mở `/products/S1` → **Chỉnh sửa** → sửa → **Lưu & gửi duyệt**; lần 2: **Chỉnh sửa** → **Hủy** | Dưới nút có câu "Lưu thay đổi xong, bài chuyển về Chờ duyệt và tạm rời danh sách công khai cho tới khi được duyệt lại."; form mở `/forms/product?edit=S1&from=%2Fproducts%2FS1` (U-20); lưu xong thông báo "Đã lưu thay đổi. Sản phẩm chuyển về trạng thái Chờ duyệt." và quay về `/products/S1` với dải trạng thái "Chờ duyệt"; Hủy (chưa sửa gì) cũng quay về `/products/S1`, không về trang quản lý | | |
+| TC-ED-12 | Nút sửa theo trạng thái và vai trò | E2E | Functional · Thủ công | Bảng quyết định | Bài của A ở 4 trạng thái: Đã duyệt, Đã ẩn, Chờ duyệt, Từ chối; P2 (chờ duyệt) của C | Đăng nhập A, B, C | Mở trang chi tiết từng bài | A: Từ chối → nút "Chỉnh sửa & gửi lại" kèm "Sửa theo góp ý của giảng viên rồi bấm "Lưu & gửi duyệt" để gửi lại."; Chờ duyệt → "Chỉnh sửa" kèm "Bài đang chờ giảng viên duyệt. Bạn vẫn sửa được, giảng viên sẽ duyệt bản mới nhất."; Đã duyệt, Đã ẩn → "Chỉnh sửa" kèm câu báo bài về Chờ duyệt; dưới nút có **Xem tất cả bài đăng của tôi**. B (thành viên N1): không có nút sửa. C mở `/problems/P2`: "Chỉnh sửa", lưu xong quay về `/problems/P2` | | |
+| TC-ED-13 | Tham số quay lại không an toàn | E2E | Security · Tự động | Đoán lỗi | Đăng nhập A | `from` = `//evil.com`, `https://evil.com`, `/\evil.com` | Mở `/forms/product?edit=S1&from=<giá trị>` → **Hủy** (chưa sửa gì) | Cả 3 về `/manage/student-posts`, không rời khỏi site (`safeInternalPath`, S-02) | | |
 
 ## GIAI ĐOẠN 3 — TỐI ƯU (màu xanh lá)
 
@@ -821,13 +830,14 @@ Chỉ thực hiện trên hệ thống của nhóm (local / Staging), không qu�
 | TC-UI-02 | Modal không che nút | E2E | UI · Thủ công | Đoán lỗi | 1366 × 768 | Popup Hủy kết nối, Hoàn thành, Từ chối, Tạo kết nối với nội dung dài | Mở popup, chụp màn hình | Nút xác nhận luôn nhìn thấy và bấm được; nội dung dài cuộn trong modal, không bị cắt | | |
 | TC-UI-03 | Trạng thái tải / rỗng / lỗi | E2E | UI · Thủ công | Đoán lỗi | Giả lập mạng chậm và lỗi 500 cho `/api/bridge` | — | Mở `/problems`, `/connections`, `/review`, `/notifications` | Có skeleton khi tải; khi lỗi hiện câu lỗi + **Thử lại**, không hiện nhầm là danh sách rỗng (retest D-02) | | |
 | TC-UI-04 | Câu chữ | E2E | UI · Thủ công | Đoán lỗi | — | Gây các lỗi phổ biến (sai quyền, trùng, hết hạn) | Quan sát thông báo | Mọi câu hiển thị là tiếng Việt có dấu; không có chuỗi tiếng Anh / mã lỗi Postgres | | |
+| TC-UI-05 | Giao diện sáng / tối | E2E | UI · Thủ công | Phân vùng tương đương | Trình duyệt chưa lưu lựa chọn (mặc định sáng) | Khách; đăng nhập A; viewport 375 px | Bấm nút gạt mặt trời / mặt trăng ("Chuyển sang chế độ tối") cạnh Đăng nhập / avatar; tải lại trang; mở `/problems`, `/connections`, một popup; ở 375 px mở menu | Toàn trang chuyển tối (U-18): `html[data-theme="dark"]`, localStorage `uit-connect:theme` = `dark`; tải lại vẫn tối, không nháy nền sáng trước khi hiện; chữ, thẻ, popup đọc được (không còn chữ trắng trên nền trắng); ở 375 px nút nằm trong menu ("Giao diện sáng / tối"); bấm lại → về sáng | | |
 | TC-RS-01 | Ba kích thước màn hình | E2E | Responsive · Tự động | Giá trị biên | — | Viewport 375, 768, 1440 px | Mở `/`, `/problems`, `/products/S1`, `/forms/product`, `/connections` | Không cuộn ngang (`scrollWidth ≤ innerWidth`); nút chính (Tạo kết nối, Đăng tải) ≥ 44 px chiều cao; menu header thu gọn ở 375 px | | |
 | TC-RS-02 | Xoay màn hình | E2E | Responsive · Thủ công | Phân vùng tương đương | Tablet thật | Dọc ↔ ngang | Xoay khi đang mở popup kết nối | Bố cục tự điều chỉnh, popup không vỡ, dữ liệu đã nhập còn | | |
 | TC-CMP-01 | Nhiều trình duyệt | E2E | Compatibility · Tự động | Phân vùng tương đương | Playwright projects: chromium, firefox, webkit | Luồng TC-LOGIN-08 + TC-CN-18 + TC-PB-08 | Chạy trên 3 project | Pass trên cả 3; ô chọn ngày Thời hạn hoạt động trên WebKit (Safari) | | |
 | TC-CMP-02 | Thiết bị di động thật | E2E | Compatibility · Thủ công | Phân vùng tương đương | Safari iOS, Chrome Android | Đăng nhập → gửi kết nối → xem thông báo | Thao tác tay | Hoàn thành được; bàn phím ảo không che ô nhập / nút gửi | | |
 | TC-A11Y-01 | Chỉ dùng bàn phím | E2E | Accessibility · Thủ công | Phân vùng tương đương | — | Tab / Shift+Tab / Enter / Esc | Đăng nhập → mở bài toán → gửi kết nối → đăng xuất chỉ bằng bàn phím | Hoàn thành được; focus luôn nhìn thấy; Esc đóng modal và focus trở về nút đã mở modal; focus không thoát ra ngoài modal | | |
 | TC-A11Y-02 | Quét tự động | E2E | Accessibility · Tự động | Phân vùng tương đương | `@axe-core/playwright` | 10 trang chính | Chạy axe | 0 vi phạm `serious` / `critical`; mọi ô nhập có nhãn; ảnh có `alt` | | |
-| TC-A11Y-03 | Tương phản màu | E2E | Accessibility · Tự động | Giá trị biên | — | Chữ thường, chữ trên nút, nhãn trạng thái | Kiểm tra tương phản | ≥ 4,5 : 1 cho chữ thường; ≥ 3 : 1 cho chữ lớn | | |
+| TC-A11Y-03 | Tương phản màu | E2E | Accessibility · Tự động | Giá trị biên | — | Chữ thường, chữ trên nút, nhãn trạng thái; ở cả chế độ sáng và tối (U-18) | Kiểm tra tương phản | ≥ 4,5 : 1 cho chữ thường; ≥ 3 : 1 cho chữ lớn | | |
 | TC-US-01 | Người dùng lần đầu | E2E | Usability · Thủ công | Phân vùng tương đương | 5 người (3 SV, 2 đóng vai DN) chưa dùng web | Nhiệm vụ: đăng ký → đăng sản phẩm; tìm bài toán về AI → gửi kết nối; DN: đăng bài toán → chấp nhận 1 yêu cầu | Quan sát, ghi thời gian, chỗ bối rối, không gợi ý | Tỉ lệ hoàn thành ≥ 80 %; mỗi nhiệm vụ ≤ 5 phút; ghi danh sách điểm gặp khó vào BUGS (P2 / P3) | | |
 | TC-US-02 | Giảng viên duyệt bài | E2E | Usability · Thủ công | Phân vùng tương đương | 1–2 GV | Duyệt 3 bài, từ chối 1 bài có lý do | Quan sát; khảo sát SUS | Hoàn thành không cần hướng dẫn; điểm SUS ≥ 68 | | |
 
@@ -903,25 +913,25 @@ Mỗi acceptance criteria của Requirement v0 / Task Description có ít nhất
 | Quên mật khẩu | Gửi link; link còn hạn + mật khẩu hợp lệ → cập nhật; hết hạn → báo, cho yêu cầu lại; token dùng 1 lần | LOGIN-16…LOGIN-20, ML-05 | Trang `/reset-password` (LOGIN-19) |
 | Điều hướng theo vai trò | GV → dashboard; SV / DN → HomePage | LOGIN-08, LOGIN-11, LOGIN-12, LOGIN-23 | — |
 | Đăng xuất | Hỏi xác nhận; xác nhận → hủy phiên về trang chủ; Quay lại → đóng; Back / URL riêng tư → đăng nhập lại | LO-01…LO-04, LO-06 | Tự đăng xuất 30 phút (LO-05) |
-| HomePage, mục Bài toán / Sản phẩm | Danh sách bài đã duyệt (tiêu đề, ngày, chủ bài), chọn thẻ → chi tiết, rỗng → trạng thái rỗng | SR-11, SR-12, SR-15, SR-16, SR-17, PC-09 | — |
-| Lọc theo tag | Chọn 1 / nhiều tag; bỏ hết → đủ; không có → "không có kết quả" | SR-06, SR-07, SR-12, SR-15 | — |
+| HomePage, mục Bài toán / Sản phẩm | Danh sách bài đã duyệt (tiêu đề, ngày, chủ bài), chọn thẻ → chi tiết, rỗng → trạng thái rỗng | SR-11, SR-12, SR-15…SR-18, PC-09 | — |
+| Lọc theo tag | Chọn 1 / nhiều tag; bỏ hết → đủ; không có → "không có kết quả" | SR-06, SR-07, SR-12, SR-15, SR-19, SR-20 | — |
 | Tìm kiếm theo tên | Ra bài toán và sản phẩm khớp; không có → thông báo; trống → không tìm | SR-01…SR-05, SR-08…SR-14 | Tìm theo tiền tố (SR-14) |
 | Chi tiết bài toán | Tiêu đề, mô tả, tag, DN, ngày; SV có Tạo kết nối, DN chỉ xem; hết hạn → nhãn, ẩn nút | BD-01…BD-04, BD-06, BD-07, CN-20 | Đề xuất hiện trên trang của chủ bài (BD-05) |
 | Chi tiết DN | Tên, giới thiệu, lĩnh vực; Quay lại về bài toán | BD-04, PF-03 | — |
-| Chi tiết sản phẩm | Đủ thông tin; chưa duyệt chỉ phía sở hữu + GV; bị từ chối thấy lý do; DN có Tạo kết nối | PD-01…PD-09 | — |
+| Chi tiết sản phẩm | Đủ thông tin; chưa duyệt chỉ phía sở hữu + GV; bị từ chối thấy lý do; DN có Tạo kết nối | PD-01…PD-10 | — |
 | Chi tiết nhóm và thành viên | Tên nhóm, thành viên; bấm thành viên → thông tin công khai | PF-01, PF-02, PF-04…PF-06, PD-08 | — |
 | Trang account | SV / DN thấy đúng thông tin + danh sách bài kèm trạng thái; người khác chỉ thông tin công khai; MSSV không sửa | AC-01…AC-11 | Nút tải ảnh (AC-11, T-05) |
 | DN thêm bài toán | Mở form; thiếu → lỗi, không gửi; SV không có chức năng | PB-01…PB-08, FB-01…FB-10 | — |
-| SV thêm project / product / paper | Mở form; thiếu → lỗi; DN không có chức năng; Paper có ô ứng dụng; tệp sai định dạng / > 10 MB bị từ chối | PC-01…PC-12, FP-01…FP-14 | — |
+| SV thêm project / product / paper | Mở form; thiếu → lỗi; DN không có chức năng; Paper có ô ứng dụng; tệp sai định dạng / > 10 MB bị từ chối | PC-01…PC-12, FP-01…FP-15 | — |
 | Publish → chờ duyệt | Lưu "Chờ duyệt", vào danh sách chờ; không hiện ở HomePage / tìm kiếm | PC-01, PC-09, PC-12, PB-08, SR-04 | — |
 | Thêm thành viên nhóm | Gợi ý theo MSSV; mời → chấp nhận mới là thành viên; đã có → báo; không phải trưởng nhóm không thấy; gỡ, chuyển quyền | TM-01…TM-15, TM-17, TM-18, RL-02…RL-05 | Tối đa 10 thành viên (TM-16) |
 | Dashboard GV | Số bài chờ duyệt; không có bài → thông báo | RV-09, RV-10, RV-12, RV-14 | Tổng hợp kết nối cho GV (RV-16) |
 | Duyệt bài | Duyệt → công khai; từ chối + lý do → người đăng thấy; thiếu lý do → yêu cầu nhập; ghi người, thời gian; lượt đã chốt không xử lý lại | RV-01…RV-08, RV-11, RV-13, RV-15, UT-01…UT-04 | — |
 | Xóa trước duyệt | Nút Xóa; hỏi xác nhận; xóa ngay, khỏi hàng đợi; bài nhóm chỉ trưởng nhóm xóa | DP-01…DP-04 | Thông báo cho thành viên (DP-05) |
 | Xóa sau duyệt | Ẩn khỏi trang công khai, vẫn lưu DB; cảnh báo khi có kết nối | DA-01…DA-05 | Luồng "Yêu cầu xóa" chờ GV (DA-06) |
-| Sửa bài | Chỉ chủ sở hữu (API → 403); chờ duyệt / từ chối → chờ duyệt; đã duyệt → gửi duyệt lại; validate như tạo mới | ED-01…ED-06, ED-08…ED-10 | Lưu người sửa cuối (ED-07) |
+| Sửa bài | Chỉ chủ sở hữu (API → 403); chờ duyệt / từ chối → chờ duyệt; đã duyệt → gửi duyệt lại; validate như tạo mới | ED-01…ED-06, ED-08…ED-13 | Lưu người sửa cuối (ED-07) |
 | SV / DN tạo kết nối | Hiện cửa sổ xác nhận; Submit → tạo + tới Bảng theo dõi; Hủy → không tạo; chặn trùng | CN-01…CN-21, UT-10 | — |
-| Bảng theo dõi | Kết nối của tôi + trạng thái; không xem của người khác; rỗng → trạng thái rỗng; kết nối mới hiện ở cả hai bên | TR-01…TR-28, UT-05…UT-09, RL-01, RL-06 | — |
+| Bảng theo dõi | Kết nối của tôi + trạng thái; không xem của người khác; rỗng → trạng thái rỗng; kết nối mới hiện ở cả hai bên | TR-01…TR-29, UT-05…UT-09, RL-01, RL-06 | — |
 | Hủy kết nối + khảo sát lý do | Hủy → form lý do; có lý do → "Đã hủy"; thiếu → yêu cầu nhập; chọn không → giữ nguyên | TR-17, TR-26, FD-05, FD-07 | — |
 | Hoàn thành + đánh giá | Hoàn thành → form đánh giá; có điểm → "Hoàn thành"; thiếu điểm → yêu cầu nhập; trạng thái và khảo sát lưu cùng lúc | TR-15, TR-16, TR-24, TR-25, FD-01…FD-04, FD-06 | — |
 | GĐ3: Thông báo tiến độ | Thông báo khi đăng / duyệt / kết nối đổi trạng thái | NT-01…NT-12 | Đồng bộ khi mất Realtime (NT-11) |
@@ -932,7 +942,7 @@ Mỗi acceptance criteria của Requirement v0 / Task Description có ít nhất
 | GĐ4: Import file bằng AI | AI tách block, cửa sổ confirm | AI-01…AI-07, AI-09 (phần UCAI tóm tắt) | Import file (AI-08) |
 | GĐ4: Thêm thành viên tham gia kết nối | Chọn thành viên / GVHD, gửi email liên hệ | CP-01, CP-02, CP-04 | Giao diện + email (CP-03) |
 | GĐ4: Rating sản phẩm | DN / GV chấm và bình luận | — | RT-01…RT-04 |
-| Yêu cầu hệ thống (bảo mật, dữ liệu) | Email không trùng, mật khẩu mã hóa, phân quyền, chỉ trả bài đã duyệt, không tạo trùng kết nối, chỉ trả kết nối của người xem | SC-01…SC-14, TR-20, PD-02, BD-02, SR-04, RG-10 | — |
+| Yêu cầu hệ thống (bảo mật, dữ liệu) | Email không trùng, mật khẩu mã hóa, phân quyền, chỉ trả bài đã duyệt, không tạo trùng kết nối, chỉ trả kết nối của người xem | SC-01…SC-14, TR-20, PD-02, BD-02, SR-04, RG-10, ED-13 | — |
 | Sau triển khai | Staging / Production, smoke, rollback, theo dõi lỗi, đo hành vi, phiên bản | SM-01…SM-03, DEP-01…DEP-09 | — |
 
 **Requirement coverage**: 36 / 36 nhóm yêu cầu đều có test case. 34 nhóm có TC chạy được ngay trên code hiện tại; 16 nhóm trong số đó còn khoảng trống một phần (cột cuối). 2 nhóm chưa hiện thực (chỉnh nội dung mail, rating sản phẩm) chỉ có TC chấp nhận để ghi nhận.
@@ -947,9 +957,9 @@ Mỗi acceptance criteria của Requirement v0 / Task Description có ít nhất
 | Trước khi tạo tag phát hành | Toàn bộ Phần B ở mức tự động + checklist thủ công (UI, RS-02, CMP-02, A11Y-01, UAT) + `PERF-01..06` + `SC-13` | 1 buổi |
 | Sau deploy Production | Smoke `SM-01`, `SM-03` (chỉ đọc), `DEP-01`; theo dõi lỗi 24–48 giờ | < 5 phút |
 
-**Playwright @critical (32 luồng)** — luồng đáng giá nhất, viết tự động trước; các E2E còn lại chạy thủ công theo checklist để tránh lỗi "viết quá nhiều E2E rồi không chạy ổn định":
+**Playwright @critical (34 luồng)** — luồng đáng giá nhất, viết tự động trước; các E2E còn lại chạy thủ công theo checklist để tránh lỗi "viết quá nhiều E2E rồi không chạy ổn định":
 
-`LOGIN-08`, `LOGIN-09`, `LOGIN-10`, `LOGIN-12`, `LOGIN-22`, `RG-14`, `RG-16`, `LO-01`, `PC-12`, `PB-08`, `FP-08`, `FB-06`, `ED-09`, `DP-03`, `CN-17`, `CN-18`, `CN-20`, `TR-24`, `TR-25`, `TR-27`, `RV-10`, `RV-11`, `PD-04`, `SR-15`, `SC-05`, `RS-01`, `CMP-01`, `A11Y-02`, `A11Y-03`, `SM-01`, `SM-02`, `SM-03` (SM chạy với tag `@smoke`).
+`LOGIN-08`, `LOGIN-09`, `LOGIN-10`, `LOGIN-12`, `LOGIN-22`, `RG-14`, `RG-16`, `LO-01`, `PC-12`, `PB-08`, `FP-08`, `FB-06`, `ED-09`, `ED-11`, `ED-13`, `DP-03`, `CN-17`, `CN-18`, `CN-20`, `TR-24`, `TR-25`, `TR-27`, `RV-10`, `RV-11`, `PD-04`, `SR-15`, `SC-05`, `RS-01`, `CMP-01`, `A11Y-02`, `A11Y-03`, `SM-01`, `SM-02`, `SM-03` (SM chạy với tag `@smoke`).
 
 ## C.3 Retesting — lỗi đã biết và test case chạy lại
 
@@ -976,21 +986,21 @@ Mỗi acceptance criteria của Requirement v0 / Task Description có ít nhất
 
 | Phạm vi | Unit | Integration | E2E | Tổng |
 |---|:-:|:-:|:-:|:-:|
-| GĐ1 · Cốt lõi (đỏ) | 12 | 87 | 42 | **141** |
-| GĐ2 · Cốt lõi (xanh dương) | 23 | 44 | 37 | **104** |
+| GĐ1 · Cốt lõi (đỏ) | 12 | 88 | 46 | **146** |
+| GĐ2 · Cốt lõi (xanh dương) | 23 | 44 | 41 | **108** |
 | GĐ3 · Tối ưu (xanh lá) | 5 | 15 | 13 | **33** |
 | GĐ4 · Tối ưu (đen) | 2 | 13 | 8 | **23** |
-| Phi chức năng + sau triển khai | 2 | 15 | 29 | **46** |
+| Phi chức năng + sau triển khai | 2 | 15 | 30 | **47** |
 | Unit logic dùng chung (B33) | 30 | 0 | 0 | **30** |
-| **Tổng** | **74** | **174** | **129** | **377** |
+| **Tổng** | **74** | **175** | **138** | **387** |
 
-**Theo cách thực hiện**: tự động 284 (Unit 74, Integration 171, E2E 39 gồm 32 luồng Playwright @critical + k6 / Lighthouse / ZAP / Vercel Preview) · thủ công 93 (UI, responsive thiết bị thật, usability, UAT, khám phá).
+**Theo cách thực hiện**: tự động 287 (Unit 74, Integration 172, E2E 41 gồm 34 luồng Playwright @critical + k6 / Lighthouse / ZAP / Vercel Preview) · thủ công 100 (UI, responsive thiết bị thật, usability, UAT, khám phá).
 
-**Theo kỹ thuật**: phân vùng tương đương 137 · bảng quyết định 73 · giá trị biên 70 · đoán lỗi 69 · chuyển trạng thái 28.
+**Theo kỹ thuật**: phân vùng tương đương 140 · bảng quyết định 77 · giá trị biên 71 · đoán lỗi 70 · chuyển trạng thái 29.
 
-**Theo mục tiêu**: Functional 185 · Security 86 · Data 37 · UI 22 · UAT 15 · Smoke 7 · API 5 · Performance 5 · Usability 3 · Accessibility 3 · Load 2 · Responsive 2 · Compatibility 2 · Regression 2 · Stress 1.
+**Theo mục tiêu**: Functional 193 · Security 87 · Data 37 · UI 23 · UAT 15 · Smoke 7 · API 5 · Performance 5 · Usability 3 · Accessibility 3 · Load 2 · Responsive 2 · Compatibility 2 · Regression 2 · Stress 1.
 
-**Về hình dạng tháp kiểm thử.** Phần tự động có 74 Unit, 171 Integration, 39 E2E: E2E ít nhất đúng như tháp, nhưng Integration nhiều hơn Unit. Đây là lựa chọn có chủ đích của dự án: kiến trúc đặt luật nghiệp vụ và phân quyền **trong database** (CHECK, UNIQUE, trigger, RLS, RPC — "database là chốt chặn"), nên phần lớn logic chỉ kiểm được khi chạy trên PostgreSQL thật. Các test này vẫn nhanh (`test:db` 345 kiểm tra chạy trong vài giây trên database tạo mới mỗi lần) và cô lập (mỗi lần một database riêng, giả đăng nhập từng tài khoản). Slide cũng ghi rõ tháp "không có tỉ lệ cố định, tùy dự án". Phía TypeScript, mọi logic thuần (validation, mapper, thời gian, đổi lỗi) đều có unit test.
+**Về hình dạng tháp kiểm thử.** Phần tự động có 74 Unit, 172 Integration, 41 E2E: E2E ít nhất đúng như tháp, nhưng Integration nhiều hơn Unit. Đây là lựa chọn có chủ đích của dự án: kiến trúc đặt luật nghiệp vụ và phân quyền **trong database** (CHECK, UNIQUE, trigger, RLS, RPC — "database là chốt chặn"), nên phần lớn logic chỉ kiểm được khi chạy trên PostgreSQL thật. Các test này vẫn nhanh (`test:db` 345 kiểm tra chạy trong vài giây trên database tạo mới mỗi lần) và cô lập (mỗi lần một database riêng, giả đăng nhập từng tài khoản). Slide cũng ghi rõ tháp "không có tỉ lệ cố định, tùy dự án". Phía TypeScript, mọi logic thuần (validation, mapper, thời gian, đổi lỗi) đều có unit test.
 
 ## C.5 Ánh xạ sang code test tự động
 
@@ -1003,9 +1013,9 @@ Mỗi acceptance criteria của Requirement v0 / Task Description có ít nhất
 | `tests/unit/errors.test.ts` | Unit | SC-01; UT-28, 29 | Đi qua mọi `case` của `mapDbError` |
 | `tests/unit/permissions.test.ts` | Unit | RL-01 | Mock `read()` của `src/api/mock/db.ts` |
 | `supabase/tests/local/20_tests.sql` | Integration | PC, PB, CN, TR, RV, DP, DA, ED, TM, NT, FD, DV, CP, SC-02, SC-03, SC-12 (phần database) | `test.ok` / `test.err(câu lệnh, SQLSTATE)`; `select test.login('A')` |
-| `tests/backend/flows.test.ts` | Integration | LOGIN-04…07, 14, 15, 17; RG-07…13; CN-01, 10, 11, 14, 15; TR-01, 06, 09…17; SR-03…06, 09…11, 17; SC-04 | Đi đúng đường frontend gọi: Zod + `lib/services` + `server/bridge/reads` qua PostgREST với RLS thật |
+| `tests/backend/flows.test.ts` | Integration | LOGIN-04…07, 14, 15, 17; RG-07…13; CN-01, 10, 11, 14, 15; TR-01, 06, 09…17; SR-03…06, 09…11, 17, 19; SC-04 | Đi đúng đường frontend gọi: Zod + `lib/services` + `server/bridge/reads` qua PostgREST với RLS thật |
 | `tests/integration/ai-summarize.test.ts` | Integration | AI-01…06, 09 | Gọi route handler với nhà cung cấp AI được mock |
-| `tests/e2e/*.spec.ts` | E2E | 32 luồng @critical ở C.2 | Playwright; tìm phần tử theo label / role như người dùng thấy |
+| `tests/e2e/*.spec.ts` | E2E | 34 luồng @critical ở C.2 | Playwright; tìm phần tử theo label / role như người dùng thấy |
 | `tests/perf/load.js` | E2E | PERF-01…03 | k6, `thresholds: { http_req_duration: ['p(95)<500'] }` |
 | `docs/TEST_CHECKLIST.md` (thủ công) | E2E | Các TC có Loại "Thủ công" | Tester điền Kết quả thực tế + minh chứng (ảnh chụp, log) |
 
