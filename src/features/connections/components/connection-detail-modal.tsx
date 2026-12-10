@@ -20,32 +20,45 @@ import {
   approveProposal,
   canActForStudentSide,
   canReportProgress,
+  canRespondInvitation,
   cancelConnection,
   completeConnection,
   getDirection,
   isCompanySide,
   rejectConnection,
   reportProgress,
+  resendConnectionMails,
   studentPartyName,
   updateConnectionRequest,
   withdrawConnection,
 } from '@/api/connections'
+import { attachmentHref, downloadAttachment } from '@/api/attachments'
 import { read } from '@/api/mock/db'
-import { BACKEND } from '@/api/backend/config'
 import { CONNECTION_CANCEL_REASONS, CONNECTION_REJECT_REASONS, CONNECTION_STATUS } from '@/constants/options'
 import { useDbVersion } from '@/hooks/use-api'
 import { formatDate } from '@/lib/format'
-import type { Attachment, Connection, Session } from '@/types'
+import type { Attachment, Connection, ConnectionMail, Session } from '@/types'
 import CompleteConnectionModal from './complete-connection-modal'
 import { infoRows, RichText } from './connection-helpers'
 import EditRequestModal from './edit-request-modal'
+import { AcceptInvitationModal, RejectInvitationModal } from './respond-invitation-modals'
 
 type Dialog =
-  'reject' | 'withdraw' | 'cancel' | 'cancel-confirm' | 'complete' | 'edit' | 'reject-proposal' | null
+  | 'reject'
+  | 'withdraw'
+  | 'cancel'
+  | 'cancel-confirm'
+  | 'complete'
+  | 'edit'
+  | 'reject-proposal'
+  | 'invite-accept'
+  | 'invite-reject'
+  | null
 
 /**
  * Popup "Chi tiết kết nối" (Figma: 9, 10, 11, 12):
- * - Bên NHẬN yêu cầu (chờ phản hồi): Từ chối / Chấp nhận
+ * - Bên NHẬN yêu cầu (chờ phản hồi): Từ chối / Chấp nhận. Sinh viên nhận lời mời của doanh nghiệp (UC3): Đồng ý (thông
+ *   tin nhóm + email) / Từ chối (xác nhận + email), chỉ Trưởng nhóm; thành viên chỉ xem
  * - Bên GỬI yêu cầu (chờ phản hồi): Rút yêu cầu, ⋮ Chỉnh sửa yêu cầu
  * - Đang triển khai: tab Tiến trình 3 giai đoạn, ⋮ Hủy kết nối
  * - Đã kết thúc: chỉ xem
@@ -70,14 +83,14 @@ export default function ConnectionDetailModal({
   const [cancelFiles, setCancelFiles] = useState<Attachment[]>([])
   const c = connectionId ? (read().connections.find((x) => x.id === connectionId) ?? null) : null
 
-  // D-15: chỉ báo thành công khi thao tác thành công; lỗi thì báo bằng toast (trước: gọi useAction xong luôn báo thành công,
-  // hoặc đọc .error ngay sau await là giá trị của lần vẽ trước nên lần lỗi đầu không được báo). Khóa nút đang gửi.
+  // D-15: khóa nút khi đang gửi, chỉ báo thành công khi server nhận; lỗi lấy từ catch (trước đây gọi xong luôn báo
+  // thành công, còn đọc x.error ngay sau await là giá trị của lần vẽ trước)
   const [busy, setBusy] = useState<string | null>(null)
-  const perform = async (key: string, op: () => Promise<unknown>, success: string, tone?: 'info') => {
+  const perform = async (key: string, op: () => Promise<unknown>, success?: string, tone?: 'info') => {
     setBusy(key)
     try {
       await op()
-      toast.show(success, tone)
+      if (success) toast.show(success, tone)
       return true
     } catch (e) {
       toast.show(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại', 'danger')
@@ -133,16 +146,30 @@ export default function ConnectionDetailModal({
 
   /* ---------- Nút dưới cùng ---------- */
   let footer: ReactNode = null
-  if (c.status === 'pending' && canAct) {
+  if (c.status === 'pending' && c.initiator === 'company' && session.role === 'student') {
+    // UC3: lời mời của doanh nghiệp -> chỉ Trưởng nhóm (cá nhân: chính sinh viên) đồng ý / từ chối
+    footer = canRespondInvitation(c, session) ? (
+      <>
+        <Button variant="danger-outline" onClick={() => setDialog('invite-reject')}>
+          Từ chối
+        </Button>
+        <Button variant="accent" onClick={() => setDialog('invite-accept')}>
+          Đồng ý
+        </Button>
+      </>
+    ) : (
+      <p className="mr-auto text-caption text-text-3">Chỉ Trưởng nhóm có thể đồng ý hoặc từ chối lời mời này.</p>
+    )
+  } else if (c.status === 'pending' && canAct) {
     footer =
       direction === 'received' ? (
         <>
-          <Button variant="danger-outline" onClick={() => setDialog('reject')}>
+          <Button variant="danger-outline" disabled={!!busy} onClick={() => setDialog('reject')}>
             Từ chối
           </Button>
           <Button
             variant="outline"
-            disabled={busy === 'accept'}
+            disabled={!!busy}
             onClick={async () => {
               const ok = await perform(
                 'accept',
@@ -152,7 +179,7 @@ export default function ConnectionDetailModal({
               if (ok) setTab('progress')
             }}
           >
-            Chấp nhận
+            {busy === 'accept' ? 'Đang gửi…' : 'Chấp nhận'}
           </Button>
         </>
       ) : (
@@ -161,6 +188,112 @@ export default function ConnectionDetailModal({
         </Button>
       )
   }
+
+  const download = async (a: Attachment) => {
+    if (!(await downloadAttachment(a))) toast.show('Tệp này thuộc dữ liệu mẫu nên không có nội dung để tải.', 'info')
+  }
+  const resend = async () => {
+    setBusy('resend')
+    try {
+      const r = await resendConnectionMails(c.id, session)
+      if (r === 'sent') toast.show('Đã gửi lại email thông báo.')
+      else if (r === 'queued') toast.show('Email đang chờ gửi: máy chủ chưa cấu hình gửi email.', 'info')
+      else if (r === 'failed') toast.show('Chưa gửi được email thông báo, vui lòng thử lại sau.', 'danger')
+      else toast.show('Không còn email nào gửi lại được.', 'info')
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại', 'danger')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  // Mục của tab Mô tả, đánh số theo thứ tự hiện (C-05, C-06: thư ngỏ / lời mời, thông tin nhóm, email thông báo)
+  const invite = c.initiator === 'company'
+  const sections: { title: string; body: ReactNode }[] = [
+    { title: 'Bối cảnh & Mục tiêu hợp tác', body: <p>{c.context}</p> },
+    ...(c.message && c.message.trim() !== c.context.trim()
+      ? [
+          {
+            title: invite ? 'Lời mời của doanh nghiệp' : 'Thư ngỏ',
+            body: <p className="whitespace-pre-line">{c.message}</p>,
+          },
+        ]
+      : []),
+    {
+      title: invite && c.productId ? 'Sản phẩm của sinh viên' : 'Đề xuất kỹ thuật & Hồ sơ Proposal',
+      body: (
+        <>
+          <p className="whitespace-pre-line">{c.proposal}</p>
+          {c.attachment && (
+            <div className="mt-3 flex items-center gap-3 rounded-control bg-surface-2 px-3 py-2.5">
+              <span className="grid size-10 place-items-center rounded-lg bg-brand text-on-brand">
+                <Icon name="file" size={18} />
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-body font-medium text-text">{c.attachment.name}</span>
+                <span className="text-small text-text-3">{c.attachment.size}</span>
+              </span>
+              {/* UC1: tải hồ sơ proposal (Supabase: /attachments/<id> kiểm tra quyền; dữ liệu mẫu: tệp trong trình duyệt) */}
+              {attachmentHref(c.attachment) ? (
+                <a
+                  href={attachmentHref(c.attachment)}
+                  aria-label={`Tải ${c.attachment.name}`}
+                  className="rounded-lg p-2 text-brand hover:bg-white"
+                >
+                  <Icon name="download" size={18} />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  aria-label={`Tải ${c.attachment.name}`}
+                  onClick={() => c.attachment && download(c.attachment)}
+                  className="rounded-lg p-2 text-brand hover:bg-white"
+                >
+                  <Icon name="download" size={18} />
+                </button>
+              )}
+            </div>
+          )}
+        </>
+      ),
+    },
+    ...(c.teamInfo
+      ? [
+          {
+            title: c.student.groupId ? 'Thông tin nhóm' : 'Thông tin sinh viên',
+            body: <p className="whitespace-pre-line">{c.teamInfo}</p>,
+          },
+        ]
+      : []),
+    ...(c.resources.length > 0
+      ? [
+          {
+            title: 'Tài nguyên & Hỗ trợ',
+            body: c.resources.map((r, i) => (
+              <p key={i}>
+                <RichText text={r} />
+              </p>
+            )),
+          },
+        ]
+      : []),
+    ...(c.mails?.length
+      ? [
+          {
+            title: 'Email thông báo',
+            body: (
+              <MailList
+                c={c}
+                session={session}
+                companyName={company?.name ?? 'Doanh nghiệp'}
+                onResend={resend}
+                resending={busy === 'resend'}
+              />
+            ),
+          },
+        ]
+      : []),
+  ]
 
   const contacts = [
     {
@@ -265,51 +398,12 @@ export default function ConnectionDetailModal({
                   )}
                 </div>
               )}
-              <Section n={1} title="Bối cảnh & Mục tiêu hợp tác">
-                <p>{c.context}</p>
-              </Section>
-              <Section n={2} title="Đề xuất kỹ thuật & Hồ sơ Proposal">
-                <p>{c.proposal}</p>
-                {c.attachment && (
-                  <div className="mt-3 flex items-center gap-3 rounded-control bg-surface-2 px-3 py-2.5">
-                    <span className="grid size-10 place-items-center rounded-lg bg-brand text-on-brand">
-                      <Icon name="file" size={18} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-body font-medium text-text">
-                        {c.attachment.name}
-                      </span>
-                      <span className="text-small text-text-3">{c.attachment.size}</span>
-                    </span>
-                    <button
-                      type="button"
-                      aria-label={`Tải ${c.attachment.name}`}
-                      // trước báo "…khi có backend lưu trữ tệp" (chữ kỹ thuật); chế độ Supabase chưa nối tải tệp này (mục 21)
-                      onClick={() =>
-                        toast.show(
-                          BACKEND
-                            ? 'Chưa tải được tệp đề xuất tại đây, vui lòng liên hệ bên gửi để nhận tệp.'
-                            : 'Tệp này thuộc dữ liệu mẫu nên không có nội dung để tải.',
-                          'info',
-                        )
-                      }
-                      className="rounded-lg p-2 text-brand hover:bg-white"
-                    >
-                      <Icon name="download" size={18} />
-                    </button>
-                  </div>
-                )}
-              </Section>
-              {c.resources.length > 0 && (
-                <Section n={3} title="Tài nguyên & Hỗ trợ">
-                  {c.resources.map((r, i) => (
-                    <p key={i}>
-                      <RichText text={r} />
-                    </p>
-                  ))}
+              {sections.map((x, i) => (
+                <Section key={x.title} n={i + 1} title={x.title}>
+                  {x.body}
                 </Section>
-              )}
-              <Section n={c.resources.length > 0 ? 4 : 3} title="Liên hệ">
+              ))}
+              <Section n={sections.length + 1} title="Liên hệ">
                 <ul>
                   {contacts.map((p) => (
                     <li
@@ -479,6 +573,25 @@ export default function ConnectionDetailModal({
           if (ok) setDialog(null)
         }}
       />
+
+      {/* ---- UC3: đồng ý / từ chối lời mời của doanh nghiệp ---- */}
+      {c.status === 'pending' && canRespondInvitation(c, session) && (
+        <>
+          <AcceptInvitationModal
+            open={dialog === 'invite-accept'}
+            onClose={() => setDialog(null)}
+            connection={c}
+            session={session}
+            onDone={() => setTab('progress')}
+          />
+          <RejectInvitationModal
+            open={dialog === 'invite-reject'}
+            onClose={() => setDialog(null)}
+            connection={c}
+            session={session}
+          />
+        </>
+      )}
     </>
   )
 }
@@ -491,6 +604,69 @@ function Section({ n, title, children }: { n: number; title: string; children: R
       </h4>
       <div className="mt-2 flex flex-col gap-1 text-body leading-[1.7] text-text-2">{children}</div>
     </section>
+  )
+}
+
+const MAIL_STATUS: Record<ConnectionMail['status'], { label: string; tone: 'success' | 'warning' | 'danger' }> = {
+  sent: { label: 'Đã gửi', tone: 'success' },
+  pending: { label: 'Chờ gửi', tone: 'warning' },
+  failed: { label: 'Gửi lỗi', tone: 'danger' },
+}
+
+/** C-06: email đã gửi kèm các thao tác của kết nối; email của mình chưa gửi được thì Gửi lại */
+function MailList({
+  c,
+  session,
+  companyName,
+  onResend,
+  resending,
+}: {
+  c: Connection
+  session: Session
+  companyName: string
+  onResend: () => void
+  resending: boolean
+}) {
+  const kindLabel = (m: ConnectionMail) =>
+    m.kind === 'accept'
+      ? 'Email đồng ý'
+      : m.kind === 'reject'
+        ? 'Email từ chối'
+        : c.initiator === 'company'
+          ? 'Email mời kết nối'
+          : 'Email yêu cầu kết nối'
+  const senderName = (id: string) =>
+    id === c.companyId ? companyName : (read().students.find((s) => s.id === id)?.name ?? 'Sinh viên')
+  return (
+    <ul className="flex flex-col gap-2">
+      {(c.mails ?? []).map((m) => {
+        const st = MAIL_STATUS[m.status]
+        const mine = m.senderId === session.userId
+        return (
+          <li key={m.id} className="rounded-control border border-line-2 px-3 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-small font-semibold text-text">{kindLabel(m)}</span>
+              <StatusBadge tone={st.tone} className="normal-case">
+                {st.label}
+              </StatusBadge>
+              <span className="text-caption text-text-3">
+                {mine ? 'Bạn' : senderName(m.senderId)} · {formatDate(m.sentAt ?? m.createdAt)} ·{' '}
+                {m.recipientIds.length} người nhận
+              </span>
+              {mine && m.status !== 'sent' && (
+                <Button size="sm" variant="outline" className="ml-auto" disabled={resending} onClick={onResend}>
+                  {resending ? 'Đang gửi…' : 'Gửi lại'}
+                </Button>
+              )}
+            </div>
+            <details className="mt-1.5 text-small">
+              <summary className="cursor-pointer font-medium text-brand">Xem nội dung</summary>
+              <p className="mt-1.5 whitespace-pre-line text-text-2">{m.body}</p>
+            </details>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

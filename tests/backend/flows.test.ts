@@ -12,8 +12,8 @@ import type { Viewer } from '@/server/bridge/context';
 import { todayVN, addDaysISO } from '@/lib/time';
 import { FIELDS } from '@/constants/options';
 import {
-  createConnectionSchema, endConnectionSchema, portfolioItemSchema, problemSchema, proposalDecisionSchema,
-  registerSchema, reviewSchema, studentProfileSchema,
+  connectionMailSchema, createConnectionSchema, endConnectionSchema, portfolioItemSchema, problemSchema, proposalDecisionSchema,
+  registerSchema, respondConnectionSchema, reviewSchema, studentProfileSchema,
 } from '@/lib/validation/schemas';
 import {
   createTeam, joinTeamByCode, leaveTeam, respondTeamInvitation, saveStudentProfile, setTeamJoinCode, teamMemberOp,
@@ -23,9 +23,10 @@ import {
   createPortfolioItem, createProblem, deletePost, markNotificationsRead, recordPostView, reviewPost, setPostHidden, updatePost,
 } from '@/lib/services/posts';
 import {
-  createConnectionRequest, decideProposal, endConnection, recordAttachment, reportProgress, resolveSpamReport,
-  respondConnection, scanSpam, updateConnectionRequest, withdrawConnection,
+  createConnectionRequest, decideProposal, discardConnectionRequest, endConnection, recordAttachment, reportProgress,
+  resolveSpamReport, respondConnection, saveConnectionMail, scanSpam, updateConnectionRequest, withdrawConnection,
 } from '@/lib/services/connections';
+import { deliverConnectionMails } from '@/lib/mail/connection-mail';
 import { getConnectionTtlOptions, listReasonOptions } from '@/lib/queries/catalog';
 import type { Role } from '@/types/backend';
 
@@ -428,6 +429,97 @@ describe('Kết nối', () => {
     const c = (await reads.getConnection(as('C'), ctx.cr2))!.connection;
     assert.deepEqual([c.status, c.cancelledBy], ['cancelled', 'student']);
     assert.equal((await reads.getProblem(guest(), ctx.p2))?.problem.solveStatus, 'open', 'hủy thì bài toán mở lại');
+  });
+
+  // Yêu cầu 10/12/2026: tạo kết nối kèm email (UC1 sinh viên gửi, UC2 doanh nghiệp mời, UC3 sinh viên phản hồi lời mời)
+  test('UC1–UC3 (C-05, C-06): yêu cầu kèm ý tưởng + proposal + email; DN mời chủ sản phẩm vào bài toán; phản hồi kèm email', async () => {
+    const mail = (recipientIds: string[], body = `Email thông báo kết nối ${RUN}`) =>
+      connectionMailSchema.parse({ mailBody: body, recipientIds });
+
+    // UC1: trưởng nhóm gửi yêu cầu, ý tưởng lưu vào Đề xuất kỹ thuật, nội dung email làm thư ngỏ
+    const req = await createConnectionRequest(db('A'), user('A'), createConnectionSchema.parse({
+      problemId: ctx.p3, applicantType: 'team', teamId: ctx.teamA, message: `Nhóm rất quan tâm tới bài toán thị giác ${RUN}.`,
+      contextGoal: 'Bài toán thị giác máy tính.', technicalProposal: 'Ý tưởng: phát hiện lỗi sản phẩm trên dây chuyền bằng YOLO.',
+      ttlDays: ttlDefault,
+    }), ttl);
+    assert.ok(req?.ok, req?.error);
+    const cr = req!.id!;
+    const proposal = await recordAttachment(db('A'), IDS.A, {
+      target: 'connection', targetId: cr, kind: 'proposal', storagePath: `${cr}/${crypto.randomUUID()}-proposal.pdf`,
+      fileName: 'proposal.pdf', mimeType: 'application/pdf', sizeBytes: 4096, isPublic: false,
+    });
+    assert.ok(proposal?.ok, proposal?.error);
+    assert.match((await saveConnectionMail(db('B'), IDS.B, cr, 'request', mail([IDS.C])))?.error ?? '', /người gửi yêu cầu/,
+      'thành viên thường không gửi email thay người gửi yêu cầu');
+    assert.match((await saveConnectionMail(db('A'), IDS.A, cr, 'request', mail([IDS.C, IDS.D])))?.error ?? '', /thuộc kết nối/,
+      'người nhận ngoài kết nối bị chặn');
+    assert.match((await saveConnectionMail(db('A'), IDS.A, cr, 'request', mail([IDS.B])))?.error ?? '', /bên còn lại/,
+      'email yêu cầu phải tới doanh nghiệp');
+    const saved = await saveConnectionMail(db('A'), IDS.A, cr, 'request', mail([IDS.C, IDS.A, IDS.B]));
+    assert.ok(saved?.ok, saved?.error);
+    assert.match((await saveConnectionMail(db('A'), IDS.A, cr, 'request', mail([IDS.C])))?.error ?? '', /đã được lưu/, 'uq_cm_kind');
+    // chưa cấu hình SMTP / secret key -> email chờ gửi; người không có email chờ gửi -> none
+    assert.equal(await deliverConnectionMails(db('A'), IDS.A, cr), 'queued');
+    assert.equal(await deliverConnectionMails(db('B'), IDS.B, cr), 'none');
+    let got = (await reads.getConnection(as('C'), cr))!.connection;
+    assert.equal(got.status, 'pending', 'yêu cầu nằm ở mục Chờ phản hồi');
+    assert.equal(got.message, `Nhóm rất quan tâm tới bài toán thị giác ${RUN}.`);
+    assert.ok(got.attachment?.id && got.attachment.name === 'proposal.pdf', 'hồ sơ proposal tải được qua /attachments/<id>');
+    assert.deepEqual(got.mails?.map((m) => [m.kind, m.status, m.senderId]), [['request', 'pending', IDS.A]]);
+    assert.ok((await reads.listMyConnections(as('B'))).connections.some((c) => c.id === cr), 'thành viên thấy ở Tiến trình kết nối');
+    assert.match((await discardConnectionRequest(db('A'), cr))?.error ?? '', /tệp đính kèm/, 'đã có proposal thì không gỡ được');
+    // doanh nghiệp không ghi được thông tin nhóm; từ chối kèm email cho nhóm
+    assert.match((await respondConnection(db('C'), respondConnectionSchema.parse({ id: cr, decision: 'accept', teamInfo: 'Không hợp lệ' })))?.error ?? '',
+      /Thông tin nhóm/);
+    assert.ok((await respondConnection(db('C'), respondConnectionSchema.parse({
+      id: cr, decision: 'reject', reasonOptionId: firstReason('connection_rejection'), reasonNote: 'Cảm ơn nhóm, hẹn dịp khác.',
+    })))?.ok);
+    assert.ok((await saveConnectionMail(db('C'), IDS.C, cr, 'reject', mail([IDS.A, IDS.B, IDS.C], 'Cảm ơn nhóm, hẹn dịp khác.')))?.ok);
+
+    // UC1: tải proposal lỗi -> gỡ hẳn yêu cầu vừa gửi (người khác không gỡ được)
+    const tmp = await createConnectionRequest(db('A'), user('A'), createConnectionSchema.parse({
+      problemId: ctx.p2, applicantType: 'team', teamId: ctx.teamA, technicalProposal: 'Ý tưởng thử gỡ yêu cầu vừa gửi.', ttlDays: ttlDefault,
+    }), ttl);
+    assert.ok(tmp?.ok, tmp?.error);
+    assert.ok((await discardConnectionRequest(db('B'), tmp!.id!))?.error, 'chỉ người gửi gỡ được');
+    assert.ok((await discardConnectionRequest(db('A'), tmp!.id!))?.ok);
+    assert.equal(await reads.getConnection(as('A'), tmp!.id!), null);
+
+    // UC2: doanh nghiệp mời nhóm sở hữu sản phẩm vào bài toán của mình; email bắt buộc, kèm bản sao cho doanh nghiệp
+    const inv = await createConnectionRequest(db('C'), user('C'), createConnectionSchema.parse({
+      problemId: ctx.p2, itemId: ctx.item, message: `Mời nhóm cùng giải bài toán chatbot ${RUN}.`, ttlDays: ttlDefault,
+    }), ttl);
+    assert.ok(inv?.ok, inv?.error);
+    assert.ok((await saveConnectionMail(db('C'), IDS.C, inv!.id!, 'request', mail([IDS.A, IDS.B, IDS.C])))?.ok);
+    let invite = (await reads.getConnection(as('B'), inv!.id!))!.connection;
+    assert.deepEqual([invite.initiator, invite.problemId, invite.productId, invite.student.groupId, invite.status],
+      ['company', ctx.p2, ctx.item, ctx.teamA, 'pending'], 'lời mời gắn bài toán + sản phẩm, bên nhận là nhóm sở hữu');
+
+    // UC3: chỉ trưởng nhóm đồng ý; thông tin nhóm + email đồng ý gửi doanh nghiệp
+    assert.ok((await respondConnection(db('B'), respondConnectionSchema.parse({ id: inv!.id!, decision: 'accept' })))?.error,
+      'thành viên thường chỉ xem');
+    const teamInfo = `Nhóm AI ${RUN}: 2 thành viên, đã làm chatbot tư vấn tuyển sinh.`;
+    const ok = await respondConnection(db('A'), respondConnectionSchema.parse({ id: inv!.id!, decision: 'accept', teamInfo }));
+    assert.ok(ok?.ok, ok?.error);
+    assert.match((await saveConnectionMail(db('B'), IDS.B, inv!.id!, 'accept', mail([IDS.C])))?.error ?? '', /vừa phản hồi/);
+    assert.ok((await saveConnectionMail(db('A'), IDS.A, inv!.id!, 'accept', mail([IDS.C, IDS.A, IDS.B])))?.ok);
+    invite = (await reads.getConnection(as('C'), inv!.id!))!.connection;
+    assert.deepEqual([invite.status, invite.teamInfo], ['in_progress', teamInfo]);
+    assert.deepEqual(invite.mails?.map((m) => m.kind), ['request', 'accept']);
+
+    // UC2 + UC3: lời mời tới sinh viên đăng sản phẩm cá nhân; sinh viên từ chối kèm email (email làm ghi chú lý do)
+    const solo = await createConnectionRequest(db('C'), user('C'), createConnectionSchema.parse({
+      problemId: ctx.p3, itemId: ctx.solo, message: `Mời bạn cùng giải bài toán thị giác ${RUN}.`, ttlDays: ttlDefault,
+    }), ttl);
+    assert.ok(solo?.ok, solo?.error);
+    assert.equal((await reads.getConnection(as('X'), solo!.id!))?.connection.student.studentId, IDS.X);
+    const note = 'Em cảm ơn quý doanh nghiệp, hiện em chưa thể tham gia.';
+    assert.ok((await respondConnection(db('X'), respondConnectionSchema.parse({
+      id: solo!.id!, decision: 'reject', reasonOptionId: firstReason('connection_rejection'), reasonNote: note,
+    })))?.ok);
+    assert.ok((await saveConnectionMail(db('X'), IDS.X, solo!.id!, 'reject', mail([IDS.C, IDS.X], note)))?.ok);
+    got = (await reads.getConnection(as('C'), solo!.id!))!.connection;
+    assert.deepEqual([got.status, got.rejectNote, got.mails?.at(-1)?.kind], ['rejected', note, 'reject']);
   });
 });
 

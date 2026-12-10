@@ -13,12 +13,10 @@ import EmptyState from '@/components/ui/empty-state/empty-state'
 import LoadError from '@/components/ui/empty-state/load-error'
 import Icon from '@/components/ui/icon/icon'
 import AuthorCard from '@/components/ui/owner-info/author-card'
-import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
 import DetailHero from '@/components/ui/pagehero/detail'
 import { getInitials } from '@/components/ui/avatar/avatar'
-import { useToast } from '@/components/ui/toast/toast'
 import { canViewProduct, getProduct, incrementProductViews, listSimilarProducts } from '@/api/products'
-import { createProductConnection, findOpenConnectionSync } from '@/api/connections'
+import { findOpenConnectionSync } from '@/api/connections'
 import { getGroupSync } from '@/api/groups'
 import { getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
@@ -30,6 +28,7 @@ import { useSession } from '@/hooks/use-session'
 import { formatDate } from '@/lib/format'
 import DetailSkeleton from './detail-skeleton'
 import AttachmentList from './attachment-list'
+import ConnectProductModal from './connect-product-modal'
 import OwnerEditAction from './owner-edit-action'
 import PostStatusBanner from './post-status-banner'
 import ProductCardItem from './product-card-item'
@@ -38,8 +37,7 @@ import ProductCardItem from './product-card-item'
 export default function ProductDetailView({ id }: { id: string }) {
   const { session } = useSession()
   const pathname = usePathname()
-  const toast = useToast()
-  const [confirmOpen, setConfirmOpen] = useState(false)
+  const [connectOpen, setConnectOpen] = useState(false)
   // U-38: đổi bài (bấm thẻ "tương tự") thì hiện khung chờ, không giữ nội dung / danh sách tương tự của bài trước
   const {
     data: product,
@@ -52,7 +50,6 @@ export default function ProductDetailView({ id }: { id: string }) {
     [product?.id],
     { resetOnChange: true },
   )
-  const [sending, setSending] = useState(false)
 
   // Đếm lượt xem 1 lần cho mỗi bài (tránh đếm 2 lần ở chế độ dev - React Strict Mode)
   const counted = useRef<string | null>(null)
@@ -108,27 +105,6 @@ export default function ProductDetailView({ id }: { id: string }) {
       : read().connections.filter((c) => c.productId === product.id && c.status !== 'withdrawn')
   const existing = session ? findOpenConnectionSync(session, { productId: product.id }) : null
 
-  const sendConnection = async () => {
-    if (!session) return
-    // D-15: lấy lỗi từ catch (trước đọc connect.error ngay sau await là giá trị cũ nên lần lỗi đầu không được báo)
-    setSending(true)
-    try {
-      await createProductConnection(product.id, session)
-      setConfirmOpen(false)
-      toast.show(
-        <>
-          <strong className="block font-semibold">Yêu cầu kết nối đã được gửi.</strong>
-          Bạn sẽ nhận được thông báo khi có phản hồi.
-        </>,
-      )
-    } catch (e) {
-      setConfirmOpen(false)
-      toast.show(e instanceof Error ? e.message : 'Chưa gửi được yêu cầu kết nối, vui lòng thử lại', 'danger')
-    } finally {
-      setSending(false)
-    }
-  }
-
   let action
   if (!session) {
     action = (
@@ -153,22 +129,28 @@ export default function ProductDetailView({ id }: { id: string }) {
       </p>
     )
   } else if (can(session.role, 'connectToProduct')) {
-    action = existing ? (
-      <Link
-        href={`/connections?open=${existing.id}`}
-        className="flex h-11 w-full items-center justify-center rounded-control bg-brand-soft text-body font-semibold text-brand"
-      >
-        Đã gửi kết nối · Xem tiến trình
-      </Link>
-    ) : product.status !== 'approved' ? (
-      // U-38: bên của một kết nối cũ xem được bài đã ẩn / chưa duyệt nhưng không gửi kết nối mới được
-      <Button fullWidth disabled>
-        Sản phẩm chưa công khai
-      </Button>
-    ) : (
-      <Button variant="accent" fullWidth onClick={() => setConfirmOpen(true)}>
-        Tạo kết nối sản phẩm
-      </Button>
+    // UC2 (C-05): doanh nghiệp mời chủ sản phẩm vào một bài toán của mình; mời được nhiều bài toán khác nhau
+    action = (
+      <div className="flex flex-col gap-2">
+        {product.status === 'approved' ? (
+          <Button variant="accent" fullWidth onClick={() => setConnectOpen(true)}>
+            Tạo kết nối sản phẩm
+          </Button>
+        ) : (
+          // U-38: bên của một kết nối cũ xem được bài đã ẩn / chưa duyệt nhưng không gửi kết nối mới được
+          <Button fullWidth disabled>
+            Sản phẩm chưa công khai
+          </Button>
+        )}
+        {existing && (
+          <Link
+            href={`/connections?open=${existing.id}`}
+            className="text-center text-caption font-semibold text-brand hover:underline"
+          >
+            Đã có kết nối với sản phẩm này · Xem tiến trình
+          </Link>
+        )}
+      </div>
     )
   } else {
     action = (
@@ -308,16 +290,14 @@ export default function ProductDetailView({ id }: { id: string }) {
           ))}
         </ContentCardGrid>
       )}
-      <ConfirmDialog
-        open={confirmOpen}
-        onClose={() => setConfirmOpen(false)}
-        onConfirm={sendConnection}
-        loading={sending}
-        tone="accent"
-        title="Tạo kết nối sản phẩm"
-        message={`Gửi yêu cầu kết nối tới ${ownerName} cho sản phẩm “${product.title}”?`}
-        confirmLabel="Gửi yêu cầu"
-      />
+      {session && can(session.role, 'connectToProduct') && (
+        <ConnectProductModal
+          open={connectOpen}
+          onClose={() => setConnectOpen(false)}
+          product={product}
+          session={session}
+        />
+      )}
     </PageContainer>
   )
 }

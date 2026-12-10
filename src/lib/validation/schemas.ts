@@ -309,7 +309,8 @@ export const createConnectionSchema = z
   })
   .superRefine((v, ctx) => {
     if (!v.problemId && !v.itemId) ctx.addIssue({ code: 'custom', path: ['problemId'], message: 'Hãy chọn bài toán hoặc sản phẩm' });
-    if (v.problemId && v.applicantType === 'team' && !v.teamId) ctx.addIssue({ code: 'custom', path: ['teamId'], message: 'Hãy chọn nhóm' });
+    // C-05 (UC2): lời mời của doanh nghiệp gắn bài toán + sản phẩm -> bên nhận do trigger lấy theo sản phẩm, không cần teamId
+    if (v.problemId && !v.itemId && v.applicantType === 'team' && !v.teamId) ctx.addIssue({ code: 'custom', path: ['teamId'], message: 'Hãy chọn nhóm' });
     if (!v.problemId && (v.message?.length ?? 0) < 10)
       ctx.addIssue({ code: 'custom', path: ['message'], message: 'Thư ngỏ gửi nhóm cần tối thiểu 10 ký tự' });
   });
@@ -333,8 +334,26 @@ const requireReason = (what: string) => (v: { reasonOptionId?: number; reasonNot
 };
 
 export const respondConnectionSchema = z
-  .object({ id: z.uuid('Yêu cầu không hợp lệ'), decision: z.enum(['accept', 'reject'], 'Hãy chọn Đồng ý hoặc Từ chối'), ...reasonFields })
+  .object({
+    id: z.uuid('Yêu cầu không hợp lệ'), decision: z.enum(['accept', 'reject'], 'Hãy chọn Đồng ý hoặc Từ chối'), ...reasonFields,
+    // UC3: thông tin nhóm gửi kèm khi đồng ý lời mời của doanh nghiệp (ConnectionRequest.team_info)
+    teamInfo: optionalText(5000, 'Thông tin nhóm'),
+  })
   .superRefine((v, ctx) => { if (v.decision === 'reject') requireReason('từ chối')(v, ctx); });
+
+// UC1–UC3 (C-06): email gửi kèm thao tác kết nối (bảng ConnectionMail, ck_cm_body, ck_cm_recipients)
+export const connectionMailSchema = z.object({
+  mailBody: z.string('Hãy nhập nội dung email').trim()
+    .min(10, 'Nội dung email cần tối thiểu 10 ký tự').max(3000, 'Nội dung email tối đa 3000 ký tự'),
+  recipientIds: z.array(z.uuid('Người nhận email không hợp lệ'), 'Hãy chọn người nhận email')
+    .min(1, 'Hãy chọn ít nhất một người nhận email').max(50, 'Tối đa 50 người nhận email'),
+});
+
+// UC1: mô tả cơ bản ý tưởng triển khai (lưu vào Đề xuất kỹ thuật)
+export const connectionIdeaSchema = z.object({
+  idea: z.string('Hãy mô tả ý tưởng triển khai').trim()
+    .min(20, 'Mô tả ý tưởng triển khai cần tối thiểu 20 ký tự').max(5000, 'Mô tả ý tưởng triển khai tối đa 5000 ký tự'),
+});
 
 // L-04: doanh nghiệp phê duyệt / từ chối proposal (giai đoạn 1); từ chối bắt buộc lý do
 export const proposalDecisionSchema = z

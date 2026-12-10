@@ -39,6 +39,7 @@ export interface MockDB {
 
 // U-16: v3 - dữ liệu mẫu có thêm bài (đổi khóa để trình duyệt đã lưu bản cũ nạp lại dữ liệu mới)
 // U-40: v4 - thêm 80 bài toán, 80 sản phẩm, 5 kết nối đã hoàn thành
+// D-18: bỏ hai bài toán trùng id (`p-defect`, `p-energy`) mà trình duyệt đã lưu ở v3
 // U-44: v5 - sửa nội dung dữ liệu mẫu (tên khoa, mô tả bài lệch nội dung, kết nối mang tên khác bài của nó)
 const STORAGE_KEY = 'uit-connect:mock-db:v5'
 /** U-41: bộ dữ liệu mẫu đang dùng (datasets.ts), đổi ở thanh dev; không có khóa = 'many' */

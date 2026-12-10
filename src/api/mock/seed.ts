@@ -1233,10 +1233,9 @@ extraProducts.forEach(([id, groupId, title, kind, faculty, tech, summary, author
 
 // U-16: đợt bổ sung thứ hai để trang danh sách (12 bài mỗi trang) có nhiều trang và bộ lọc nhiều lựa chọn có dữ liệu
 // [id, doanh nghiệp, tiêu đề, lĩnh vực, kỹ năng (khớp SKILLS), thẻ thêm, tóm tắt]
-// U-40: p-surface-defect, p-energy-forecast trước là p-defect, p-energy: trùng mã hai bài của FPT ở trên, nên bấm thẻ
-// mở nhầm bài của FPT (bài ẩn / bị từ chối: "Không tìm thấy") và seed SQL có hai dòng Post cùng id
+// D-18: id không được trùng bài ở trên (đã có `p-defect`, `p-energy` của c-fpt); `npm run seed:gen` báo lỗi nếu trùng
 const moreProblems: [string, string, string, string, string[], string[], string][] = [
-  ['p-surface-defect', 'c-technova', 'Phát hiện lỗi bề mặt sản phẩm trên dây chuyền', 'Thị giác máy tính', ['Computer Vision', 'PyTorch'], ['YOLO', 'Edge'], 'Nhận diện vết xước, móp méo trên ảnh chụp băng chuyền để loại sản phẩm lỗi tự động.'],
+  ['p-defect-line', 'c-technova', 'Phát hiện lỗi bề mặt sản phẩm trên dây chuyền', 'Thị giác máy tính', ['Computer Vision', 'PyTorch'], ['YOLO', 'Edge'], 'Nhận diện vết xước, móp méo trên ảnh chụp băng chuyền để loại sản phẩm lỗi tự động.'],
   ['p-legal-qa', 'c-technova', 'Hỏi đáp văn bản pháp luật bằng mô hình ngôn ngữ', 'Trí tuệ nhân tạo', ['NLP', 'Python'], ['RAG', 'LLM'], 'Trả lời câu hỏi về luật lao động, trích dẫn đúng điều khoản trong văn bản gốc.'],
   ['p-energy-forecast', 'c-tma', 'Dự báo điện năng tiêu thụ của tòa nhà văn phòng', 'Dữ liệu & Phân tích', ['Data', 'Machine Learning'], ['TimeSeries'], 'Dự báo tải điện theo giờ để điều chỉnh điều hòa, giảm chi phí vận hành.'],
   ['p-phishing', 'c-mbb', 'Phát hiện email lừa đảo nhắm vào nhân viên', 'An toàn thông tin', ['Security', 'NLP'], ['Phishing'], 'Phân loại email nghi lừa đảo, giải thích dấu hiệu để nhân viên tự nhận biết.'],
