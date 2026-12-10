@@ -13,15 +13,26 @@ import { useSession } from '@/hooks/use-session'
 const FULL_GLASS_AT = 96
 
 /**
+ * U-56: mép dưới của nền kính mờ dần như mép một lớp bị làm nhòe (footer: blur 25px): độ đục giảm theo đường cong mềm
+ * (nhanh ở giữa, chậm ở hai đầu) trên FEATHER px, một nửa nằm trong header, một nửa tràn xuống trang. Đường thẳng
+ * (U-47 cũ) vẫn lộ vạch ở điểm bắt đầu và kết thúc.
+ */
+const FEATHER = 24
+const FEATHER_ALPHA = [1, 0.97, 0.89, 0.74, 0.5, 0.26, 0.11, 0.03, 0]
+const FEATHER_MASK = `linear-gradient(to bottom, ${FEATHER_ALPHA.map(
+  (a, i) => `rgb(0 0 0 / ${a}) calc(100% - ${FEATHER - (i * FEATHER) / (FEATHER_ALPHA.length - 1)}px)`,
+).join(', ')})`
+
+/**
  * Header theo vai trò: khách / sinh viên / doanh nghiệp / giảng viên.
  * Danh sách mục lấy từ src/constants/roles.ts.
  *
  * U-09: header nằm ở layout gốc (không bị dựng lại khi đổi trang, nên nền tab trượt được giữa các trang) và dính trên
  * cùng. Ở đầu trang nền trong suốt; cuộn xuống thì nền kính mờ (màu, độ mờ) đậm dần theo vị trí cuộn, cuộn về đầu
  * trang thì trong suốt dần trở lại. Trang Đăng nhập / Đăng ký / Quên mật khẩu / Đặt mật khẩu mới không có header.
- * U-47: bỏ đường viền và bóng ở mép dưới (trước: cuộn xuống thì có lằn ranh rõ giữa header và trang). Thay bằng một dải
- * kính mờ nhạt dần ngay dưới header, nên nội dung cuộn lên mờ dần vào header. Nền kính và dải mờ là hai lớp anh em
- * (không lồng nhau): backdrop-filter lồng trong một phần tử có backdrop-filter khác thì không nhìn thấy trang bên dưới.
+ * U-47: bỏ đường viền và bóng ở mép dưới (trước: cuộn xuống thì có lằn ranh rõ giữa header và trang).
+ * U-56: nền kính là MỘT lớp tràn xuống dưới header FEATHER / 2 px, mép dưới mờ dần bằng mask (FEATHER_MASK). Trước (U-47)
+ * là hai lớp nền kính + dải mờ 24 px nhạt dần đều: chỗ nối hai lớp và cuối dải vẫn thấy vạch, dải mờ che nhiều nội dung.
  */
 export default function SiteHeader() {
   const { session } = useSession()
@@ -43,14 +54,15 @@ export default function SiteHeader() {
     <div className="sticky top-0 z-30">
       <motion.div
         aria-hidden
-        className="pointer-events-none absolute inset-0"
-        style={{ backgroundColor, backdropFilter, WebkitBackdropFilter: backdropFilter }}
-      />
-      {/* U-47: dải mờ dần dưới header (cùng màu và độ nhòe với nền kính, nhạt dần về 0 theo mask) */}
-      <motion.div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-full h-6 [mask-image:linear-gradient(to_bottom,#000,transparent)]"
-        style={{ backgroundColor, backdropFilter, WebkitBackdropFilter: backdropFilter }}
+        className="pointer-events-none absolute inset-x-0 top-0"
+        style={{
+          bottom: -FEATHER / 2,
+          backgroundColor,
+          backdropFilter,
+          WebkitBackdropFilter: backdropFilter,
+          maskImage: FEATHER_MASK,
+          WebkitMaskImage: FEATHER_MASK,
+        }}
       />
       <Header
         className="relative"

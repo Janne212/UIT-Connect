@@ -15,6 +15,7 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNod
  * - Nền tối tối và dịu hơn màu thẻ (--color-white) để nội dung nổi lên. Sao nhấp nháy tại chỗ, các lớp sao trôi rất
  *   chậm, thỉnh thoảng có sao băng (trước đây sao bị kéo về góc trên trái do phóng to / thu nhỏ quanh gốc tọa độ).
  * - Người dùng bật "giảm chuyển động" của hệ điều hành thì nền đứng yên.
+ * U-56: nền sáng thỉnh thoảng có chim bay nhẹ ngang qua (vỗ cánh, nhấp nhô), tương ứng sao băng của nền tối.
  *
  * Vẽ cả hai chế độ, ẩn / hiện bằng CSS theo <html data-theme> (không nhấp nháy khi tải trang). Lớp gốc có class
  * `theme-anim` để hiệu ứng chuyển chế độ của nền không bị class `theme-switching` (globals.css) ghi đè.
@@ -416,6 +417,83 @@ function Clouds() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Nền sáng: chim bay ngang qua (U-56)                                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Mỗi lượt bay: điểm xuất phát (% màn hình), quãng bay (--fx, --fy), độ trễ trong chu kỳ 46 giây (animate-bird-fly: bay
+ * khoảng 15 giây rồi ẩn), và các con trong đàn (lệch px so với con đầu, cỡ). Hai lượt so le nhau như hai sao băng.
+ */
+const FLIGHTS = [
+  {
+    x: -4,
+    y: 15,
+    fx: '58vw',
+    fy: '-46px',
+    delay: 6,
+    flock: [
+      { dx: 0, dy: 0, size: 22 },
+      { dx: -28, dy: 12, size: 17 },
+      { dx: -52, dy: -3, size: 15 },
+    ],
+  },
+  {
+    x: 98,
+    y: 9,
+    fx: '-46vw',
+    fy: '34px',
+    delay: 29,
+    flock: [
+      { dx: 0, dy: 0, size: 20 },
+      { dx: 26, dy: 10, size: 15 },
+    ],
+  },
+]
+
+function Birds() {
+  return (
+    <div className={DAY_LAYER}>
+      {FLIGHTS.map((f, i) => (
+        <span
+          key={i}
+          className="absolute block animate-bird-fly opacity-0 motion-reduce:hidden"
+          style={
+            { left: `${f.x}%`, top: `${f.y}%`, animationDelay: `${f.delay}s`, '--fx': f.fx, '--fy': f.fy } as CSSProperties
+          }
+        >
+          {f.flock.map((b, k) => (
+            <span
+              key={k}
+              className="absolute block animate-bird-bob"
+              style={{ left: b.dx, top: b.dy, animationDelay: `-${k * 1.3}s` }}
+            >
+              {/* hai cánh cong như chữ "m" mảnh; vỗ cánh = co giãn theo chiều dọc, mỗi con lệch nhịp một chút */}
+              <svg
+                width={b.size}
+                height={b.size * 0.5}
+                viewBox="0 0 24 12"
+                className="block animate-bird-flap overflow-visible"
+                style={{ animationDelay: `-${k * 0.35}s`, animationDuration: `${0.85 + k * 0.12}s` }}
+              >
+                <path
+                  d="M1 7 Q6.5 1 12 7.5 Q17.5 1 23 7"
+                  fill="none"
+                  stroke="#4a5f86"
+                  strokeOpacity={0.62}
+                  strokeWidth={1.6}
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </span>
+          ))}
+        </span>
+      ))}
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
 /* Mặt trời (sáng) / mặt trăng (tối) ở tâm các vòng tròn               */
 /* ------------------------------------------------------------------ */
 
@@ -548,6 +626,8 @@ export default function PageBackground({ className = '', children, config, showR
             <Daylight w={size.w} h={size.h} />
             <NightSky w={size.w} h={size.h} />
             <SunAndMoon x={sky.x} y={sky.y} r={sky.r} />
+            {/* U-56: chim bay dưới lớp mây (đôi khi khuất sau mây) */}
+            <Birds />
             <Clouds />
           </>
         )}
