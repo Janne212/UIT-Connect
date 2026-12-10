@@ -79,9 +79,11 @@ export default function AccountMenu({ session }: { session: Session }) {
         className="peer group relative inline-flex rounded-full p-0.5"
       >
         <span className="relative">
+          {/* U-46: ảnh đã tải lên ở trang Chỉnh sửa hồ sơ (trước: header luôn hiện ảnh mặc định, khác ảnh ở trang hồ sơ) */}
           <Avatar
             name={user.name}
             initials={user.initials}
+            src={user.avatarUrl}
             tone={tone}
             className={`ring-2 transition-[box-shadow] duration-200 ${
               open ? 'ring-brand/50' : 'ring-transparent group-hover:ring-brand/30'
@@ -112,7 +114,7 @@ export default function AccountMenu({ session }: { session: Session }) {
           }`}
         >
           <div className="flex items-center gap-2.5 border-b border-surface-2 px-3 pt-1.5 pb-2.5">
-            <Avatar name={user.name} initials={user.initials} tone={tone} size="md" />
+            <Avatar name={user.name} initials={user.initials} src={user.avatarUrl} tone={tone} size="md" />
             <span className="min-w-0 flex-1 truncate text-body font-semibold text-text">{user.name}</span>
             <button
               type="button"

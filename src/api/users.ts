@@ -13,6 +13,8 @@ export interface UserSummary {
   initials: string
   subtitle: string
   profileHref?: string
+  /** U-46: ảnh đại diện (SV) / logo (DN) đã tải lên; header dùng cùng ảnh với trang hồ sơ */
+  avatarUrl?: string
 }
 
 export function summarizeStudent(s: Student): UserSummary {
@@ -23,6 +25,7 @@ export function summarizeStudent(s: Student): UserSummary {
     initials: getInitials(s.name),
     subtitle: `${s.faculty} · Khóa ${s.cohort}`,
     profileHref: `/profiles/student/${s.id}`,
+    avatarUrl: s.avatarUrl,
   }
 }
 
@@ -34,6 +37,7 @@ export function summarizeCompany(c: Company): UserSummary {
     initials: c.shortName,
     subtitle: c.tagline,
     profileHref: `/profiles/company/${c.id}`,
+    avatarUrl: c.logoUrl,
   }
 }
 
