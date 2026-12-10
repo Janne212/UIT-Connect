@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent } from 'react'
 import type React from 'react'
 import { useRouter } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
@@ -39,6 +39,11 @@ export default function StudentSettingsForm() {
     organization: '',
     description: '',
   })
+  // U-63: dòng nhập thành tích / hoạt động mới chỉ hiện khi bấm nút "+" ở dưới (trước: luôn có sẵn dòng nhập ở trên
+  // VÀ nút "+" ở dưới, trông như lặp 2 chỗ thêm). Nhập xong (Enter / bấm ra ngoài) thì dòng nhập đóng, nút "+" hiện lại
+  const [achOpen, setAchOpen] = useState(false)
+  const [expOpen, setExpOpen] = useState(false)
+  const cancelled = useRef(false)
   const [errors, setErrors] = useState<Errors<Field>>({})
   // U-45: chữ của ô Giới thiệu giữ nguyên như người dùng gõ (trước: mỗi phím gõ tách đoạn rồi cắt khoảng trắng ở cuối,
   // nên không gõ được dấu cách / xuống dòng: "Tôi là" thành "Tôilà"). Tách đoạn khi lưu.
@@ -62,21 +67,45 @@ export default function StudentSettingsForm() {
   const apiFieldShown = !!apiError?.field && (['name', 'email', 'phone'] as string[]).includes(apiError.field)
 
   // Thêm vào danh sách (chưa lưu hồ sơ). Enter trong các ô này chỉ thêm, không gửi form.
+  // Bỏ trống tên thì chỉ đóng dòng nhập
   const addAchievement = () => {
-    if (!newAch.title.trim()) return
-    set('achievements', [...form.achievements, { title: newAch.title.trim(), year: newAch.year.trim() }])
+    if (newAch.title.trim())
+      set('achievements', [...form.achievements, { title: newAch.title.trim(), year: newAch.year.trim() }])
     setNewAch({ title: '', year: '' })
+    setAchOpen(false)
   }
   const addExperience = () => {
-    if (!newExp.title.trim()) return
-    set('experiences', [...form.experiences, newExp])
+    if (newExp.title.trim()) set('experiences', [...form.experiences, newExp])
     setNewExp({ period: '', title: '', organization: '', description: '' })
+    setExpOpen(false)
   }
-  const enterTo = (fn: () => void) => (e: React.KeyboardEvent) => {
+  // Enter: thêm; Esc: bỏ dòng đang nhập
+  const enterTo = (fn: () => void, cancel: () => void) => (e: React.KeyboardEvent) => {
     if (e.key === 'Enter') {
       e.preventDefault()
       fn()
+    } else if (e.key === 'Escape') {
+      e.preventDefault()
+      cancelled.current = true
+      cancel()
     }
+  }
+  const cancelAch = () => {
+    setNewAch({ title: '', year: '' })
+    setAchOpen(false)
+  }
+  const cancelExp = () => {
+    setNewExp({ period: '', title: '', organization: '', description: '' })
+    setExpOpen(false)
+  }
+  // Bấm ra ngoài dòng nhập (focus rời khỏi cả dòng) = nhập xong
+  const commitOnLeave = (fn: () => void) => (e: React.FocusEvent<HTMLElement>) => {
+    if (e.currentTarget.contains(e.relatedTarget as Node | null)) return
+    if (cancelled.current) {
+      cancelled.current = false
+      return
+    }
+    fn()
   }
 
   const submit = async (e: FormEvent) => {
@@ -135,37 +164,44 @@ export default function StudentSettingsForm() {
                       </button>
                     </li>
                   ))}
-                  <li className="flex gap-3">
-                    <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft/60 text-accent-text/60">
-                      <Icon name="award" size={13} />
-                    </span>
-                    <span className="flex flex-1 flex-col">
-                      <input
-                        value={newAch.title}
-                        onChange={(e) => setNewAch((a) => ({ ...a, title: e.target.value }))}
-                        onKeyDown={enterTo(addAchievement)}
-                        placeholder="Thêm thành tích"
-                        aria-label="Tên thành tích mới"
-                        className="bg-transparent text-body text-text outline-none placeholder:text-text-3"
-                      />
-                      <input
-                        value={newAch.year}
-                        onChange={(e) => setNewAch((a) => ({ ...a, year: e.target.value }))}
-                        onKeyDown={enterTo(addAchievement)}
-                        placeholder="Thêm năm"
-                        aria-label="Năm đạt thành tích"
-                        className="bg-transparent text-caption text-text outline-none placeholder:text-muted"
-                      />
-                    </span>
-                  </li>
+                  {achOpen && (
+                    <li className="flex gap-3" onBlur={commitOnLeave(addAchievement)}>
+                      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full bg-accent-soft/60 text-accent-text/60">
+                        <Icon name="award" size={13} />
+                      </span>
+                      <span className="flex flex-1 flex-col">
+                        <input
+                          value={newAch.title}
+                          onChange={(e) => setNewAch((a) => ({ ...a, title: e.target.value }))}
+                          onKeyDown={enterTo(addAchievement, cancelAch)}
+                          autoFocus
+                          placeholder="Tên thành tích"
+                          aria-label="Tên thành tích mới"
+                          className="bg-transparent text-body text-text outline-none placeholder:text-text-3"
+                        />
+                        <input
+                          value={newAch.year}
+                          onChange={(e) => setNewAch((a) => ({ ...a, year: e.target.value }))}
+                          onKeyDown={enterTo(addAchievement, cancelAch)}
+                          placeholder="Năm (không bắt buộc)"
+                          aria-label="Năm đạt thành tích"
+                          className="bg-transparent text-caption text-text outline-none placeholder:text-muted"
+                        />
+                      </span>
+                    </li>
+                  )}
                 </ul>
-                <button
-                  type="button"
-                  onClick={addAchievement}
-                  className="mt-4 flex items-center gap-3 text-body font-medium text-text hover:text-brand"
-                >
-                  <Icon name="plus" size={16} /> Thêm thành tích
-                </button>
+                {!achOpen && (
+                  <button
+                    type="button"
+                    onClick={() => setAchOpen(true)}
+                    className={`flex items-center gap-3 text-body font-medium text-text hover:text-brand ${
+                      form.achievements.length ? 'mt-4' : ''
+                    }`}
+                  >
+                    <Icon name="plus" size={16} /> Thêm thành tích
+                  </button>
+                )}
               </ProfileSidebarCard>
             </>
           }
@@ -209,7 +245,11 @@ export default function StudentSettingsForm() {
             <FormField
               label="Ngành"
               htmlFor="major"
-              hint={form.major && facultyOfMajor(form.major) ? `Thuộc khoa ${facultyOfMajor(form.major)}.` : undefined}
+              hint={
+                form.major && facultyOfMajor(form.major)
+                  ? `Thuộc khoa ${facultyOfMajor(form.major)}.`
+                  : undefined
+              }
             >
               <Select
                 id="major"
@@ -218,7 +258,11 @@ export default function StudentSettingsForm() {
                 placeholder="Chọn ngành"
                 value={form.major ?? ''}
                 onChange={(e) =>
-                  setForm((f) => (f ? { ...f, major: e.target.value, faculty: facultyOfMajor(e.target.value) || f.faculty } : f))
+                  setForm((f) =>
+                    f
+                      ? { ...f, major: e.target.value, faculty: facultyOfMajor(e.target.value) || f.faculty }
+                      : f,
+                  )
                 }
               />
             </FormField>
@@ -323,49 +367,58 @@ export default function StudentSettingsForm() {
                   </button>
                 </div>
               ))}
-              <div className="grid gap-2 border-t border-line-2 py-4 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-6">
-                <input
-                  value={newExp.period}
-                  onChange={(e) => setNewExp((x) => ({ ...x, period: e.target.value }))}
-                  onKeyDown={enterTo(addExperience)}
-                  placeholder="Thêm thời gian"
-                  aria-label="Thời gian hoạt động mới"
-                  className="h-7 bg-transparent text-caption font-bold text-text outline-none placeholder:font-semibold placeholder:text-muted"
-                />
-                <div className="flex flex-col gap-1">
+              {expOpen ? (
+                <div
+                  className="grid gap-2 border-t border-line-2 py-4 sm:grid-cols-[130px_minmax(0,1fr)] sm:gap-6"
+                  onBlur={commitOnLeave(addExperience)}
+                >
                   <input
-                    value={newExp.title}
-                    onChange={(e) => setNewExp((x) => ({ ...x, title: e.target.value }))}
-                    onKeyDown={enterTo(addExperience)}
-                    placeholder="Tên hoạt động"
-                    aria-label="Tên hoạt động mới"
-                    className="bg-transparent font-heading text-subtitle font-semibold text-ink outline-none placeholder:text-text-3"
+                    value={newExp.period}
+                    onChange={(e) => setNewExp((x) => ({ ...x, period: e.target.value }))}
+                    onKeyDown={enterTo(addExperience, cancelExp)}
+                    autoFocus
+                    placeholder="Thời gian"
+                    aria-label="Thời gian hoạt động mới"
+                    className="h-7 bg-transparent text-caption font-bold text-text outline-none placeholder:font-semibold placeholder:text-muted"
                   />
-                  <input
-                    value={newExp.organization}
-                    onChange={(e) => setNewExp((x) => ({ ...x, organization: e.target.value }))}
-                    onKeyDown={enterTo(addExperience)}
-                    placeholder="Tên đơn vị"
-                    aria-label="Đơn vị"
-                    className="bg-transparent text-small text-text outline-none placeholder:text-muted"
-                  />
-                  <input
-                    value={newExp.description}
-                    onChange={(e) => setNewExp((x) => ({ ...x, description: e.target.value }))}
-                    onKeyDown={enterTo(addExperience)}
-                    placeholder="Mô tả ngắn"
-                    aria-label="Mô tả hoạt động"
-                    className="bg-transparent text-small text-text outline-none placeholder:text-muted"
-                  />
+                  <div className="flex flex-col gap-1">
+                    <input
+                      value={newExp.title}
+                      onChange={(e) => setNewExp((x) => ({ ...x, title: e.target.value }))}
+                      onKeyDown={enterTo(addExperience, cancelExp)}
+                      placeholder="Tên hoạt động"
+                      aria-label="Tên hoạt động mới"
+                      className="bg-transparent font-heading text-subtitle font-semibold text-ink outline-none placeholder:text-text-3"
+                    />
+                    <input
+                      value={newExp.organization}
+                      onChange={(e) => setNewExp((x) => ({ ...x, organization: e.target.value }))}
+                      onKeyDown={enterTo(addExperience, cancelExp)}
+                      placeholder="Tên đơn vị"
+                      aria-label="Đơn vị"
+                      className="bg-transparent text-small text-text outline-none placeholder:text-muted"
+                    />
+                    <input
+                      value={newExp.description}
+                      onChange={(e) => setNewExp((x) => ({ ...x, description: e.target.value }))}
+                      onKeyDown={enterTo(addExperience, cancelExp)}
+                      placeholder="Mô tả ngắn"
+                      aria-label="Mô tả hoạt động"
+                      className="bg-transparent text-small text-text outline-none placeholder:text-muted"
+                    />
+                  </div>
                 </div>
-              </div>
-              <button
-                type="button"
-                onClick={addExperience}
-                className="flex items-center gap-3 text-body font-medium text-text hover:text-brand"
-              >
-                <Icon name="plus" size={16} /> Thêm hoạt động mới
-              </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setExpOpen(true)}
+                  className={`flex items-center gap-3 text-body font-medium text-text hover:text-brand ${
+                    form.experiences.length ? 'mt-3' : ''
+                  }`}
+                >
+                  <Icon name="plus" size={16} /> Thêm hoạt động mới
+                </button>
+              )}
             </div>
           </SettingsCard>
         </SettingsLayout>

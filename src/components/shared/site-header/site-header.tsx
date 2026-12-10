@@ -98,7 +98,8 @@ export default function SiteHeader() {
               >
                 Đăng nhập
               </LinkButton>
-              <LinkButton href="/register/student" size="sm">
+              {/* U-65: nút kêu gọi (thu hút người dùng) dùng màu cam */}
+              <LinkButton href="/register/student" variant="accent" size="sm">
                 Đăng ký
               </LinkButton>
             </>

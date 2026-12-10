@@ -149,7 +149,7 @@ export default function GroupsView() {
     <PageContainer className="flex flex-col gap-6">
       <PageSectionHeader
         title="Nhóm"
-        action={<AddButton onClick={startCreate} label="Tạo nhóm mới" variant="primary" />}
+        action={<AddButton onClick={startCreate} label="Tạo nhóm mới" />}
       />
       <ListPanel
         tabs={[
@@ -188,7 +188,7 @@ export default function GroupsView() {
               icon="users"
               title={query ? 'Không tìm thấy nhóm' : 'Chưa có nhóm nào'}
               description="Bạn chưa tham gia hoặc tạo nhóm nghiên cứu nào. Hãy tạo nhóm mới hoặc tìm kiếm và tham gia nhóm hiện có để bắt đầu cộng tác."
-              action={<AddButton onClick={startCreate} label="Tạo nhóm mới" variant="primary" />}
+              action={<AddButton onClick={startCreate} label="Tạo nhóm mới" />}
             />
           ) : (
             <EmptyState
