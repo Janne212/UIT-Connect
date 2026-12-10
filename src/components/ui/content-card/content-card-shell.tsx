@@ -97,9 +97,10 @@ export default function ContentCardShell({
           <Tag>{t}</Tag>
         </li>
       ))}
+      {/* trước ghi "+2 tags" (tiếng Anh); rê chuột thấy các thẻ còn lại */}
       {rest > 0 && (
-        <li>
-          <Tag variant="outline">+{rest} tags</Tag>
+        <li title={tags.slice(shown.length).join(', ')}>
+          <Tag variant="outline">+{rest}</Tag>
         </li>
       )}
     </ul>

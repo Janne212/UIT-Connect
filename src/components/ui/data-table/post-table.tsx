@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Skeleton, { SkeletonRegion, SkeletonText } from '../skeleton/skeleton'
 
 export interface Column<T> {
   key: string
@@ -14,15 +15,26 @@ export interface PostTableProps<T> {
   rowKey: (row: T) => string
   empty?: ReactNode
   onRowClick?: (row: T) => void
+  /** U-39: đang tải: giữ hàng tiêu đề cột, thay các dòng bằng chừng này dòng khung chờ */
+  loadingRows?: number
 }
 
+const TITLE_WIDTHS = ['w-4/5', 'w-3/5', 'w-2/3', 'w-1/2']
+
 /** Bảng bài đăng (Figma: 17/18 Quản lý bài đăng, 16 Duyệt bài) */
-export default function PostTable<T>({ columns, rows, rowKey, empty, onRowClick }: PostTableProps<T>) {
+export default function PostTable<T>({
+  columns,
+  rows,
+  rowKey,
+  empty,
+  onRowClick,
+  loadingRows = 0,
+}: PostTableProps<T>) {
   // Không có dữ liệu: hiện trạng thái trống gọn trong thẻ, không nằm trong bảng cuộn ngang
   // (tránh bị kéo dài theo chiều rộng tối thiểu của bảng trên điện thoại)
-  if (rows.length === 0) return <div className="border-t border-line-2">{empty}</div>
+  if (!loadingRows && rows.length === 0) return <div className="border-t border-line-2">{empty}</div>
 
-  return (
+  const table = (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[720px] border-collapse text-left">
         <thead>
@@ -39,6 +51,24 @@ export default function PostTable<T>({ columns, rows, rowKey, empty, onRowClick 
           </tr>
         </thead>
         <tbody>
+          {/* U-39: khung chờ: cột đầu là tiêu đề, cột hai là nhãn trạng thái, cột cuối là nút ⋮ (như dòng thật) */}
+          {Array.from({ length: loadingRows }, (_, i) => (
+            <tr key={`skeleton-${i}`} className="border-b border-line-2 last:border-0">
+              {columns.map((c, j) => (
+                <td key={c.key} className={`px-5 py-4 ${c.className ?? ''}`}>
+                  {j === 0 ? (
+                    <SkeletonText widths={[TITLE_WIDTHS[i % TITLE_WIDTHS.length]]} />
+                  ) : j === 1 ? (
+                    <Skeleton className="h-6 w-20 rounded-pill" />
+                  ) : j === columns.length - 1 ? (
+                    <Skeleton className="mx-auto size-8 rounded-control" />
+                  ) : (
+                    <SkeletonText className="w-14" />
+                  )}
+                </td>
+              ))}
+            </tr>
+          ))}
           {rows.map((row) => (
             <tr
               key={rowKey(row)}
@@ -56,4 +86,5 @@ export default function PostTable<T>({ columns, rows, rowKey, empty, onRowClick 
       </table>
     </div>
   )
+  return loadingRows ? <SkeletonRegion>{table}</SkeletonRegion> : table
 }

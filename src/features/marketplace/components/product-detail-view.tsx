@@ -17,14 +17,15 @@ import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
 import DetailHero from '@/components/ui/pagehero/detail'
 import { getInitials } from '@/components/ui/avatar/avatar'
 import { useToast } from '@/components/ui/toast/toast'
-import { getProduct, incrementProductViews, listSimilarProducts } from '@/api/products'
+import { canViewProduct, getProduct, incrementProductViews, listSimilarProducts } from '@/api/products'
 import { createProductConnection, findOpenConnectionSync } from '@/api/connections'
 import { getGroupSync } from '@/api/groups'
 import { getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
+import { BACKEND } from '@/api/backend/config'
 import { can } from '@/constants/roles'
 import { PRODUCT_KIND_LABEL } from '@/constants/options'
-import { useAction, useApi } from '@/hooks/use-api'
+import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { formatDate } from '@/lib/format'
 import DetailSkeleton from './detail-skeleton'
@@ -39,9 +40,19 @@ export default function ProductDetailView({ id }: { id: string }) {
   const pathname = usePathname()
   const toast = useToast()
   const [confirmOpen, setConfirmOpen] = useState(false)
-  const { data: product, loading, error, reload } = useApi(() => getProduct(id), [id])
-  const similar = useApi(() => (product ? listSimilarProducts(product) : Promise.resolve([])), [product?.id])
-  const connect = useAction(createProductConnection)
+  // U-38: đổi bài (bấm thẻ "tương tự") thì hiện khung chờ, không giữ nội dung / danh sách tương tự của bài trước
+  const {
+    data: product,
+    loading,
+    error,
+    reload,
+  } = useApi(() => getProduct(id), [id], { resetOnChange: true })
+  const similar = useApi(
+    () => (product ? listSimilarProducts(product) : Promise.resolve([])),
+    [product?.id],
+    { resetOnChange: true },
+  )
+  const [sending, setSending] = useState(false)
 
   // Đếm lượt xem 1 lần cho mỗi bài (tránh đếm 2 lần ở chế độ dev - React Strict Mode)
   const counted = useRef<string | null>(null)
@@ -62,8 +73,8 @@ export default function ProductDetailView({ id }: { id: string }) {
   }
 
   const isAuthor = !!product && session?.role === 'student' && product.authorIds.includes(session.userId)
-  const canSee = product && (product.status === 'approved' || isAuthor || session?.role === 'lecturer')
-  if (!product || !canSee) {
+  // U-38: quyền xem giống database (thêm thành viên nhóm, các bên của kết nối), xem canViewProduct
+  if (!product || !canViewProduct(product, session)) {
     return (
       <PageContainer>
         <EmptyState
@@ -88,21 +99,34 @@ export default function ProductDetailView({ id }: { id: string }) {
       ? `/groups/${group.id}`
       : undefined
   const leaderId = group?.members.find((m) => m.role === 'leader')?.studentId
-  const proposals = read().connections.filter((c) => c.productId === product.id && c.status !== 'withdrawn')
+  // U-38: thành viên nhóm sở hữu không đứng tên tác giả cũng là người trong nhóm (xem được bài chưa công khai)
+  const isMember = session?.role === 'student' && !!group?.members.some((m) => m.studentId === session.userId)
+  // U-45: chế độ Supabase bộ nhớ đệm chỉ có kết nối của chính người xem: chỉ người của sản phẩm mới đếm đúng
+  const proposals =
+    BACKEND && !(isAuthor || isMember)
+      ? []
+      : read().connections.filter((c) => c.productId === product.id && c.status !== 'withdrawn')
   const existing = session ? findOpenConnectionSync(session, { productId: product.id }) : null
 
   const sendConnection = async () => {
     if (!session) return
-    const res = await connect.run(product.id, session)
-    setConfirmOpen(false)
-    if (res) {
+    // D-15: lấy lỗi từ catch (trước đọc connect.error ngay sau await là giá trị cũ nên lần lỗi đầu không được báo)
+    setSending(true)
+    try {
+      await createProductConnection(product.id, session)
+      setConfirmOpen(false)
       toast.show(
         <>
           <strong className="block font-semibold">Yêu cầu kết nối đã được gửi.</strong>
           Bạn sẽ nhận được thông báo khi có phản hồi.
         </>,
       )
-    } else if (connect.error) toast.show(connect.error.message, 'danger')
+    } catch (e) {
+      setConfirmOpen(false)
+      toast.show(e instanceof Error ? e.message : 'Chưa gửi được yêu cầu kết nối, vui lòng thử lại', 'danger')
+    } finally {
+      setSending(false)
+    }
   }
 
   let action
@@ -112,7 +136,7 @@ export default function ProductDetailView({ id }: { id: string }) {
         Đăng nhập để kết nối
       </LinkButton>
     )
-  } else if (isAuthor) {
+  } else if (isAuthor || isMember) {
     // U-20: người quản lý sản phẩm (sản phẩm cá nhân: người đăng; sản phẩm nhóm: trưởng nhóm hiện tại) sửa thẳng
     // từ trang chi tiết. Thành viên khác chỉ xem, vì database chỉ cho người quản lý sửa (app.owns_post).
     const manager = personal ? product.authorIds[0] === session.userId : leaderId === session.userId
@@ -136,6 +160,11 @@ export default function ProductDetailView({ id }: { id: string }) {
       >
         Đã gửi kết nối · Xem tiến trình
       </Link>
+    ) : product.status !== 'approved' ? (
+      // U-38: bên của một kết nối cũ xem được bài đã ẩn / chưa duyệt nhưng không gửi kết nối mới được
+      <Button fullWidth disabled>
+        Sản phẩm chưa công khai
+      </Button>
     ) : (
       <Button variant="accent" fullWidth onClick={() => setConfirmOpen(true)}>
         Tạo kết nối sản phẩm
@@ -167,9 +196,11 @@ export default function ProductDetailView({ id }: { id: string }) {
   return (
     // U-35: tải xong thì nội dung hiện dần (trước: khung chờ đổi sang nội dung cái rụp)
     <PageContainer className="flex animate-fade-in flex-col gap-6">
-      {(isAuthor || session?.role === 'lecturer') && (
-        <PostStatusBanner status={product.status} review={product.review} />
-      )}
+      <PostStatusBanner
+        status={product.status}
+        review={product.review}
+        owner={isAuthor || isMember || session?.role === 'lecturer'}
+      />
       <DetailHero
         title={product.title}
         badge={PRODUCT_KIND_LABEL[product.kind].toUpperCase()}
@@ -281,7 +312,7 @@ export default function ProductDetailView({ id }: { id: string }) {
         open={confirmOpen}
         onClose={() => setConfirmOpen(false)}
         onConfirm={sendConnection}
-        loading={connect.pending}
+        loading={sending}
         tone="accent"
         title="Tạo kết nối sản phẩm"
         message={`Gửi yêu cầu kết nối tới ${ownerName} cho sản phẩm “${product.title}”?`}

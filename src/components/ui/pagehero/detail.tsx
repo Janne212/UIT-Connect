@@ -78,7 +78,7 @@ export default function DetailHero({
               <span aria-hidden="true" className="text-muted">
                 •
               </span>
-              <span className="text-micro text-muted">Tags:</span>
+              <span className="text-micro text-muted">Từ khóa:</span>
               <ul className="flex flex-wrap gap-1.5">
                 {tags.map((t) => (
                   <li

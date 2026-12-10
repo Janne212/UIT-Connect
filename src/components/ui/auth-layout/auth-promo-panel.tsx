@@ -33,7 +33,8 @@ export default function AuthPromoPanel({
         <img src="/logo-white.svg" alt="UIT Connect" className="hidden h-9 w-auto dark:block" />
       </Link>
       <div className="my-auto max-w-[440px] py-6">
-        <h1 className="text-[30px] leading-[40px]">{title}</h1>
+        {/* h2: tiêu đề chính (h1) của trang là tên form ("Đăng nhập", "Đăng ký tài khoản") */}
+        <h2 className="text-[30px] leading-[40px]">{title}</h2>
         {description && <p className="mt-4 text-subtitle leading-6 font-normal text-ink-2">{description}</p>}
         {bullets && (
           <ul className="mt-6 flex flex-col gap-4">

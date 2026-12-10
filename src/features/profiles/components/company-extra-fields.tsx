@@ -35,7 +35,7 @@ export function CapabilitiesEditor({
               />
               <button
                 type="button"
-                aria-label={`Xoá nhóm ${c.label}`}
+                aria-label={`Xóa nhóm ${c.label}`}
                 onClick={() => onChange(value.filter((_, j) => j !== i))}
                 className={removeBtn}
               >
@@ -61,23 +61,34 @@ export function CapabilitiesEditor({
  * Định hướng hợp tác - cùng kiểu với "Kinh nghiệm & Hoạt động" của hồ sơ sinh viên:
  * mục đã có hiện dạng chữ (nhãn | tiêu đề + mô tả | nút X), dòng cuối để nhập mục mới.
  * Enter trong ô nhập chỉ thêm mục, không lưu cả hồ sơ.
+ * U-45: form truyền `draft` / `onDraftChange` để mục đang gõ dở (chưa bấm "Thêm") vẫn được lưu cùng hồ sơ.
  */
 export function DirectionsEditor({
   value,
   onChange,
+  draft: draftProp,
+  onDraftChange,
 }: {
   value: Company['directions']
   onChange: (v: Company['directions']) => void
+  draft?: Company['directions'][number]
+  onDraftChange?: (d: Company['directions'][number]) => void
 }) {
   const empty = { label: '', title: '', description: '' }
-  const [draft, setDraft] = useState(empty)
+  const [ownDraft, setOwnDraft] = useState(empty)
+  const draft = draftProp ?? ownDraft
+  const setDraft = (fn: (d: typeof draft) => typeof draft) => {
+    const next = fn(draft)
+    if (onDraftChange) onDraftChange(next)
+    else setOwnDraft(next)
+  }
   const add = () => {
     if (!draft.title.trim()) return
     onChange([
       ...value,
       { label: draft.label.trim(), title: draft.title.trim(), description: draft.description.trim() },
     ])
-    setDraft(empty)
+    setDraft(() => empty)
   }
   const onEnter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
@@ -99,7 +110,7 @@ export function DirectionsEditor({
           </div>
           <button
             type="button"
-            aria-label={`Xoá ${d.title}`}
+            aria-label={`Xóa ${d.title}`}
             onClick={() => onChange(value.filter((_, j) => j !== i))}
             className={`${removeBtn} self-start`}
           >

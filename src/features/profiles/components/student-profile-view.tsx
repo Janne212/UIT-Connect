@@ -12,12 +12,13 @@ import ProfileSidebarCard, {
 } from '@/components/ui/card/profile-sidebar'
 import { contactHref } from '@/components/ui/card/profile-contact'
 import { getInitials } from '@/components/ui/avatar/avatar'
+import Skeleton, { SkeletonRegion, SkeletonText } from '@/components/ui/skeleton/skeleton'
 import { getStudent } from '@/api/users'
 import { listMyGroups } from '@/api/groups'
 import { listProductsByStudent } from '@/api/products'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
-import DetailSkeleton from '@/features/marketplace/components/detail-skeleton'
+import ProfileSkeleton from './profile-skeleton'
 import PostRowList from './post-row-list'
 import ProfileTabs from './profile-tabs'
 import { LabeledTags, Paragraphs, ProfileSection, TimelineRow } from './profile-section'
@@ -38,7 +39,8 @@ export default function StudentProfileView({
   const isOwner = session?.role === 'student' && session.userId === id
   const products = useApi(() => listProductsByStudent(id, !isOwner), [id, isOwner])
 
-  if (loading && student === undefined) return <DetailSkeleton />
+  // U-39: khung chờ đúng bố cục trang hồ sơ
+  if (loading && student === undefined) return <ProfileSkeleton kind="student" />
   // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
   if (error && student === undefined) {
     return (
@@ -53,7 +55,7 @@ export default function StudentProfileView({
         <EmptyState
           variant="card"
           title="Không tìm thấy sinh viên"
-          description="Hồ sơ không tồn tại hoặc đã bị xoá."
+          description="Hồ sơ không tồn tại hoặc đã bị xóa."
         />
       </PageContainer>
     )
@@ -107,6 +109,19 @@ export default function StudentProfileView({
                   )
                 })}
               </div>
+            ) : groups.loading && !groups.data ? (
+              // U-39: đang tải thì hiện khung chờ, không báo "Chưa tham gia nhóm nào"
+              <SkeletonRegion className="flex flex-col gap-3">
+                {[0, 1].map((i) => (
+                  <div key={i} className="flex items-center gap-3">
+                    <Skeleton className="size-9 rounded-control" />
+                    <div className="min-w-0 flex-1">
+                      <SkeletonText widths={['w-2/3']} />
+                      <SkeletonText size="caption" widths={['w-1/2']} />
+                    </div>
+                  </div>
+                ))}
+              </SkeletonRegion>
             ) : (
               <p className="text-body text-muted">Chưa tham gia nhóm nào.</p>
             )}
@@ -145,7 +160,8 @@ export default function StudentProfileView({
                 <LabeledTags label="Ngôn ngữ lập trình" items={student.skills.languages} />
                 <LabeledTags label="Công nghệ & Công cụ" items={student.skills.tools} />
                 <LabeledTags label="Ngoại ngữ" items={student.skills.foreign} />
-                {!student.skills.languages.length && !student.skills.tools.length && (
+                {/* U-45: tính cả ngoại ngữ (trước SV chỉ khai ngoại ngữ thì vừa hiện thẻ vừa hiện "Chưa cập nhật") */}
+                {!student.skills.languages.length && !student.skills.tools.length && !student.skills.foreign.length && (
                   <p className="text-body text-muted">Chưa cập nhật.</p>
                 )}
               </ProfileSection>
@@ -171,6 +187,9 @@ export default function StudentProfileView({
               itemLabel="sản phẩm"
               emptyTitle="Chưa có sản phẩm nào"
               emptyDescription="Hiện tại chưa có sản phẩm nào."
+              loading={products.loading && !products.data}
+              error={products.data ? null : products.error}
+              onRetry={products.reload}
               items={(products.data ?? []).map((p) => ({
                 id: p.id,
                 title: p.title,

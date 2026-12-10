@@ -16,6 +16,9 @@ export interface PartnerInfo extends PartnerLogoItemProps {
   highlight: string
 }
 
+/** U-41: từ số doanh nghiệp này dải logo mới tự chạy; ít hơn thì logo đứng yên, căn giữa (dải chạy cần đủ logo lấp khung) */
+export const PARTNER_SCROLL_MIN = 6
+
 const CARD_W = 400
 /** Khoảng cách từ mép nút logo tới khung */
 const GAP = 10
@@ -53,8 +56,11 @@ const ARROW_BORDER: Record<Placement, string> = {
  * U-32: khung nằm ngang cạnh logo thay vì thả xuống: logo đang ở nửa trái của dải thì khung hiện bên phải, ở nửa phải
  * thì hiện bên trái; khung dàn ngang (ảnh ở đầu xa logo), thấp gần bằng dải logo nên không che tiêu đề phía trên.
  * Dải hẹp vẫn thả xuống.
+ * U-41: dưới PARTNER_SCROLL_MIN doanh nghiệp thì không chạy, không nhân đôi: logo đứng yên, căn giữa, khung thông tin
+ * vẫn hiện khi rê chuột / Tab tới.
  */
 export default function PartnerStrip({ partners }: { partners: PartnerInfo[] }) {
+  const scrolling = partners.length >= PARTNER_SCROLL_MIN
   const wrap = useRef<HTMLDivElement>(null)
   const [open, setOpen] = useState<OpenState | null>(null)
 
@@ -96,19 +102,27 @@ export default function PartnerStrip({ partners }: { partners: PartnerInfo[] }) 
   return (
     <div ref={wrap} className="relative" onMouseLeave={() => setOpen(null)}>
       <div
-        className="group relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]"
+        className={
+          scrolling
+            ? 'group relative overflow-hidden [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]'
+            : 'relative'
+        }
         aria-label="Doanh nghiệp đối tác"
       >
         <div
-          className={`flex w-max animate-[marquee_32s_linear_infinite] py-2 group-hover:[animation-play-state:paused] motion-reduce:animate-none ${
-            open ? '[animation-play-state:paused]' : ''
-          }`}
+          className={
+            scrolling
+              ? `flex w-max animate-[marquee_32s_linear_infinite] py-2 group-hover:[animation-play-state:paused] motion-reduce:animate-none ${
+                  open ? '[animation-play-state:paused]' : ''
+                }`
+              : 'flex flex-wrap justify-center gap-y-4 py-2'
+          }
         >
-          {[...partners, ...partners].map((item, i) => {
+          {(scrolling ? [...partners, ...partners] : partners).map((item, i) => {
             const copy = i >= partners.length
             const active = open?.index === i % partners.length
             return (
-              <div key={i} className="pr-8" aria-hidden={copy || undefined}>
+              <div key={i} className={scrolling ? 'pr-8' : 'px-4'} aria-hidden={copy || undefined}>
                 <button
                   type="button"
                   tabIndex={copy ? -1 : 0}

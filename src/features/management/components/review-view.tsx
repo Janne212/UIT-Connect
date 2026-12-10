@@ -154,6 +154,8 @@ export default function ReviewView() {
       <SpamReports />
       <ManagementStats
         className="max-sm:hidden"
+        // U-39: chưa có số liệu thì hiện khung chờ (trước hiện số 0 rồi nhảy)
+        loading={(loading && !data) || (server.loading && !server.data)}
         items={[
           {
             value: stats.pending,
@@ -212,7 +214,8 @@ export default function ReviewView() {
         }
       >
         {loading && !data ? (
-          <div className="h-60 animate-pulse bg-surface-2/50" />
+          // U-39: giữ tiêu đề cột, các dòng là khung chờ có vệt sáng chạy qua
+          <PostTable columns={columns} rows={[]} rowKey={(r) => r.id} loadingRows={5} />
         ) : error ? (
           <EmptyState
             icon="alert-circle"

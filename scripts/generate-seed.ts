@@ -86,13 +86,15 @@ class Table {
 const FACULTY_BY_NAME: Record<string, { code: string; major?: string }> = {
   'Khoa học Máy tính': { code: 'CS' },
   'Kỹ thuật Phần mềm': { code: 'SE' },
+  'Công nghệ Phần mềm': { code: 'SE' }, // tên chính thức (dữ liệu mẫu, trang chủ); database còn tên cũ ở trên
   'Hệ thống Thông tin': { code: 'IS' },
   'Mạng máy tính & Truyền thông': { code: 'NC' },
   'An toàn Thông tin': { code: 'NC', major: 'An toàn Thông tin' },
   'Kỹ thuật Máy tính': { code: 'FCE' },
   'Công nghệ Thông tin': { code: 'FIT' },
+  'Khoa học và Kỹ thuật Thông tin': { code: 'FIT' }, // tên chính thức; database còn "Công nghệ Thông tin"
 }
-const FACULTY_CODE_ALIAS: Record<string, string> = { CE: 'FCE' }
+const FACULTY_CODE_ALIAS: Record<string, string> = { CE: 'FCE', ISE: 'FIT' }
 const FACULTY_CODES = ['CS', 'SE', 'IS', 'NC', 'FCE', 'FIT', 'TL']
 
 const POST_REJECTION: Record<string, string> = {

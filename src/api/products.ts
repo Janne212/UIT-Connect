@@ -1,10 +1,13 @@
-import type { Product, ProductKind } from '@/types'
+import type { Product, ProductKind, Session } from '@/types'
 import { matches } from '@/lib/format'
 import { delay, evict, newId, prime, read, todayISO, write } from './mock/db'
 import { BACKEND } from './backend/config'
 import { act, call, refresh, remember } from './backend/client'
 import { attachToPost } from './backend/upload'
 import { storeMockFiles } from './mock/files'
+import { readSessionCookie } from '@/lib/session'
+import { facultyCodeOf } from '@/constants/options'
+import { isParticipant } from './connections'
 import {
   createProductAction,
   deletePostAction,
@@ -76,6 +79,23 @@ export async function getProduct(id: string) {
     return res.product
   }
   return delay(read().products.find((p) => p.id === id) ?? null)
+}
+
+/**
+ * U-38: ai xem được trang chi tiết sản phẩm, giống policy post_read của database: bài công khai, giảng viên,
+ * tác giả và mọi thành viên của nhóm sở hữu (trước chỉ tác giả: thành viên khác bấm từ trang nhóm bị báo
+ * "Không tìm thấy"), các bên của một kết nối tới sản phẩm. Chế độ BACKEND: server đã lọc theo RLS.
+ */
+export function canViewProduct(p: Product, session: Session | null) {
+  if (BACKEND || p.status === 'approved') return true
+  if (!session) return false
+  if (session.role === 'lecturer') return true
+  if (session.role === 'student') {
+    if (p.authorIds.includes(session.userId)) return true
+    const group = p.groupId ? read().groups.find((g) => g.id === p.groupId) : undefined
+    if (group?.members.some((m) => m.studentId === session.userId)) return true
+  }
+  return read().connections.some((c) => c.productId === p.id && isParticipant(c, session))
 }
 
 export async function listProductsByGroup(groupId: string, publicOnly = true) {
@@ -172,9 +192,11 @@ export async function createProduct(input: ProductInput) {
   // U-22: lưu nội dung tệp đính kèm vào IndexedDB, bài chỉ giữ id + tên tệp
   const attachments = await storeMockFiles(input.attachments)
   write((db) => {
+    // nhãn khoa của sản phẩm theo khoa của người đăng (trước luôn là "CS")
+    const poster = db.students.find((s) => s.id === readSessionCookie()?.userId)
     db.products.unshift({
       id,
-      faculty: 'CS',
+      faculty: facultyCodeOf(poster?.faculty) ?? 'CS',
       metrics: [],
       collaboration: 'Hợp tác phát triển',
       timeline: '',

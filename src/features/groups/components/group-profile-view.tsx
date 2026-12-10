@@ -14,7 +14,8 @@ import { listProductsByGroup } from '@/api/products'
 import { getStudentSync } from '@/api/users'
 import { useApi } from '@/hooks/use-api'
 import { paginate } from '@/lib/format'
-import DetailSkeleton from '@/features/marketplace/components/detail-skeleton'
+import ProfileSkeleton from '@/features/profiles/components/profile-skeleton'
+import CardGridSkeleton from '@/features/marketplace/components/card-grid-skeleton'
 import ProductCardItem from '@/features/marketplace/components/product-card-item'
 
 const MEMBERS_PER_PAGE = 4
@@ -27,7 +28,8 @@ export default function GroupProfileView({ id }: { id: string }) {
   const [memberPage, setMemberPage] = useState(1)
   const [productPage, setProductPage] = useState(1)
 
-  if (loading && group === undefined) return <DetailSkeleton />
+  // U-39: khung chờ đúng bố cục trang hồ sơ nhóm
+  if (loading && group === undefined) return <ProfileSkeleton kind="group" />
   // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
   if (error && group === undefined) {
     return (
@@ -84,7 +86,7 @@ export default function GroupProfileView({ id }: { id: string }) {
       </section>
       <ContentCardGrid
         title={`Các sản phẩm của ${short}`}
-        aside={`${prods.total} sản phẩm`}
+        aside={products.data ? `${prods.total} sản phẩm` : undefined}
         footer={
           prods.total > 0 && (
             <Pagination
@@ -98,7 +100,15 @@ export default function GroupProfileView({ id }: { id: string }) {
           )
         }
       >
-        {prods.total === 0 ? (
+        {products.loading && !products.data ? (
+          // U-39: đang tải: khung chờ thẻ sản phẩm (trước hiện "Chưa có sản phẩm nào" trong lúc chờ)
+          <div className="col-span-full">
+            <CardGridSkeleton count={3} />
+          </div>
+        ) : products.error && !products.data ? (
+          // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện như danh sách rỗng
+          <LoadError className="col-span-full" onRetry={products.reload} retrying={products.loading} />
+        ) : prods.total === 0 ? (
           <div className="col-span-full">
             <EmptyState
               variant="card"

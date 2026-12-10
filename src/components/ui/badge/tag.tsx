@@ -8,7 +8,7 @@ export type TagSize = 'sm' | 'md'
 
 export interface TagProps {
   children: ReactNode
-  /** default: nền xám | active: xanh nhạt (đang chọn) | outline: viền, chữ nhạt (ví dụ "+2 tags") */
+  /** default: nền xám | active: xanh nhạt (đang chọn) | outline: viền, chữ nhạt (ví dụ "+2") */
   variant?: TagVariant
   /** sm = 24px (trên card), md = 28px (bộ lọc) */
   size?: TagSize
@@ -38,7 +38,7 @@ export default function Tag({
   size = 'sm',
   onClick,
   onRemove,
-  removeLabel = 'Xoá',
+  removeLabel = 'Xóa',
   className = '',
 }: TagProps) {
   const base = [

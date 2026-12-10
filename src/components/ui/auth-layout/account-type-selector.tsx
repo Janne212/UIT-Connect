@@ -5,16 +5,25 @@ import Icon from '../icon/icon'
 
 export type AccountType = 'student' | 'company'
 
-/** Công tắc "Sinh viên / Doanh nghiệp" trên màn Đăng ký (mỗi lựa chọn là một route riêng) */
-export default function AccountTypeSelector({ value }: { value: AccountType }) {
+/**
+ * Công tắc "Sinh viên / Doanh nghiệp" trên màn Đăng ký (mỗi lựa chọn là một route riêng).
+ * U-42: `next` (trang quay lại sau khi đăng ký) được giữ khi đổi loại tài khoản.
+ */
+export default function AccountTypeSelector({ value, next }: { value: AccountType; next?: string | null }) {
+  const query = next ? `?next=${encodeURIComponent(next)}` : ''
   const items = [
     {
       key: 'student' as const,
       label: 'Sinh viên',
       icon: 'graduation-cap' as const,
-      href: '/register/student',
+      href: `/register/student${query}`,
     },
-    { key: 'company' as const, label: 'Doanh nghiệp', icon: 'building' as const, href: '/register/company' },
+    {
+      key: 'company' as const,
+      label: 'Doanh nghiệp',
+      icon: 'building' as const,
+      href: `/register/company${query}`,
+    },
   ]
   return (
     <div

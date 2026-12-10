@@ -159,7 +159,7 @@ export const TERMS: DocSection[] = [
     ],
   },
   {
-    id: 'noi-dung',
+    id: 'noi-dung-ban-quyen', // trước là "noi-dung": trùng id của khung nội dung chính (link "Bỏ qua tới nội dung chính")
     nav: 'Nội dung và bản quyền',
     title: '04. Nội dung và sở hữu trí tuệ',
     blocks: [
@@ -262,10 +262,10 @@ export const STUDENT_GUIDE: DocSection[] = [
     nav: 'Bắt đầu & Hoàn thiện hồ sơ',
     title: '01. Bắt đầu & Hoàn thiện hồ sơ',
     blocks: [
-      'Hồ sơ năng lực là bản Resume công nghệ được chứng thực bởi Trường Đại học Công nghệ Thông tin. Hồ sơ càng đầy đủ, bạn càng dễ được doanh nghiệp và các nhóm khác chú ý. Để truy cập Hồ sơ sinh viên, chọn chỉnh sửa thông tin.',
+      'Hồ sơ năng lực giới thiệu bạn với doanh nghiệp: kỹ năng, thành tích, kinh nghiệm và các sản phẩm đã đăng. Hồ sơ càng đầy đủ, bạn càng dễ được doanh nghiệp và các nhóm khác chú ý.',
       {
         steps: [
-          ['Mở trang Thông tin tài khoản', 'Vào Hồ sơ sinh viên, chọn Chỉnh sửa hồ sơ.'],
+          ['Mở trang Chỉnh sửa hồ sơ', 'Vào Hồ sơ sinh viên, chọn Chỉnh sửa hồ sơ.'],
           [
             'Cập nhật ảnh đại diện và thông tin cơ bản',
             'Bấm biểu tượng bút chì để đổi ảnh. Nhập Họ và tên, Mô tả ngắn, Email, Số điện thoại.',
@@ -301,9 +301,10 @@ export const STUDENT_GUIDE: DocSection[] = [
             'Vào trang Sản phẩm sinh viên hoặc Hồ sơ sinh viên, chọn nút Thêm sản phẩm mới.',
           ],
           ['Chọn loại nội dung', 'Chọn một trong ba loại: Dự án / Đồ án (Project), Sản phẩm hoàn thiện (Product) hoặc Bài báo khoa học (Paper).'],
+          ['Tải tệp đính kèm', 'Kéo thả hoặc chọn tệp JPG, PNG, PDF (tối đa 10 MB mỗi tệp).'],
           [
-            'Tải tệp đính kèm',
-            'Kéo thả hoặc chọn tệp JPG, PNG, PDF (tối đa 10MB mỗi tệp). Hệ thống sẽ tự động điền thông tin chung từ tệp. Xem lại Tiêu đề, Mô tả và Mô tả tóm tắt do hệ thống sinh ra, chỉnh sửa nếu cần.',
+            'Điền thông tin chung',
+            'Nhập Tiêu đề, Mô tả sản phẩm và Kết quả nổi bật. Khi bạn nhập xong mô tả, trợ lý UCAI tự viết Mô tả tóm tắt; xem lại và chỉnh sửa nếu cần.',
           ],
           [
             'Điền phân loại',
@@ -324,7 +325,7 @@ export const STUDENT_GUIDE: DocSection[] = [
   },
   {
     id: 'ung-tuyen',
-    nav: 'Ứng tuyển bài toán',
+    nav: 'Tạo kết nối',
     title: '03. Tạo kết nối',
     blocks: [
       'Kết nối là cách sinh viên và doanh nghiệp tìm đến nhau thông qua các bài toán thực tế được đăng trên UIT Connect.',
@@ -332,16 +333,16 @@ export const STUDENT_GUIDE: DocSection[] = [
         steps: [
           [
             'Duyệt danh sách bài toán',
-            'Vào trang Bài toán doanh nghiệp, tìm theo tên bài toán hoặc tên doanh nghiệp, lọc theo công nghệ, lĩnh vực hoặc thời hạn.',
+            'Vào trang Bài toán doanh nghiệp, tìm theo tên bài toán hoặc tên doanh nghiệp, lọc theo lĩnh vực, kỹ năng hoặc trạng thái (đang mở, đã kết nối, đã hết hạn).',
           ],
           ['Đọc kỹ thông tin bài toán', 'Xem mô tả, yêu cầu, quyền lợi và thời gian thực hiện.'],
           [
-            'Ứng tuyển',
+            'Gửi yêu cầu kết nối',
             'Bấm Tạo kết nối bài toán, chọn kết nối cá nhân hoặc theo nhóm (Trưởng nhóm đại diện nhóm).',
           ],
           [
             'Theo dõi kết quả',
-            'Xem trạng thái ứng tuyển và phản hồi từ doanh nghiệp trong Tiến trình kết nối và mục Thông báo.',
+            'Xem trạng thái yêu cầu và phản hồi từ doanh nghiệp trong Tiến trình kết nối và mục Thông báo.',
           ],
         ],
       },
@@ -405,13 +406,10 @@ export const COMPANY_GUIDE: DocSection[] = [
             'Mở form đăng tải',
             'Vào trang Bài toán doanh nghiệp hoặc Hồ sơ doanh nghiệp, chọn nút Thêm bài toán mới.',
           ],
+          ['Tải tệp đính kèm', 'Kéo thả hoặc chọn tệp JPG, PNG, PDF (tối đa 10 MB mỗi tệp).'],
           [
-            'Tải tệp đính kèm',
-            'Kéo thả hoặc chọn tệp JPG, PNG, PDF (tối đa 10MB mỗi tệp). Hệ thống sẽ tự động điền thông tin chung từ tệp.',
-          ],
-          [
-            'Kiểm tra thông tin chung',
-            'Xem lại Tiêu đề, Mô tả yêu cầu và Mô tả tóm tắt do hệ thống sinh ra, chỉnh sửa nếu cần.',
+            'Điền thông tin chung',
+            'Nhập Tiêu đề bài toán và Mô tả yêu cầu bài toán. Khi bạn nhập xong mô tả, trợ lý UCAI tự viết Mô tả tóm tắt; xem lại và chỉnh sửa nếu cần.',
           ],
           [
             'Điền phân loại và yêu cầu',
@@ -436,7 +434,7 @@ export const COMPANY_GUIDE: DocSection[] = [
         steps: [
           [
             'Duyệt danh sách sản phẩm',
-            'Vào trang Sản phẩm sinh viên, tìm theo tên sản phẩm, tên nhóm hoặc tên sinh viên, lọc theo công nghệ, lĩnh vực hoặc loại nội dung.',
+            'Vào trang Sản phẩm sinh viên, tìm theo tên sản phẩm, tên nhóm hoặc tên sinh viên, lọc theo lĩnh vực, kỹ năng hoặc phân loại (dự án, sản phẩm, bài báo).',
           ],
           [
             'Đọc kỹ thông tin sản phẩm',
@@ -474,7 +472,7 @@ const FAQ_COMMON: Faq[] = [
   {
     question: 'Bài đăng của sinh viên mất bao lâu để được kiểm duyệt?',
     answer:
-      'Giảng viên thường duyệt bài trong vòng 48 giờ làm việc. Bài bị từ chối sẽ kèm lý do để bạn chỉnh sửa và gửi lại.',
+      'Giảng viên duyệt bài trong tối đa 7 ngày. Bài bị từ chối sẽ kèm lý do để bạn chỉnh sửa và gửi lại.',
   },
   {
     question: 'Làm thế nào nếu gặp khó khăn trong quá trình trao đổi với doanh nghiệp?',
@@ -487,7 +485,7 @@ export const STUDENT_FAQ: Faq[] = [
   {
     question: 'Sinh viên có thể tham gia nhiều bài toán/đề tài cùng lúc không?',
     answer:
-      'Sinh viên có thể nộp đề xuất giải pháp cho tối đa 2 bài toán cùng lúc, nhưng chỉ được xác nhận chính thức tham gia thực hiện 1 đề tài tại một thời điểm để đảm bảo tiến độ và chất lượng cam kết với doanh nghiệp.',
+      'Sinh viên có thể gửi đề xuất cho nhiều bài toán (mỗi bài toán một yêu cầu đang chờ), nhưng mỗi lúc chỉ thực hiện 1 kết nối để đảm bảo tiến độ và chất lượng cam kết với doanh nghiệp.',
   },
   ...FAQ_COMMON,
 ]
@@ -496,7 +494,7 @@ export const COMPANY_FAQ: Faq[] = [
   {
     question: 'Doanh nghiệp có thể kết nối với nhiều sinh viên / nhóm sinh viên cùng lúc không?',
     answer:
-      'Có. Doanh nghiệp có thể nhận nhiều đề xuất cho cùng một bài toán và chấp nhận nhiều nhóm. Mỗi kết nối có tiến trình và đánh giá riêng.',
+      'Có. Một bài toán nhận được nhiều đề xuất nhưng mỗi lúc chỉ có một kết nối đang thực hiện; doanh nghiệp làm việc với nhiều nhóm cùng lúc qua các bài toán hoặc sản phẩm khác nhau. Mỗi kết nối có tiến trình và đánh giá riêng.',
   },
   ...FAQ_COMMON,
 ]

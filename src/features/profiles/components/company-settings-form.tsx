@@ -12,6 +12,7 @@ import PageSectionHeader from '@/components/ui/pagehero/section'
 import ProfileSidebarCard from '@/components/ui/card/profile-sidebar'
 import { useToast } from '@/components/ui/toast/toast'
 import { getCompanySync, updateCompany } from '@/api/users'
+import type { ApiError } from '@/api/errors'
 import { useAction, useDbVersion } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, isPhone, isUrl, type Errors } from '@/lib/validate'
@@ -31,6 +32,10 @@ export default function CompanySettingsForm() {
   const version = useDbVersion()
   const [form, setForm] = useState<Company | null>(null)
   const [errors, setErrors] = useState<Errors<Field>>({})
+  // U-45: chữ của ô Giới thiệu giữ nguyên như người dùng gõ (trước: mỗi phím gõ cắt mất dấu cách / xuống dòng ở cuối)
+  const [aboutText, setAboutText] = useState<string | null>(null)
+  // U-45: định hướng đang gõ dở (chưa bấm "Thêm") vẫn được lưu, như "Kinh nghiệm" của hồ sơ sinh viên
+  const [directionDraft, setDirectionDraft] = useState({ label: '', title: '', description: '' })
   const save = useAction(updateCompany)
 
   useEffect(() => {
@@ -39,7 +44,14 @@ export default function CompanySettingsForm() {
   }, [session.userId, version])
 
   if (!form) return null
-  const set = <K extends keyof Company>(k: K, v: Company[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
+  const set = <K extends keyof Company>(k: K, v: Company[K]) => {
+    save.setError(null)
+    setForm((f) => (f ? { ...f, [k]: v } : f))
+  }
+  // U-45: lỗi từ server (trước: lưu lỗi thì không báo gì)
+  const apiError = save.error as ApiError | null
+  const err = (f: Field) => errors[f] ?? (apiError?.field === f ? apiError.message : undefined)
+  const apiFieldShown = !!apiError?.field && (['name', 'email', 'phone', 'website'] as string[]).includes(apiError.field)
   const setRep = (k: keyof Company['representative'], v: string) =>
     set('representative', { ...form.representative, [k]: v })
 
@@ -53,10 +65,19 @@ export default function CompanySettingsForm() {
     }
     setErrors(next)
     if (hasErrors(next)) return
+    const about = (aboutText ?? form.about.join('\n\n'))
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+    const d = directionDraft
+    const directions = d.title.trim()
+      ? [...form.directions, { label: d.label.trim(), title: d.title.trim(), description: d.description.trim() }]
+      : form.directions
     const res = await save.run(session.userId, {
       ...form,
+      about,
       capabilities: form.capabilities.filter((c) => c.label.trim() || c.items.length),
-      directions: form.directions.filter((d) => d.title.trim()),
+      directions: directions.filter((d) => d.title.trim()),
     })
     if (res) {
       toast.show('Đã lưu thông tin doanh nghiệp.')
@@ -119,6 +140,11 @@ export default function CompanySettingsForm() {
             title="Thông tin doanh nghiệp"
             footer={
               <>
+                {apiError && (
+                  <p role="alert" className="mr-auto self-center text-caption text-danger">
+                    {apiFieldShown ? 'Vui lòng kiểm tra lại các ô báo lỗi.' : apiError.message}
+                  </p>
+                )}
                 <Button variant="secondary" onClick={() => router.back()}>
                   Hủy
                 </Button>
@@ -128,13 +154,13 @@ export default function CompanySettingsForm() {
               </>
             }
           >
-            <FormField label="Tên doanh nghiệp" htmlFor="legalName" error={errors.name}>
+            <FormField label="Tên doanh nghiệp" htmlFor="legalName" error={err('name')}>
               <TextInput
                 id="legalName"
                 inputSize="sm"
                 value={form.legalName}
                 onChange={(e) => set('legalName', e.target.value)}
-                invalid={!!errors.name}
+                invalid={!!err('name')}
               />
             </FormField>
             <FormField label="Tên hiển thị / Mô tả ngắn" htmlFor="tagline">
@@ -146,34 +172,34 @@ export default function CompanySettingsForm() {
               />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Email" htmlFor="email" error={errors.email}>
+              <FormField label="Email" htmlFor="email" error={err('email')}>
                 <TextInput
                   id="email"
                   inputSize="sm"
                   value={form.email}
                   onChange={(e) => set('email', e.target.value)}
-                  invalid={!!errors.email}
+                  invalid={!!err('email')}
                   placeholder="Email doanh nghiệp"
                 />
               </FormField>
-              <FormField label="Số điện thoại" htmlFor="phone" error={errors.phone}>
+              <FormField label="Số điện thoại" htmlFor="phone" error={err('phone')}>
                 <TextInput
                   id="phone"
                   inputSize="sm"
                   value={form.phone}
                   onChange={(e) => set('phone', e.target.value)}
-                  invalid={!!errors.phone}
+                  invalid={!!err('phone')}
                   placeholder="Số điện thoại"
                 />
               </FormField>
             </div>
-            <FormField label="Website" htmlFor="website" error={errors.website}>
+            <FormField label="Website" htmlFor="website" error={err('website')}>
               <TextInput
                 id="website"
                 inputSize="sm"
                 value={form.website}
                 onChange={(e) => set('website', e.target.value)}
-                invalid={!!errors.website}
+                invalid={!!err('website')}
                 placeholder="Website"
               />
             </FormField>
@@ -181,20 +207,20 @@ export default function CompanySettingsForm() {
               <Textarea
                 id="about"
                 rows={8}
-                value={form.about.join('\n\n')}
-                onChange={(e) =>
-                  set(
-                    'about',
-                    e.target.value
-                      .split(/\n{2,}/)
-                      .map((p) => p.trim())
-                      .filter(Boolean),
-                  )
-                }
+                value={aboutText ?? form.about.join('\n\n')}
+                onChange={(e) => {
+                  save.setError(null)
+                  setAboutText(e.target.value)
+                }}
               />
             </FormField>
             <CapabilitiesEditor value={form.capabilities} onChange={(v) => set('capabilities', v)} />
-            <DirectionsEditor value={form.directions} onChange={(v) => set('directions', v)} />
+            <DirectionsEditor
+              value={form.directions}
+              onChange={(v) => set('directions', v)}
+              draft={directionDraft}
+              onDraftChange={setDirectionDraft}
+            />
           </SettingsCard>
         </SettingsLayout>
       </form>

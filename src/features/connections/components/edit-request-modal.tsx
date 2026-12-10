@@ -22,6 +22,8 @@ export default function EditRequestModal({
   onSubmit: (v: { context: string; proposal: string; resourcesText: string }) => void
 }) {
   const [v, setV] = useState({ context: '', proposal: '', resourcesText: '' })
+  // U-45: chỉ nạp nội dung lúc mở popup. Trước phụ thuộc cả `connection`: dữ liệu được tải lại (chế độ Supabase, tab khác
+  // ghi dữ liệu mẫu) là object mới nên chữ đang sửa bị ghi đè
   useEffect(() => {
     if (open)
       setV({
@@ -29,7 +31,8 @@ export default function EditRequestModal({
         proposal: connection.proposal,
         resourcesText: connection.resources.join('\n'),
       })
-  }, [open, connection])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open])
 
   return (
     <Modal

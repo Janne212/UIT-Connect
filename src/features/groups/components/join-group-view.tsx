@@ -3,6 +3,7 @@
 import { useRouter, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LinkButton from '@/components/ui/button/link-button'
 import PageContainer from '@/components/shared/page-container/page-container'
 import { joinGroupByCode } from '@/api/groups'
 import { useRequiredSession } from '@/hooks/use-session'
@@ -26,9 +27,17 @@ export default function JoinGroupView() {
   return (
     <PageContainer className="flex flex-col gap-6">
       {error ? (
-        <EmptyState variant="card" icon="search" title="Không tham gia được nhóm" description={error} />
+        // trước không có nút nào, người dùng bị kẹt ở trang này
+        <EmptyState
+          variant="card"
+          headingAs="h1"
+          icon="search"
+          title="Không tham gia được nhóm"
+          description={error}
+          action={<LinkButton href="/groups">Về trang Nhóm</LinkButton>}
+        />
       ) : (
-        <p className="text-body text-text-3">Đang vào nhóm…</p>
+        <h1 className="text-body font-normal text-text-3">Đang vào nhóm…</h1>
       )}
     </PageContainer>
   )

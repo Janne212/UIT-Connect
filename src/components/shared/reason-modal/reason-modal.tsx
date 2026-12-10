@@ -25,6 +25,8 @@ export interface ReasonModalProps {
   /** Điều kiện thêm để được gửi (ví dụ đã đính kèm tệp) */
   extraValid?: boolean
   pending?: boolean
+  /** U-45: giá trị điền sẵn khi mở (quay lại từ bước xác nhận thì giữ lý do, ghi chú đã nhập) */
+  initial?: { reason: string; note: string } | null
   onSubmit: (reason: string, note: string) => void
 }
 
@@ -46,6 +48,7 @@ export default function ReasonModal({
   extra,
   extraValid = true,
   pending = false,
+  initial = null,
   onSubmit,
 }: ReasonModalProps) {
   const [reason, setReason] = useState('')
@@ -54,10 +57,12 @@ export default function ReasonModal({
 
   useEffect(() => {
     if (open) {
-      setReason('')
-      setNote('')
+      setReason(initial?.reason ?? '')
+      setNote(initial?.note ?? '')
       setTouched(false)
     }
+    // chỉ điền lại lúc mở, không ghi đè khi người dùng đang nhập
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
   const valid = !!reason && note.trim().length > 0 && extraValid

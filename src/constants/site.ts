@@ -3,7 +3,7 @@ import type { FooterColumn, FooterContactItem, FooterSocial } from '@/components
 export const SITE = {
   name: 'UIT Connect',
   description:
-    'Nền tảng kết nối trực tiếp bài toán chuyển đổi số từ Doanh nghiệp đến nguồn nhân lực trẻ xuất sắc thuộc Trường Đại học Công nghệ Thông tin – ĐHQG-HCM.',
+    'Nền tảng kết nối trực tiếp bài toán chuyển đổi số từ doanh nghiệp đến nguồn nhân lực trẻ xuất sắc thuộc Trường Đại học Công nghệ Thông tin – ĐHQG-HCM.',
   supportEmail: 'connect@uit.edu.vn',
   copyright: '© 2026 UIT Connect. Mọi quyền được bảo lưu.',
 }
@@ -14,7 +14,8 @@ export const FOOTER_COLUMNS: FooterColumn[][] = [
       title: 'Về chúng tôi',
       links: [
         { label: 'Trang chủ', href: '/' },
-        { label: 'Tin tức & Sự kiện', href: '/#tin-tuc' },
+        // trước là "Tin tức & Sự kiện" trỏ tới khối đối tác (trang không có mục tin tức)
+        { label: 'Cách hoạt động', href: '/#cach-hoat-dong' },
         { label: 'Chính sách quyền riêng tư', href: '/privacy' },
         { label: 'Điều khoản dịch vụ', href: '/terms' },
       ],
@@ -24,15 +25,15 @@ export const FOOTER_COLUMNS: FooterColumn[][] = [
     {
       title: 'Truy cập nhanh',
       links: [
-        { label: 'Bài toán Doanh nghiệp', href: '/problems' },
-        { label: 'Sản phẩm Sinh viên', href: '/products' },
+        { label: 'Bài toán doanh nghiệp', href: '/problems' },
+        { label: 'Sản phẩm sinh viên', href: '/products' },
       ],
     },
     {
       title: 'Hỗ trợ',
       links: [
-        { label: 'Hướng dẫn Doanh nghiệp', href: '/guides/company' },
-        { label: 'Hướng dẫn Sinh viên', href: '/guides/student' },
+        { label: 'Hướng dẫn doanh nghiệp', href: '/guides/company' },
+        { label: 'Hướng dẫn sinh viên', href: '/guides/student' },
       ],
     },
   ],
@@ -41,7 +42,8 @@ export const FOOTER_COLUMNS: FooterColumn[][] = [
 export const FOOTER_CONTACTS: FooterContactItem[] = [
   { icon: 'map-pin', text: 'Khu đô thị ĐHQG-HCM, Khu phố 9, Phường Linh Xuân, Thành phố Hồ Chí Minh' },
   { icon: 'phone', text: '(028) 372 52002', href: 'tel:02837252002' },
-  { icon: 'printer', text: '(028) 372 52002' },
+  // số fax theo trang Liên hệ của trường (trước ghi trùng số điện thoại)
+  { icon: 'printer', text: '(028) 372 52148' },
   { icon: 'mail', text: 'connect@uit.edu.vn', href: 'mailto:connect@uit.edu.vn' },
 ]
 

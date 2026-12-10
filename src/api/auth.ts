@@ -4,6 +4,7 @@ import { readSessionCookie } from '@/lib/session'
 import { delay, newId, read, write } from './mock/db'
 import { ApiError } from './errors'
 import { BACKEND } from './backend/config'
+import { FACULTY_DB_NAME } from '@/constants/options'
 import { act, call } from './backend/client'
 import { registerAction, requestPasswordResetAction, signInAction, signOutAction } from '@/server/bridge/actions'
 
@@ -46,7 +47,9 @@ export interface RegisterStudentInput {
  * confirm = project bật xác nhận email: chưa có phiên, phải mở email xác nhận rồi mới đăng nhập.
  */
 export async function registerStudentAccount(input: RegisterStudentInput) {
-  return act(registerAction({ role: 'student', ...input }), { refresh: false })
+  // database còn tên cũ ở hai khoa: đổi sang tên đó để lớp nối tra được mã khoa
+  const faculty = FACULTY_DB_NAME[input.faculty] ?? input.faculty
+  return act(registerAction({ role: 'student', ...input, faculty }), { refresh: false })
 }
 
 export async function registerCompanyAccount(input: RegisterCompanyInput) {

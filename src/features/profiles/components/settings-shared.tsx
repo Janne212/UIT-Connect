@@ -51,7 +51,7 @@ export function AvatarPicker({
           const file = e.target.files?.[0]
           e.target.value = ''
           if (!file) return
-          if (file.size > 1024 * 1024) return onError('Ảnh đại diện tối đa 1MB.')
+          if (file.size > 1024 * 1024) return onError('Ảnh đại diện tối đa 1 MB.')
           const reader = new FileReader()
           reader.onload = () => onChange(String(reader.result))
           reader.readAsDataURL(file)

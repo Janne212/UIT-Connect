@@ -9,6 +9,8 @@ export interface RadioCardProps {
   onChange: (value: string) => void
   title: ReactNode
   description?: ReactNode
+  /** U-45: không chọn được (cả chuột lẫn bàn phím) */
+  disabled?: boolean
   className?: string
 }
 
@@ -23,21 +25,23 @@ export default function RadioCard({
   onChange,
   title,
   description,
+  disabled = false,
   className = '',
 }: RadioCardProps) {
   // Một màu duy nhất cho ô đang chọn (giống mục đang chọn trong dropdown)
   const active = 'border-brand bg-brand-softer'
   return (
     <label
-      className={`flex cursor-pointer items-start gap-2.5 rounded-control border px-3.5 py-2.5 transition-colors ${
-        checked ? active : 'border-line bg-white hover:border-line-strong'
-      } ${className}`}
+      className={`flex items-start gap-2.5 rounded-control border px-3.5 py-2.5 transition-colors ${
+        disabled ? 'cursor-not-allowed opacity-55' : 'cursor-pointer'
+      } ${checked ? active : `border-line bg-white ${disabled ? '' : 'hover:border-line-strong'}`} ${className}`}
     >
       <input
         type="radio"
         name={name}
         value={value}
         checked={checked}
+        disabled={disabled}
         onChange={() => onChange(value)}
         className="peer sr-only"
       />

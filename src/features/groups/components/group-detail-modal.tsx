@@ -1,11 +1,13 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Avatar from '@/components/ui/avatar/avatar'
 import StatusBadge from '@/components/ui/badge/status-badge'
 import Button from '@/components/ui/button/button'
 import Icon from '@/components/ui/icon/icon'
+import LoadError from '@/components/ui/empty-state/load-error'
+import Skeleton, { SkeletonRegion } from '@/components/ui/skeleton/skeleton'
 import SearchInput from '@/components/ui/input/search'
 import Menu from '@/components/ui/menu/menu'
 import Modal from '@/components/ui/modal/modal'
@@ -19,7 +21,10 @@ import {
   isLeader,
   leaveGroup,
   listAttachableProducts,
+  removeGroupMember,
   revokeGroupInvite,
+  setGroupJoinCode,
+  transferGroupLeader,
 } from '@/api/groups'
 import { searchStudents, getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
@@ -45,6 +50,14 @@ export default function GroupDetailModal({
   const [tab, setTab] = useState<Tab>('members')
   const [query, setQuery] = useState('')
   const [confirmLeave, setConfirmLeave] = useState(false)
+  // U-45: trưởng nhóm chuyển quyền / mời thành viên ra (trước giao diện không có, nên trưởng nhóm không bao giờ rời được nhóm)
+  const [memberAction, setMemberAction] = useState<{ kind: 'transfer' | 'remove'; studentId: string } | null>(null)
+  // U-45: mở nhóm khác thì về tab Thành viên, xóa ô tìm
+  useEffect(() => {
+    setTab('members')
+    setQuery('')
+    setMemberAction(null)
+  }, [groupId])
   const group = groupId ? getGroupSync(groupId) : null
   const leader = group ? isLeader(group, session.userId) : false
   const candidates = useApi(
@@ -82,6 +95,8 @@ export default function GroupDetailModal({
   // T-08: đường dẫn mời theo địa chỉ trang đang chạy (local / production)
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const inviteLink = `${origin}/groups/join?code=${group.inviteCode}`
+  const othersInGroup = group.members.length > 1
+  const actionName = memberAction ? (getStudentSync(memberAction.studentId)?.name ?? 'thành viên') : ''
 
   const changeTab = (t: string) => {
     setTab(t as Tab)
@@ -111,9 +126,20 @@ export default function GroupDetailModal({
             { key: 'profile', label: 'Xem hồ sơ nhóm', href: `/groups/${group.id}` },
             {
               key: 'leave',
-              label: 'Rời nhóm',
+              // U-45: nói rõ vì sao trưởng nhóm không rời được (trước chỉ khóa, không giải thích)
+              label:
+                leader && othersInGroup ? (
+                  <span>
+                    Rời nhóm
+                    <span className="block text-micro font-normal text-text-3">
+                      Chuyển quyền Trưởng nhóm ở tab Thành viên trước
+                    </span>
+                  </span>
+                ) : (
+                  'Rời nhóm'
+                ),
               danger: true,
-              disabled: leader && group.members.length > 1,
+              disabled: leader && othersInGroup,
               onSelect: () => setConfirmLeave(true),
             },
           ]}
@@ -139,8 +165,8 @@ export default function GroupDetailModal({
           onChange={(e) => setQuery(e.target.value)}
           placeholder={
             tab === 'products'
-              ? 'Tìm kiếm sản phẩm, bài báo hoặc dự án...'
-              : 'Tìm kiếm thành viên, email hoặc MSSV để mời...'
+              ? 'Tìm kiếm sản phẩm, bài báo hoặc dự án…'
+              : 'Tìm kiếm thành viên, email hoặc MSSV để mời…'
           }
         />
 
@@ -151,6 +177,7 @@ export default function GroupDetailModal({
                 <th className="py-3 font-medium">Thành viên</th>
                 <th className="py-3 font-medium">Vai trò</th>
                 <th className="py-3 text-right font-medium">Tham gia</th>
+                {leader && othersInGroup && <th className="w-10 py-3" aria-label="Thao tác" />}
               </tr>
             </thead>
             <tbody>
@@ -179,6 +206,28 @@ export default function GroupDetailModal({
                     <td className="py-3 pl-2 text-right text-caption whitespace-nowrap text-text-3">
                       {timeAgo(m.joinedAt)}
                     </td>
+                    {leader && othersInGroup && (
+                      <td className="py-3 pl-1 text-right">
+                        {m.role !== 'leader' && (
+                          <Menu
+                            label={`Thao tác với ${s?.name ?? 'thành viên'}`}
+                            items={[
+                              {
+                                key: 'transfer',
+                                label: 'Chuyển quyền Trưởng nhóm',
+                                onSelect: () => setMemberAction({ kind: 'transfer', studentId: m.studentId }),
+                              },
+                              {
+                                key: 'remove',
+                                label: 'Mời ra khỏi nhóm',
+                                danger: true,
+                                onSelect: () => setMemberAction({ kind: 'remove', studentId: m.studentId }),
+                              },
+                            ]}
+                          />
+                        )}
+                      </td>
+                    )}
                   </tr>
                 ))}
             </tbody>
@@ -189,7 +238,24 @@ export default function GroupDetailModal({
           <div className="mt-4 flex flex-col gap-5">
             {query.trim() && (
               <ul className="flex flex-col gap-1 rounded-control border border-line p-1.5">
-                {(candidates.data ?? []).length === 0 ? (
+                {candidates.error ? (
+                  <li>
+                    <LoadError variant="plain" onRetry={candidates.reload} retrying={candidates.loading} />
+                  </li>
+                ) : candidates.loading && !candidates.data?.length ? (
+                  // U-39: đang tìm thì hiện khung chờ; trước đây mạng chậm báo "Không tìm thấy" rồi mới ra kết quả.
+                  // Đã có kết quả của lần gõ trước thì giữ nguyên tới khi có kết quả mới (không nháy khi gõ)
+                  <li>
+                    <SkeletonRegion className="flex flex-col gap-1">
+                      {['w-1/2', 'w-2/5'].map((w) => (
+                        <span key={w} className="flex items-center gap-3 px-3 py-2">
+                          <Skeleton className="size-8 rounded-full" />
+                          <Skeleton className={`h-3 rounded-full ${w}`} />
+                        </span>
+                      ))}
+                    </SkeletonRegion>
+                  </li>
+                ) : (candidates.data ?? []).length === 0 ? (
                   <li className="px-3 py-2 text-small text-text-3">Không tìm thấy sinh viên phù hợp.</li>
                 ) : (
                   candidates.data!.map((s) => (
@@ -227,24 +293,58 @@ export default function GroupDetailModal({
             )}
             <div>
               <p className="mb-2 text-body font-semibold text-text">Liên kết</p>
-              <div className="flex items-center gap-2 rounded-control border border-line bg-surface-2 py-1.5 pr-1.5 pl-4">
-                <span className="min-w-0 flex-1 truncate text-small text-text-2">{inviteLink}</span>
-                <Button
-                  size="xs"
-                  variant="ghost"
-                  leftIcon={<Icon name="copy" size={14} />}
-                  onClick={async () => {
-                    try {
-                      await navigator.clipboard.writeText(inviteLink)
-                      toast.show('Đã sao chép liên kết mời.')
-                    } catch {
-                      toast.show('Trình duyệt không cho phép sao chép.', 'danger')
+              {/* U-45: chưa có mã (đã tắt, hoặc chế độ Supabase không cho thành viên xem mã) thì không hiện liên kết
+                  rỗng "…?code="; trưởng nhóm bật / tắt được liên kết */}
+              {group.inviteCode ? (
+                <div className="flex items-center gap-2 rounded-control border border-line bg-surface-2 py-1.5 pr-1.5 pl-4">
+                  <span className="min-w-0 flex-1 truncate text-small text-text-2">{inviteLink}</span>
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    leftIcon={<Icon name="copy" size={14} />}
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(inviteLink)
+                        toast.show('Đã sao chép liên kết mời.')
+                      } catch {
+                        toast.show('Trình duyệt không cho phép sao chép.', 'danger')
+                      }
+                    }}
+                  >
+                    Sao chép
+                  </Button>
+                  {leader && (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      disabled={busy.includes('code')}
+                      onClick={() =>
+                        perform('code', () => setGroupJoinCode(group.id, false), 'Đã tắt liên kết mời.')
+                      }
+                    >
+                      Tắt
+                    </Button>
+                  )}
+                </div>
+              ) : leader ? (
+                <div className="flex items-center justify-between gap-3 rounded-control border border-dashed border-line px-4 py-2">
+                  <span className="text-small text-text-3">Liên kết mời đang tắt.</span>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={busy.includes('code')}
+                    onClick={() =>
+                      perform('code', () => setGroupJoinCode(group.id, true), 'Đã bật liên kết mời mới.')
                     }
-                  }}
-                >
-                  Sao chép
-                </Button>
-              </div>
+                  >
+                    Bật liên kết
+                  </Button>
+                </div>
+              ) : (
+                <p className="rounded-control bg-surface px-4 py-2.5 text-small text-text-2">
+                  Liên kết mời do Trưởng nhóm chia sẻ.
+                </p>
+              )}
             </div>
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -372,6 +472,32 @@ export default function GroupDetailModal({
           )
           setConfirmLeave(false)
           if (ok) onClose()
+        }}
+      />
+      <ConfirmDialog
+        open={!!memberAction}
+        onClose={() => setMemberAction(null)}
+        title={memberAction?.kind === 'remove' ? 'Mời ra khỏi nhóm' : 'Chuyển quyền Trưởng nhóm'}
+        message={
+          memberAction?.kind === 'remove'
+            ? `${actionName} sẽ không còn là thành viên của ${group.name}.`
+            : `${actionName} sẽ là Trưởng nhóm của ${group.name}. Bạn trở thành thành viên: không còn mời thành viên, gửi đề xuất hay quản lý sản phẩm của nhóm.`
+        }
+        confirmLabel={memberAction?.kind === 'remove' ? 'Mời ra' : 'Chuyển quyền'}
+        tone={memberAction?.kind === 'remove' ? 'danger' : 'primary'}
+        loading={busy.includes('member')}
+        onConfirm={async () => {
+          if (!memberAction) return
+          const { kind, studentId } = memberAction
+          const ok = await perform(
+            'member',
+            () =>
+              kind === 'remove' ? removeGroupMember(group.id, studentId) : transferGroupLeader(group.id, studentId),
+            kind === 'remove'
+              ? `Đã mời ${actionName} ra khỏi nhóm.`
+              : `${actionName} đã là Trưởng nhóm của ${group.name}.`,
+          )
+          if (ok) setMemberAction(null)
         }}
       />
     </Modal>

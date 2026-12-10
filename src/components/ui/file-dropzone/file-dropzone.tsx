@@ -29,6 +29,20 @@ function formatSize(bytes: number) {
     : `${Math.max(1, Math.round(bytes / 1024))} KB`
 }
 
+/** U-45: tệp kéo thả không qua bộ lọc `accept` của hộp chọn tệp, nên tự lọc theo đuôi (.pdf) hoặc kiểu (image/*). */
+function acceptsFile(file: File, accept: string) {
+  const rules = accept
+    .split(',')
+    .map((r) => r.trim().toLowerCase())
+    .filter(Boolean)
+  if (!rules.length) return true
+  const name = file.name.toLowerCase()
+  const type = file.type.toLowerCase()
+  return rules.some((r) =>
+    r.startsWith('.') ? name.endsWith(r) : r.endsWith('/*') ? type.startsWith(r.slice(0, -1)) : type === r,
+  )
+}
+
 /**
  * Vùng kéo thả tệp (Figma: "Tải tệp đính kèm" - JPG, PNG, PDF, tối đa 10MB mỗi tệp).
  * Giữ kèm đối tượng File: chạy với backend thì tệp được tải lên Storage khi gửi form (src/api/backend/upload.ts).
@@ -51,6 +65,10 @@ export default function FileDropzone({
     if (!list) return
     const next: Attachment[] = []
     for (const f of Array.from(list)) {
+      if (!acceptsFile(f, accept)) {
+        onError?.(`Tệp "${f.name}" không đúng định dạng cho phép.`)
+        continue
+      }
       if (f.size > maxSizeMb * 1024 * 1024) {
         onError?.(`Tệp "${f.name}" vượt quá ${maxSizeMb}MB.`)
         continue
@@ -72,7 +90,12 @@ export default function FileDropzone({
         role="button"
         tabIndex={0}
         onClick={() => inputRef.current?.click()}
-        onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && inputRef.current?.click()}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' && e.key !== ' ') return
+          // U-45: chặn phím Space cuộn trang khi mở hộp chọn tệp
+          e.preventDefault()
+          inputRef.current?.click()
+        }}
         onDragOver={(e) => {
           e.preventDefault()
           setDragging(true)
@@ -150,7 +173,7 @@ export default function FileDropzone({
                 ))}
               <button
                 type="button"
-                aria-label={`Xoá ${f.name}`}
+                aria-label={`Xóa ${f.name}`}
                 onClick={() => onChange(value.filter((_, j) => j !== i))}
                 className="inline-flex size-8 items-center justify-center rounded-lg text-text-3 hover:bg-white hover:text-danger"
               >

@@ -1,6 +1,7 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { checkImage } from '@/lib/image'
 
 export interface PartnerLogoItemProps {
   name: string
@@ -14,6 +15,11 @@ export interface PartnerLogoItemProps {
 /** Logo doanh nghiệp đối tác trên trang chủ. Không tải được ảnh thì hiện chữ viết tắt. */
 export default function PartnerLogoItem({ name, since, initials, logoUrl, active = false }: PartnerLogoItemProps) {
   const [broken, setBroken] = useState(!logoUrl)
+  const ref = useRef<HTMLImageElement>(null)
+  // U-39: logo lỗi lúc tải trang (trước khi React gắn onError) vẫn hiện chữ viết tắt, xem checkImage
+  useEffect(() => {
+    if (ref.current) return checkImage(ref.current, undefined, () => setBroken(true))
+  }, [logoUrl])
   return (
     <figure className="flex w-[112px] shrink-0 flex-col items-center text-center">
       <span
@@ -28,6 +34,7 @@ export default function PartnerLogoItem({ name, since, initials, logoUrl, active
         ) : (
           // eslint-disable-next-line @next/next/no-img-element
           <img
+            ref={ref}
             src={logoUrl}
             alt={name}
             className="size-[56px] object-contain"

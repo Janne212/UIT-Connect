@@ -1,4 +1,4 @@
-import type { Problem } from '@/types'
+import type { Problem, Session } from '@/types'
 import { daysLeft, matches } from '@/lib/format'
 import { delay, newId, read, todayISO, write } from './mock/db'
 import { pushNotification } from './notifications'
@@ -7,6 +7,7 @@ import { act, call, refresh, remember } from './backend/client'
 import { attachToPost } from './backend/upload'
 import { storeMockFiles } from './mock/files'
 import { evict, prime } from './mock/db'
+import { isParticipant } from './connections'
 import {
   createProblemAction,
   deletePostAction,
@@ -90,6 +91,19 @@ export async function getProblem(id: string) {
     return res.problem
   }
   return delay(read().problems.find((p) => p.id === id) ?? null)
+}
+
+/**
+ * U-38: ai xem được trang chi tiết bài toán, giống policy post_read của database: bài công khai, doanh nghiệp đăng bài,
+ * giảng viên, các bên của một kết nối tới bài (bài đã ẩn / chưa duyệt vẫn mở được từ trang Kết nối, thông báo).
+ * Chế độ BACKEND: server đã lọc theo RLS, đọc được là xem được.
+ */
+export function canViewProblem(p: Problem, session: Session | null) {
+  if (BACKEND || p.status === 'approved') return true
+  if (!session) return false
+  if (session.role === 'lecturer') return true
+  if (session.role === 'company' && session.userId === p.companyId) return true
+  return read().connections.some((c) => c.problemId === p.id && isParticipant(c, session))
 }
 
 /** Bài toán của một doanh nghiệp. publicOnly = chỉ bài đã duyệt (xem hồ sơ người khác) */

@@ -31,8 +31,9 @@ import {
   withdrawConnection,
 } from '@/api/connections'
 import { read } from '@/api/mock/db'
+import { BACKEND } from '@/api/backend/config'
 import { CONNECTION_CANCEL_REASONS, CONNECTION_REJECT_REASONS, CONNECTION_STATUS } from '@/constants/options'
-import { useAction, useDbVersion } from '@/hooks/use-api'
+import { useDbVersion } from '@/hooks/use-api'
 import { formatDate } from '@/lib/format'
 import type { Attachment, Connection, Session } from '@/types'
 import CompleteConnectionModal from './complete-connection-modal'
@@ -69,20 +70,29 @@ export default function ConnectionDetailModal({
   const [cancelFiles, setCancelFiles] = useState<Attachment[]>([])
   const c = connectionId ? (read().connections.find((x) => x.id === connectionId) ?? null) : null
 
-  const accept = useAction(acceptConnection)
-  const reject = useAction(rejectConnection)
-  const withdraw = useAction(withdrawConnection)
-  const cancel = useAction(cancelConnection)
-  const complete = useAction(completeConnection)
-  const approve = useAction(approveProposal)
-  const progress = useAction(reportProgress)
-  const edit = useAction(updateConnectionRequest)
+  // D-15: chỉ báo thành công khi thao tác thành công; lỗi thì báo bằng toast (trước: gọi useAction xong luôn báo thành công,
+  // hoặc đọc .error ngay sau await là giá trị của lần vẽ trước nên lần lỗi đầu không được báo). Khóa nút đang gửi.
+  const [busy, setBusy] = useState<string | null>(null)
+  const perform = async (key: string, op: () => Promise<unknown>, success: string, tone?: 'info') => {
+    setBusy(key)
+    try {
+      await op()
+      toast.show(success, tone)
+      return true
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại', 'danger')
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
 
   useEffect(() => {
     if (!connectionId) return
     const conn = read().connections.find((x) => x.id === connectionId)
     setTab(initialTab ?? (conn?.status === 'in_progress' ? 'progress' : 'desc'))
     setDialog(null)
+    setCancelDraft(null)
     setCancelFiles([])
   }, [connectionId, initialTab])
 
@@ -110,7 +120,15 @@ export default function ConnectionDetailModal({
     menu.push({ key: 'withdraw', label: 'Rút yêu cầu', danger: true, onSelect: () => setDialog('withdraw') })
   }
   if (c.status === 'in_progress' && canAct) {
-    menu.push({ key: 'cancel', label: 'Hủy kết nối', danger: true, onSelect: () => setDialog('cancel') })
+    menu.push({
+      key: 'cancel',
+      label: 'Hủy kết nối',
+      danger: true,
+      onSelect: () => {
+        setCancelDraft(null)
+        setDialog('cancel')
+      },
+    })
   }
 
   /* ---------- Nút dưới cùng ---------- */
@@ -124,11 +142,14 @@ export default function ConnectionDetailModal({
           </Button>
           <Button
             variant="outline"
-            disabled={accept.pending}
+            disabled={busy === 'accept'}
             onClick={async () => {
-              await accept.run(c.id, session)
-              toast.show('Đã chấp nhận kết nối. Theo dõi ở tab Tiến trình.')
-              setTab('progress')
+              const ok = await perform(
+                'accept',
+                () => acceptConnection(c.id, session),
+                'Đã chấp nhận kết nối. Theo dõi ở tab Tiến trình.',
+              )
+              if (ok) setTab('progress')
             }}
           >
             Chấp nhận
@@ -263,7 +284,15 @@ export default function ConnectionDetailModal({
                     <button
                       type="button"
                       aria-label={`Tải ${c.attachment.name}`}
-                      onClick={() => toast.show('Tải tệp sẽ hoạt động khi có backend lưu trữ tệp.', 'info')}
+                      // trước báo "…khi có backend lưu trữ tệp" (chữ kỹ thuật); chế độ Supabase chưa nối tải tệp này (mục 21)
+                      onClick={() =>
+                        toast.show(
+                          BACKEND
+                            ? 'Chưa tải được tệp đề xuất tại đây, vui lòng liên hệ bên gửi để nhận tệp.'
+                            : 'Tệp này thuộc dữ liệu mẫu nên không có nội dung để tải.',
+                          'info',
+                        )
+                      }
                       className="rounded-lg p-2 text-brand hover:bg-white"
                     >
                       <Icon name="download" size={18} />
@@ -304,16 +333,26 @@ export default function ConnectionDetailModal({
               partyName={partyName}
               companySide={companySide}
               canReport={canReport}
-              onApprove={async () => {
-                await approve.run(c.id, session)
-                toast.show('Đã phê duyệt proposal. Bắt đầu giai đoạn Thực hiện.')
-              }}
+              onApprove={() =>
+                perform(
+                  'approve',
+                  () => approveProposal(c.id, session),
+                  'Đã phê duyệt proposal. Bắt đầu giai đoạn Thực hiện.',
+                )
+              }
               onRejectProposal={() => setDialog('reject-proposal')}
-              onReport={async () => {
-                await progress.run(c.id, session)
-              }}
+              // U-45: trước báo tiến độ xong không báo gì, lỗi cũng không báo
+              onReport={() =>
+                perform(
+                  'progress',
+                  () => reportProgress(c.id, session),
+                  c.progress >= 100
+                    ? 'Đã hoàn tất giai đoạn Thực hiện. Doanh nghiệp sẽ nghiệm thu và đánh giá.'
+                    : `Đã báo cáo đạt ${Math.min(100, c.progress + 25)}% tiến độ.`,
+                )
+              }
               onComplete={() => setDialog('complete')}
-              busy={approve.pending || progress.pending}
+              busy={busy === 'approve' || busy === 'progress'}
             />
           )}
         </div>
@@ -330,11 +369,15 @@ export default function ConnectionDetailModal({
         noteLabel="Mô tả cụ thể"
         requiredMessage="Phải nhập lý do thì mới từ chối được yêu cầu kết nối"
         confirmLabel="Xác nhận từ chối"
-        pending={reject.pending}
+        pending={busy === 'reject'}
         onSubmit={async (reason, note) => {
-          await reject.run(c.id, session, reason, note)
-          setDialog(null)
-          toast.show('Đã từ chối yêu cầu kết nối.', 'info')
+          const ok = await perform(
+            'reject',
+            () => rejectConnection(c.id, session, reason, note),
+            dialog === 'reject-proposal' ? 'Đã từ chối proposal.' : 'Đã từ chối yêu cầu kết nối.',
+            'info',
+          )
+          if (ok) setDialog(null)
         }}
       />
 
@@ -350,6 +393,8 @@ export default function ConnectionDetailModal({
         notePlaceholder="Nêu cụ thể để nhóm sinh viên và nhà trường rút kinh nghiệm…"
         requiredMessage="Phải nhập lý do và đính kèm biên bản thì mới hủy được kết nối"
         confirmLabel="Xác nhận hủy kết nối"
+        // U-45: quay lại từ bước xác nhận thì giữ lý do, ghi chú đã nhập (trước bị xóa trắng)
+        initial={cancelDraft}
         extraValid={cancelFiles.length > 0}
         extra={
           <FormField label="Đính kèm biên bản/thỏa thuận dừng hợp tác" required>
@@ -374,18 +419,22 @@ export default function ConnectionDetailModal({
         message="Bạn có chắc muốn hủy kết nối không?"
         cancelLabel="Không"
         confirmLabel="Có"
-        loading={cancel.pending}
+        loading={busy === 'cancel'}
         onConfirm={async () => {
           if (!cancelDraft) return
           // L-16: kèm biên bản thỏa thuận chấm dứt (chế độ BACKEND tải lên Storage trước khi hủy)
-          const ok = await cancel.run(c.id, session, cancelDraft.reason, cancelDraft.note, cancelFiles[0])
-          setDialog(null)
-          if (ok === undefined) {
-            toast.show(cancel.error?.message ?? 'Chưa hủy được kết nối.', 'danger')
-            return
+          const ok = await perform(
+            'cancel',
+            () => cancelConnection(c.id, session, cancelDraft.reason, cancelDraft.note, cancelFiles[0]),
+            'Đã hủy kết nối.',
+            'info',
+          )
+          // lỗi thì quay lại form lý do (giữ nội dung đã nhập) để thử lại
+          setDialog(ok ? null : 'cancel')
+          if (ok) {
+            setCancelDraft(null)
+            setCancelFiles([])
           }
-          setCancelFiles([])
-          toast.show('Đã hủy kết nối.', 'info')
         }}
       />
 
@@ -394,13 +443,13 @@ export default function ConnectionDetailModal({
         open={dialog === 'withdraw'}
         onClose={() => setDialog(null)}
         title="Rút yêu cầu kết nối"
-        message="Yêu cầu sẽ bị xoá và bên nhận không thể phản hồi nữa. Bạn có chắc không?"
+        message="Yêu cầu sẽ bị xóa và bên nhận không thể phản hồi nữa. Bạn có chắc không?"
         confirmLabel="Rút yêu cầu"
-        loading={withdraw.pending}
+        loading={busy === 'withdraw'}
         onConfirm={async () => {
-          await withdraw.run(c.id, session)
+          const ok = await perform('withdraw', () => withdrawConnection(c.id, session), 'Đã rút yêu cầu kết nối.', 'info')
+          if (!ok) return
           setDialog(null)
-          toast.show('Đã rút yêu cầu kết nối.', 'info')
           onClose()
         }}
       />
@@ -409,11 +458,14 @@ export default function ConnectionDetailModal({
         connection={c}
         open={dialog === 'complete'}
         onClose={() => setDialog(null)}
-        pending={complete.pending}
+        pending={busy === 'complete'}
         onSubmit={async (v) => {
-          await complete.run(c.id, session, v)
-          setDialog(null)
-          toast.show('Kết nối đã hoàn thành. Cảm ơn bạn đã đánh giá!')
+          const ok = await perform(
+            'complete',
+            () => completeConnection(c.id, session, v),
+            'Kết nối đã hoàn thành. Cảm ơn bạn đã đánh giá!',
+          )
+          if (ok) setDialog(null)
         }}
       />
 
@@ -421,11 +473,10 @@ export default function ConnectionDetailModal({
         connection={c}
         open={dialog === 'edit'}
         onClose={() => setDialog(null)}
-        pending={edit.pending}
+        pending={busy === 'edit'}
         onSubmit={async (v) => {
-          await edit.run(c.id, session, v)
-          setDialog(null)
-          toast.show('Đã cập nhật nội dung yêu cầu.')
+          const ok = await perform('edit', () => updateConnectionRequest(c.id, session, v), 'Đã cập nhật nội dung yêu cầu.')
+          if (ok) setDialog(null)
         }}
       />
     </>

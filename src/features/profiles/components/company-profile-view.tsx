@@ -12,7 +12,7 @@ import { getCompany } from '@/api/users'
 import { listProblemsByCompany } from '@/api/problems'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
-import DetailSkeleton from '@/features/marketplace/components/detail-skeleton'
+import ProfileSkeleton from './profile-skeleton'
 import PostRowList from './post-row-list'
 import ProfileTabs from './profile-tabs'
 import { LabeledTags, Paragraphs, ProfileSection, TimelineRow } from './profile-section'
@@ -32,7 +32,8 @@ export default function CompanyProfileView({
   const isOwner = session?.role === 'company' && session.userId === id
   const problems = useApi(() => listProblemsByCompany(id, !isOwner), [id, isOwner])
 
-  if (loading && company === undefined) return <DetailSkeleton />
+  // U-39: khung chờ đúng bố cục trang hồ sơ
+  if (loading && company === undefined) return <ProfileSkeleton kind="company" />
   // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
   if (error && company === undefined) {
     return (
@@ -47,7 +48,7 @@ export default function CompanyProfileView({
         <EmptyState
           variant="card"
           title="Không tìm thấy doanh nghiệp"
-          description="Hồ sơ không tồn tại hoặc đã bị xoá."
+          description="Hồ sơ không tồn tại hoặc đã bị xóa."
         />
       </PageContainer>
     )
@@ -131,6 +132,9 @@ export default function CompanyProfileView({
               itemLabel="bài toán"
               emptyTitle="Chưa có bài toán nào"
               emptyDescription="Hiện tại chưa có bài toán nào."
+              loading={problems.loading && !problems.data}
+              error={problems.data ? null : problems.error}
+              onRetry={problems.reload}
               items={(problems.data ?? []).map((p) => ({
                 id: p.id,
                 title: p.title,

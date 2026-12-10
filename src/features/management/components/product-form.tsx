@@ -6,6 +6,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { safeInternalPath } from '@/lib/utils'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
+import LinkButton from '@/components/ui/button/link-button'
+import EmptyState from '@/components/ui/empty-state/empty-state'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
 import FormField from '@/components/ui/formfield/formfield'
 import Select from '@/components/ui/input/select'
@@ -18,6 +20,7 @@ import RadioCard from '@/components/ui/radio-card/radio-card'
 import { useToast } from '@/components/ui/toast/toast'
 import { getGroupSync, listMyGroupsSync } from '@/api/groups'
 import { createProduct, getProduct, updateProduct } from '@/api/products'
+import type { ApiError } from '@/api/errors'
 import { BACKEND } from '@/api/backend/config'
 import { read } from '@/api/mock/db'
 import { FIELDS, PRODUCT_KIND_INFO, SKILLS } from '@/constants/options'
@@ -44,6 +47,10 @@ interface Values {
 }
 
 type Field = 'title' | 'description' | 'summary' | 'highlightsText' | 'fields' | 'tech' | 'link' | 'groupId'
+
+const FORM_FIELDS: Field[] = ['title', 'description', 'summary', 'highlightsText', 'fields', 'tech', 'link', 'groupId']
+/** Tên ô mà lớp nối báo lỗi (FIELD_ALIAS) -> tên ô của form này */
+const API_FIELD: Record<string, Field> = { field: 'fields', skills: 'tech' }
 
 /** Form đăng / sửa sản phẩm (Figma: 18. Form thêm sản phẩm (SV)) - Luồng 9, 12, 13, 15 */
 export default function ProductForm() {
@@ -85,6 +92,7 @@ export default function ProductForm() {
   const setSummary = useCallback((summary: string) => setV((x) => ({ ...x, summary })), [])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
   const fetchedFor = useRef<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
   // giá trị lúc mở form (bài mới: form trống; sửa bài: nội dung bài) để biết người dùng đã sửa gì chưa
   const [original, setOriginal] = useState<Values>(empty)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -106,7 +114,7 @@ export default function ProductForm() {
         .map((s) => s.trim())
         .filter(Boolean),
       field: values.fields[0],
-      tech: [...values.tech, ...values.fields.slice(1)],
+      tech: values.tech,
       groupId,
       authorIds,
       advisor: values.advisor,
@@ -126,10 +134,13 @@ export default function ProductForm() {
         // Chế độ BACKEND: bài chưa có trong bộ nhớ đệm -> tải về (xong thì effect chạy lại)
         if (BACKEND && fetchedFor.current !== editId) {
           fetchedFor.current = editId
-          void getProduct(editId)
-        }
+          getProduct(editId)
+            .then((x) => !x && setNotFound(true))
+            .catch(() => setNotFound(true))
+        } else if (version >= 1) setNotFound(true)
         return
       }
+      setNotFound(false)
       const loaded: Values = {
         kind: p.kind,
         attachments: p.attachments,
@@ -163,7 +174,15 @@ export default function ProductForm() {
   }
   const requestCancel = () => (sameValues(v, original) ? leave() : setCancelOpen(true))
 
-  const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((x) => ({ ...x, [k]: val }))
+  const set = <K extends keyof Values>(k: K, val: Values[K]) => {
+    save.setError(null)
+    setV((x) => ({ ...x, [k]: val }))
+  }
+  // U-45: lỗi từ server (trước: lưu lỗi thì nút bấm như không có tác dụng). Lỗi của một ô thì hiện dưới ô đó
+  const apiError = save.error as ApiError | null
+  const apiField = apiError?.field ? (API_FIELD[apiError.field] ?? apiError.field) : undefined
+  const err = (f: Field) => errors[f] ?? (apiField === f ? apiError?.message : undefined)
+  const apiFieldShown = !!apiField && (FORM_FIELDS as string[]).includes(apiField)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -213,6 +232,23 @@ export default function ProductForm() {
   }
 
   if (!hydrated) return null
+  // U-45: sửa bài không tìm thấy (đã xóa / không phải bài của mình): báo rõ thay vì form trống (trước: bấm lưu còn báo thành công)
+  if (editId && notFound) {
+    return (
+      <PageContainer width="narrow">
+        <EmptyState
+          variant="card"
+          title="Không tìm thấy sản phẩm"
+          description="Bài đăng không tồn tại, đã bị xóa hoặc bạn không có quyền sửa."
+          action={
+            <LinkButton href={back} size="md">
+              Về trang quản lý
+            </LinkButton>
+          }
+        />
+      </PageContainer>
+    )
+  }
 
   return (
     <PageContainer width="narrow">
@@ -260,16 +296,16 @@ export default function ProductForm() {
           title="Thông tin chung"
           note="Thông tin chung được sinh tự động từ các tệp đính kèm, cần kiểm tra lại."
         >
-          <FormField label="Tiêu đề" htmlFor="title" required error={errors.title}>
+          <FormField label="Tiêu đề" htmlFor="title" required error={err('title')}>
             <TextInput
               id="title"
               inputSize="sm"
               value={v.title}
               onChange={(e) => set('title', e.target.value)}
-              invalid={!!errors.title}
+              invalid={!!err('title')}
             />
           </FormField>
-          <FormField label="Mô tả sản phẩm" htmlFor="desc" required error={errors.description}>
+          <FormField label="Mô tả sản phẩm" htmlFor="desc" required error={err('description')}>
             <Textarea
               id="desc"
               rows={6}
@@ -278,7 +314,7 @@ export default function ProductForm() {
               onBlur={() =>
                 !v.summary.trim() && v.description.trim().length >= 20 && setUcaiTrigger((n) => n + 1)
               }
-              invalid={!!errors.description}
+              invalid={!!err('description')}
             />
           </FormField>
           <UcaiSummaryField
@@ -288,13 +324,13 @@ export default function ProductForm() {
             source={v.description}
             kind="product"
             trigger={ucaiTrigger}
-            error={errors.summary}
+            error={err('summary')}
           />
           <FormField
             label="Kết quả nổi bật"
             htmlFor="highlights"
             required
-            error={errors.highlightsText}
+            error={err('highlightsText')}
             hint="Mỗi dòng một kết quả, ví dụ: Recall@20 tăng 18% so với mô hình cơ sở."
           >
             <Textarea
@@ -302,39 +338,40 @@ export default function ProductForm() {
               rows={3}
               value={v.highlightsText}
               onChange={(e) => set('highlightsText', e.target.value)}
-              invalid={!!errors.highlightsText}
+              invalid={!!err('highlightsText')}
             />
           </FormField>
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Lĩnh vực" htmlFor="fields" required error={errors.fields}>
+            <FormField label="Lĩnh vực" htmlFor="fields" required error={err('fields')}>
               <TagInput
                 id="fields"
                 value={v.fields}
                 onChange={(x) => set('fields', x)}
                 suggestions={FIELDS}
                 placeholder="Thêm lĩnh vực…"
-                invalid={!!errors.fields}
-                max={3}
+                invalid={!!err('fields')}
+                // U-45: sản phẩm chỉ có một lĩnh vực (trước cho chọn 3, lĩnh vực thừa bị dồn sang "Công nghệ")
+                max={1}
               />
             </FormField>
-            <FormField label="Công nghệ sử dụng" htmlFor="tech" required error={errors.tech}>
+            <FormField label="Công nghệ sử dụng" htmlFor="tech" required error={err('tech')}>
               <TagInput
                 id="tech"
                 value={v.tech}
                 onChange={(x) => set('tech', x)}
                 suggestions={SKILLS}
                 placeholder="Thêm…"
-                invalid={!!errors.tech}
+                invalid={!!err('tech')}
               />
             </FormField>
-            <FormField label="Link demo / GitHub / bài báo" htmlFor="link" error={errors.link}>
+            <FormField label="Link demo / GitHub / bài báo" htmlFor="link" error={err('link')}>
               <TextInput
                 id="link"
                 inputSize="sm"
                 value={v.link}
                 onChange={(e) => set('link', e.target.value)}
                 placeholder="https://"
-                invalid={!!errors.link}
+                invalid={!!err('link')}
               />
             </FormField>
             <FormField label="Giảng viên hướng dẫn (tùy chọn)" htmlFor="advisor">
@@ -367,7 +404,7 @@ export default function ProductForm() {
                   ? 'Sản phẩm thuộc về cả nhóm: mọi thành viên đứng tên tác giả. Chỉ hiện các nhóm bạn là Trưởng nhóm.'
                   : 'Sản phẩm đứng tên riêng bạn. Muốn đăng cho nhóm, hãy chọn một nhóm bạn là Trưởng nhóm.'
             }
-            error={errors.groupId}
+            error={err('groupId')}
           >
             <Select
               id="group"
@@ -375,13 +412,18 @@ export default function ProductForm() {
               options={groupOptions}
               value={v.groupId}
               onChange={(e) => set('groupId', e.target.value)}
-              invalid={!!errors.groupId}
+              invalid={!!err('groupId')}
               disabled={!!editId}
             />
           </FormField>
         </FormSection>
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line-2 pt-5">
+          {apiError && (
+            <p role="alert" className="basis-full text-right text-caption text-danger">
+              {apiFieldShown ? 'Vui lòng kiểm tra lại các ô báo lỗi.' : apiError.message}
+            </p>
+          )}
           {!editId && (
             <p className="mr-auto text-caption text-text-3" aria-live="polite">
               {draft.note ?? 'Nội dung được tự động lưu nháp trên trình duyệt này.'}

@@ -29,7 +29,7 @@ export default function ListPanel({
   onTabChange,
   search,
   onSearchChange,
-  searchPlaceholder = 'Tìm tiêu đề, mã bài đăng hoặc người đăng...',
+  searchPlaceholder = 'Tìm tiêu đề, mã bài đăng hoặc người đăng…',
   toolbar,
   children,
   footer,

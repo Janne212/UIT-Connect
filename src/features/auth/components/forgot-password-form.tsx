@@ -71,7 +71,7 @@ export default function ForgotPasswordForm() {
       <p className="text-center text-body text-text-2">
         Chưa có tài khoản?{' '}
         <Link href="/register/student" className="font-semibold text-brand hover:underline">
-          Đăng ký ngay
+          Đăng ký
         </Link>
       </p>
     </form>

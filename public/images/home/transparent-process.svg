@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 440" font-family="Inter, Arial, sans-serif">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#312e81"/><stop offset="1" stop-color="#7c3aed"/></linearGradient>
+    <radialGradient id="r" cx="0.9" cy="0.9" r="0.7"><stop offset="0" stop-color="#ede9fe" stop-opacity="0.6"/><stop offset="1" stop-color="#ede9fe" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect width="640" height="440" fill="url(#g)"/>
+  <rect width="640" height="440" fill="url(#r)"/>
+  <g fill="none" stroke="#fff" stroke-opacity="0.12" stroke-width="2"><circle cx="600" cy="40" r="130"/><circle cx="600" cy="40" r="200"/><circle cx="30" cy="430" r="140"/></g>
+  <g transform="translate(40 50)">
+    <rect width="380" height="206" rx="16" fill="#fff" fill-opacity="0.96"/>
+    <text x="22" y="34" font-size="12" font-weight="600" fill="#6d28d9">Tiến trình kết nối</text>
+    <text x="22" y="56" font-size="15" font-weight="700" fill="#0b1b4d">Hệ thống quản lý kho thông minh</text>
+    <g transform="translate(22 82)">
+      <path d="M14 14h136M164 14h136" stroke="#c4b5fd" stroke-width="2"/>
+      <circle cx="14" cy="14" r="14" fill="#7c3aed"/><path d="M8 14l4 4 8-8" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="157" cy="14" r="14" fill="#7c3aed"/><text x="157" y="19" font-size="12" font-weight="700" fill="#fff" text-anchor="middle">2</text>
+      <circle cx="322" cy="14" r="13" fill="#fff" stroke="#c4b5fd" stroke-width="2"/><text x="322" y="19" font-size="12" font-weight="700" fill="#7c3aed" text-anchor="middle">3</text>
+      <g font-size="11" fill="#475569" text-anchor="middle"><text x="14" y="48">Đề xuất</text><text x="157" y="48">Thực hiện</text><text x="322" y="48">Kết thúc</text></g>
+    </g>
+    <rect x="22" y="160" width="336" height="10" rx="5" fill="#ede9fe"/>
+    <rect x="22" y="160" width="252" height="10" rx="5" fill="#7c3aed"/>
+    <g font-size="10" font-weight="600" fill="#6d28d9" text-anchor="middle"><text x="106" y="190">25%</text><text x="190" y="190">50%</text><text x="274" y="190">75%</text><text x="346" y="190" fill="#94a3b8">100%</text></g>
+  </g>
+  <g transform="translate(384 272)">
+    <rect width="222" height="150" rx="16" fill="#fff" fill-opacity="0.96"/>
+    <circle cx="44" cy="46" r="24" fill="#f5f3ff"/>
+    <g transform="translate(26 28) scale(1.5)" fill="none" stroke="#6d28d9" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></g>
+    <text x="22" y="96" font-size="15" font-weight="700" fill="#0b1b4d">Sở hữu trí tuệ</text>
+    <text x="22" y="116" font-size="11" fill="#64748b">Phạm vi bản quyền được thống</text>
+    <text x="22" y="132" font-size="11" fill="#64748b">nhất trước khi triển khai</text>
+  </g>
+  <g transform="translate(40 290)">
+    <rect width="250" height="60" rx="14" fill="#fff" fill-opacity="0.96"/>
+    <circle cx="30" cy="30" r="17" fill="#dcfce7"/>
+    <circle cx="30" cy="30" r="9" fill="none" stroke="#15803d" stroke-width="2"/><path d="M26 30l3 3 5-6" stroke="#15803d" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="58" y="27" font-size="13" font-weight="700" fill="#0b1b4d">Giảng viên đã duyệt</text>
+    <text x="58" y="45" font-size="11" fill="#64748b">Trước khi bài đăng công khai</text>
+  </g>
+</svg>

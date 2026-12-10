@@ -9,6 +9,8 @@ export interface EmptyStateProps {
   action?: ReactNode
   /** card: có nền trắng + bóng | plain: không viền (đặt trong panel có sẵn) */
   variant?: 'card' | 'plain'
+  /** Cấp tiêu đề: h1 khi trạng thái rỗng là nội dung chính của trang (trang 404, trang vào nhóm) */
+  headingAs?: 'h1' | 'h2'
   className?: string
 }
 
@@ -19,6 +21,7 @@ export default function EmptyState({
   icon = 'inbox',
   action,
   variant = 'plain',
+  headingAs: Heading = 'h2',
   className = '',
 }: EmptyStateProps) {
   return (
@@ -31,7 +34,7 @@ export default function EmptyState({
       <div className="mb-3 grid size-14 place-items-center rounded-card bg-brand-softer text-brand">
         <Icon name={icon} size={26} strokeWidth={1.6} />
       </div>
-      <h2 className="text-subtitle">{title}</h2>
+      <Heading className="text-subtitle">{title}</Heading>
       {description && <p className="mt-1.5 max-w-md text-body text-text-3">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </section>

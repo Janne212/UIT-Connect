@@ -96,7 +96,11 @@ function JumpBox({
       onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))}
       onBlur={close}
       onKeyDown={(e) => {
-        if (e.key === 'Escape') close()
+        // U-45: Esc chỉ đóng ô nhập trang, không đóng popup chứa phân trang
+        if (e.key === 'Escape') {
+          e.preventDefault()
+          close()
+        }
         if (e.key === 'Enter' && value !== '') {
           onJump(Number(value))
           close()

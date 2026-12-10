@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useState, type FormEvent } from 'react'
+import { useState, useSyncExternalStore, type FormEvent } from 'react'
 import AccountTypeSelector, { type AccountType } from '@/components/ui/auth-layout/account-type-selector'
 import Button from '@/components/ui/button/button'
 import Checkbox from '@/components/ui/checkbox/checkbox'
@@ -15,13 +15,20 @@ import { COHORT_OPTIONS, FACULTY_OPTIONS } from '@/constants/options'
 import { useAction } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, isPhone, isUrl, type Errors } from '@/lib/validate'
+import PostGateNotice from './post-gate-notice'
 
 type Field = 'name' | 'email' | 'faculty' | 'cohort' | 'phone' | 'website' | 'password' | 'agree'
+
+const noSubscribe = () => () => {}
+const readNext = () => new URLSearchParams(window.location.search).get('next')
 
 /** Form đăng ký (Figma: 2. Đăng ký SV, 3. Đăng ký DN) - Luồng 1 */
 export default function RegisterForm({ type }: { type: AccountType }) {
   const isStudent = type === 'student'
   const { signIn } = useSession()
+  // U-42: trang đích sau khi đăng ký (khách bấm "Tạo tài khoản" ở popup "Đăng nhập để xem chi tiết"). Đọc sau khi
+  // hydrate thay vì useSearchParams để trang đăng ký vẫn vẽ sẵn ở server (không cần bọc Suspense)
+  const nextPath = useSyncExternalStore(noSubscribe, readNext, () => null)
   const [form, setForm] = useState({
     name: '',
     email: '',
@@ -105,8 +112,8 @@ export default function RegisterForm({ type }: { type: AccountType }) {
     if (session) {
       setLeaving(true)
       // U-11: đăng ký xong vào thẳng trang chính của vai trò (SV: Bài toán doanh nghiệp, DN: Sản phẩm sinh viên),
-      // không qua trang hồ sơ / trang giới thiệu / đăng nhập nữa
-      signIn(session, { welcome: 'new' })
+      // không qua trang hồ sơ / trang giới thiệu / đăng nhập nữa. U-42: có `next` (bài đang xem) thì quay lại bài đó
+      signIn(session, { welcome: 'new', next: nextPath })
     }
   }
 
@@ -115,7 +122,10 @@ export default function RegisterForm({ type }: { type: AccountType }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <AccountTypeSelector value={type} />
+      <PostGateNotice next={nextPath}>
+        Tạo tài khoản để xem chi tiết bài đăng, xong sẽ quay lại bài này.
+      </PostGateNotice>
+      <AccountTypeSelector value={type} next={nextPath} />
       <FormField
         label={isStudent ? 'Họ và tên' : 'Tên doanh nghiệp'}
         htmlFor="name"
@@ -230,7 +240,10 @@ export default function RegisterForm({ type }: { type: AccountType }) {
       </Button>
       <p className="text-center text-body text-text-2">
         Đã có tài khoản?{' '}
-        <Link href="/login" className="font-semibold text-brand hover:underline">
+        <Link
+          href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'}
+          className="font-semibold text-brand hover:underline"
+        >
           Đăng nhập
         </Link>
       </p>

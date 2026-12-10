@@ -6,12 +6,15 @@ import { useSession } from '@/hooks/use-session'
 import { useDbVersion } from '@/hooks/use-api'
 import { listDemoAccounts } from '@/api/auth'
 import { getUserSummarySync } from '@/api/users'
-import { resetDb } from '@/api/mock/db'
+import { getDataset, resetDb, setDataset } from '@/api/mock/db'
+import { MOCK_DATASET_LABEL, type MockDataset } from '@/api/mock/datasets'
 import { ROLE_LABEL } from '@/constants/roles'
 
 /**
  * THANH ĐỔI VAI TRÒ - CHỈ HIỆN KHI CHẠY `npm run dev`.
  * Bấm để đăng nhập nhanh bằng tài khoản test, hoặc khôi phục dữ liệu mẫu.
+ * U-41: đổi bộ dữ liệu mẫu (Nhiều: nền tảng chạy lâu; Ít: vài bài, 1 kết nối hoàn thành; Mới lập: chỉ có tài khoản
+ * test) để xem trang chủ và các danh sách khi ít hay chưa có dữ liệu. Đổi bộ thì mất các thay đổi đã lưu.
  * Không xuất hiện trong bản build production.
  */
 export default function DevRoleSwitcher() {
@@ -22,6 +25,7 @@ export default function DevRoleSwitcher() {
   if (process.env.NODE_ENV === 'production') return null
 
   const accounts = listDemoAccounts()
+  const dataset = getDataset()
 
   return (
     <div className="fixed bottom-4 left-4 z-40 flex flex-col items-start font-sans">
@@ -30,6 +34,24 @@ export default function DevRoleSwitcher() {
           <p className="px-1 pb-2 text-caption font-semibold text-text-3 uppercase">
             Đổi vai trò (chỉ khi dev)
           </p>
+          <div role="group" aria-label="Bộ dữ liệu mẫu" className="mb-2 flex items-center gap-2 px-1">
+            <span className="text-caption text-text-3">Dữ liệu</span>
+            <div className="ml-auto flex rounded-pill bg-surface p-0.5">
+              {(Object.keys(MOCK_DATASET_LABEL) as MockDataset[]).map((d) => (
+                <button
+                  key={d}
+                  type="button"
+                  aria-pressed={dataset === d}
+                  onClick={() => setDataset(d)}
+                  className={`h-7 rounded-pill px-2.5 text-caption font-semibold transition-colors ${
+                    dataset === d ? 'bg-white text-brand shadow-card' : 'text-text-2 hover:text-ink'
+                  }`}
+                >
+                  {MOCK_DATASET_LABEL[d]}
+                </button>
+              ))}
+            </div>
+          </div>
           <ul className="flex flex-col gap-1">
             {accounts.map((a) => {
               const user = getUserSummarySync({ userId: a.id, role: a.role })

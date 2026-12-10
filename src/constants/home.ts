@@ -9,12 +9,38 @@ export const HERO = {
     'Cùng doanh nghiệp và cộng đồng UIT kiến tạo cơ hội hợp tác, phát triển nguồn nhân lực và lan tỏa giá trị công nghệ.',
 }
 
-export const PLATFORM_STATS = [
-  { value: '128', label: 'Bài toán doanh nghiệp sẵn sàng' },
-  { value: '340', label: 'Dự án hoàn thiện của sinh viên UIT' },
-  { value: '96', label: 'Kết nối được khởi tạo và hoàn thành' },
+/**
+ * 4 con số ở phần đầu trang. U-41: chế độ dữ liệu mẫu tính trực tiếp từ dữ liệu (src/api/home.ts); các số dưới đây
+ * chỉ dùng ở chế độ BACKEND cho tới khi có phần đọc số liệu thật (docs/TRANG-THAI.md mục 21).
+ */
+export const PLATFORM_STATS = { problems: 128, products: 340, connections: 96, faculties: 6 }
+
+/** U-41: nhãn của 4 con số, theo thứ tự hiển thị; nhãn dài gần bằng nhau để các cột xuống dòng như nhau */
+export const PLATFORM_STAT_LABELS: { key: keyof typeof PLATFORM_STATS; label: string }[] = [
+  { key: 'problems', label: 'Bài toán doanh nghiệp đang mở' },
+  { key: 'products', label: 'Sản phẩm sinh viên đã được duyệt' },
+  { key: 'connections', label: 'Kết nối đã và đang thực hiện' },
   // U-28: 6 khoa của trường (khớp mục "Năng lực theo từng khoa")
-  { value: '6', label: 'Khoa tham gia hợp tác cùng doanh nghiệp' },
+  { key: 'faculties', label: 'Khoa có sản phẩm trên nền tảng' },
+]
+
+/** U-41: nền tảng còn ít dữ liệu (dưới 10 bài đã duyệt) thì phần đầu trang nêu cam kết thay cho 4 con số */
+export const PLATFORM_PROMISES: { icon: IconName; title: string; description: string }[] = [
+  {
+    icon: 'graduation-cap',
+    title: 'Miễn phí cho sinh viên',
+    description: 'Đăng sản phẩm, gửi kết nối không mất phí',
+  },
+  {
+    icon: 'verified',
+    title: 'Giảng viên duyệt từng bài',
+    description: 'Bài đăng được kiểm tra trước khi công khai',
+  },
+  {
+    icon: 'check-circle',
+    title: 'Theo dõi tiến độ theo mốc',
+    description: 'Mỗi kết nối báo tiến độ 25, 50, 75, 100%',
+  },
 ]
 
 /**
@@ -23,6 +49,8 @@ export const PLATFORM_STATS = [
  * Chưa có file thì tự hiện chữ viết tắt.
  * U-26: rê chuột (hoặc Tab tới) một logo thì dải dừng lại và hiện khung thông tin: lĩnh vực hợp tác chính (chọn ảnh
  * minh họa), số kết nối, số dự án hoàn thành, một thành tựu tiêu biểu. Số liệu là nội dung mẫu của trang giới thiệu.
+ * U-41: chế độ dữ liệu mẫu lấy danh sách doanh nghiệp và số liệu từ dữ liệu (src/api/home.ts), chỉ dùng logo, chữ viết
+ * tắt, thành tựu ở đây theo tên doanh nghiệp; danh sách dưới đây chỉ hiện nguyên ở chế độ BACKEND.
  */
 export const PARTNERS = [
   {
@@ -116,6 +144,7 @@ export const HERO_SLIDES = [
   { src: '/images/hero/slide-5.svg', alt: 'Theo dõi tiến độ dự án theo từng mốc' },
 ]
 
+/** U-41: chỉ dùng ở chế độ BACKEND; chế độ dữ liệu mẫu lấy từ các kết nối đã hoàn thành được chấm 5 sao */
 export const SHOWCASE_PROJECTS = [
   {
     company: 'TMA Solutions',
@@ -173,6 +202,10 @@ export const SHOWCASE_PROJECTS = [
   },
 ]
 
+/**
+ * U-41: cảm nhận và thành tích chưa có bảng dữ liệu (nội dung nhà trường cập nhật). Chế độ dữ liệu mẫu chọn theo bộ dữ
+ * liệu (src/api/home.ts): Nhiều = tất cả, Ít = một vài, Mới lập = không có (khối bị ẩn).
+ */
 export const TESTIMONIALS = [
   {
     quote:
@@ -295,6 +328,7 @@ export const ACHIEVEMENTS = [
  * U-28: 6 khoa của trường, logo và website chính thức (đối chiếu ngày 08/12/2026: ce.uit.edu.vn chuyển sang
  * fce.uit.edu.vn, fit.uit.edu.vn chuyển sang ise.uit.edu.vn). Logo tải từ website của từng khoa, lưu ở
  * public/images/faculties/. Logo màu trắng (darkLogo) đặt trên nền xanh đậm. Tổng số sản phẩm = 340 (ô "340+").
+ * U-41: productCount chỉ dùng ở chế độ BACKEND; chế độ dữ liệu mẫu đếm sản phẩm đã duyệt theo khoa.
  */
 export const FACULTIES: {
   code: string
@@ -376,5 +410,59 @@ export const HOW_IT_WORKS: { title: string; description: string; icon: IconName 
     title: 'Tạo kết nối',
     description: 'Gửi yêu cầu, theo dõi trạng thái và kết thúc có đánh giá.',
     icon: 'users',
+  },
+]
+
+/**
+ * U-43: ba khối giới thiệu (ảnh một bên, nội dung một bên, đổi bên xen kẽ) cho trang chủ khi nền tảng còn ít dữ liệu
+ * hoặc mới lập (xem HomeSections). Ảnh minh họa ở public/images/home/ (SVG, thay bằng ảnh thật thì giữ tỉ lệ 16:11).
+ * Nội dung bám theo chức năng có thật và câu hỏi thường gặp về sở hữu trí tuệ (constants/legal.ts).
+ */
+export const INTRO_SECTIONS: {
+  eyebrow: string
+  title: string
+  description: string
+  points: string[]
+  image: string
+  imageAlt: string
+}[] = [
+  {
+    eyebrow: 'Dành cho sinh viên',
+    title: 'Chuyển hóa năng lực học thuật thành giá trị kinh tế',
+    description:
+      'Đồ án, nghiên cứu và bài báo khoa học không dừng lại ở điểm số. Đăng lên UIT Connect để doanh nghiệp tìm thấy, mời nhóm phát triển tiếp hoặc giải bài toán thực tế của họ.',
+    points: [
+      'Đăng dự án, sản phẩm hoặc bài báo với tư cách cá nhân hay cả nhóm',
+      'Hồ sơ lưu lại sản phẩm, thành tích và các kết nối đã hoàn thành',
+      'Doanh nghiệp chủ động gửi đề nghị hợp tác tới sản phẩm phù hợp',
+    ],
+    image: '/images/home/academic-value.svg',
+    imageAlt: 'Đồ án của nhóm sinh viên trở thành ứng dụng cho doanh nghiệp',
+  },
+  {
+    eyebrow: 'Dành cho doanh nghiệp',
+    title: 'Rút ngắn khoảng cách từ giảng đường đến doanh nghiệp',
+    description:
+      'Doanh nghiệp đăng bài toán đang gặp, sinh viên từ 6 khoa của trường gửi đề xuất giải quyết. Hai bên trao đổi và theo dõi kết nối ngay trên nền tảng.',
+    points: [
+      'Tìm sản phẩm, nhóm sinh viên theo lĩnh vực, kỹ năng hoặc tên',
+      'Nhận đề xuất kết nối từ cá nhân hoặc nhóm sinh viên',
+      'Chọn hình thức: hợp tác nghiên cứu (có hoặc không kinh phí), thực tập có hướng dẫn',
+    ],
+    image: '/images/home/campus-to-business.svg',
+    imageAlt: 'Nhóm sinh viên và doanh nghiệp được nối với nhau qua một yêu cầu kết nối',
+  },
+  {
+    eyebrow: 'Minh bạch và an toàn',
+    title: 'Quy trình ngắn gọn, minh bạch và bảo hộ quyền sở hữu trí tuệ',
+    description:
+      'Mỗi kết nối đi qua ba giai đoạn rõ ràng: đề xuất, thực hiện, kết thúc. Hai bên cùng thấy trạng thái, tiến độ và tài liệu của kết nối.',
+    points: [
+      'Giảng viên duyệt từng bài đăng trước khi công khai',
+      'Tiến độ báo theo bốn mốc 25, 50, 75, 100%; kết thúc có đánh giá',
+      'Bản quyền giải pháp ban đầu thuộc nhóm tác giả; phạm vi sở hữu trí tuệ được thống nhất trước khi triển khai',
+    ],
+    image: '/images/home/transparent-process.svg',
+    imageAlt: 'Tiến trình kết nối ba giai đoạn, giảng viên duyệt bài và thỏa thuận sở hữu trí tuệ',
   },
 ]

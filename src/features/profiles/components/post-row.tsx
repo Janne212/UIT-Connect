@@ -28,8 +28,8 @@ export default function PostRow({
             </li>
           ))}
           {rest > 0 && (
-            <li>
-              <Tag variant="outline">+{rest} tags</Tag>
+            <li title={tags.slice(shown.length).join(', ')}>
+              <Tag variant="outline">+{rest}</Tag>
             </li>
           )}
         </ul>

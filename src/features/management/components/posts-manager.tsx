@@ -27,7 +27,7 @@ import { useRequiredSession } from '@/hooks/use-session'
 import { formatDate, matches, paginate } from '@/lib/format'
 
 const PER_PAGE = 7
-type Tab = 'all' | 'approved' | 'pending' | 'rejected'
+type Tab = 'all' | 'approved' | 'pending' | 'rejected' | 'hidden'
 
 /**
  * Quản lý bài đăng (Figma: 17 SV, 18 DN) - Luồng 11, 12, 13, 14, 15.
@@ -55,6 +55,23 @@ export default function PostsManager() {
   const hide = (r: PostRow, hidden: boolean) =>
     r.kind === 'problem' ? setProblemHidden(r.id, hidden) : setProductHidden(r.id, hidden)
   const resubmit = (r: PostRow) => (r.kind === 'problem' ? resubmitProblem(r.id) : resubmitProduct(r.id))
+  // U-45: Ẩn / Hiện / Gửi duyệt lại / Xóa: khóa khi đang gửi, lỗi thì báo, chỉ báo thành công khi server nhận
+  // (trước gọi xong luôn báo thành công, lỗi văng ra; bấm hai lần gửi hai yêu cầu)
+  const [busy, setBusy] = useState<string | null>(null)
+  const perform = async (key: string, op: () => Promise<unknown>, success: string, tone?: 'info') => {
+    if (busy) return false
+    setBusy(key)
+    try {
+      await op()
+      toast.show(success, tone)
+      return true
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Có lỗi xảy ra, vui lòng thử lại', 'danger')
+      return false
+    } finally {
+      setBusy(null)
+    }
+  }
 
   const actions = (r: PostRow): MenuItem[] => {
     const view = { key: 'view', label: 'Xem bài đăng', href: r.viewHref }
@@ -74,10 +91,8 @@ export default function PostsManager() {
           {
             key: 'hide',
             label: 'Ẩn bài đăng',
-            onSelect: async () => {
-              await hide(r, true)
-              toast.show('Đã ẩn bài đăng khỏi danh sách công khai.', 'info')
-            },
+            disabled: busy !== null,
+            onSelect: () => perform(`hide:${r.id}`, () => hide(r, true), 'Đã ẩn bài đăng khỏi danh sách công khai.', 'info'),
           },
           del,
         ]
@@ -87,10 +102,8 @@ export default function PostsManager() {
           {
             key: 'show',
             label: 'Hiển thị lại',
-            onSelect: async () => {
-              await hide(r, false)
-              toast.show('Bài đăng đã hiển thị công khai trở lại.')
-            },
+            disabled: busy !== null,
+            onSelect: () => perform(`show:${r.id}`, () => hide(r, false), 'Bài đăng đã hiển thị công khai trở lại.'),
           },
           del,
         ]
@@ -103,10 +116,9 @@ export default function PostsManager() {
                 {
                   key: 'resubmit',
                   label: 'Gửi duyệt lại',
-                  onSelect: async () => {
-                    await resubmit(r)
-                    toast.show('Đã gửi bài đăng để giảng viên duyệt lại.')
-                  },
+                  disabled: busy !== null,
+                  onSelect: () =>
+                    perform(`resubmit:${r.id}`, () => resubmit(r), 'Đã gửi bài đăng để giảng viên duyệt lại.'),
                 },
               ]
             : []),
@@ -174,6 +186,8 @@ export default function PostsManager() {
       />
       <ManagementStats
         className="max-sm:hidden"
+        // U-39: chưa có số liệu thì hiện khung chờ (trước hiện số 0 rồi nhảy)
+        loading={loading && !data}
         items={[
           {
             value: stats.total,
@@ -185,7 +199,9 @@ export default function PostsManager() {
           {
             value: stats.pending,
             label: 'Chờ duyệt',
-            hint: 'Giảng viên sẽ duyệt trong 48 giờ',
+            // trước ghi "trong 48 giờ", rồi "tối đa 7 ngày". U-45: số ngày là SystemSetting review_sla_days (quy tắc 9:
+            // không ghi số cứng), giao diện chưa đọc bảng này nên không ghi số
+            hint: 'Đang chờ giảng viên duyệt',
             tone: 'warning',
           },
           {
@@ -202,6 +218,8 @@ export default function PostsManager() {
           { key: 'approved', label: 'Đã duyệt' },
           { key: 'pending', label: 'Chờ duyệt' },
           { key: 'rejected', label: 'Từ chối' },
+          // U-45: ô thống kê có "Đã ẩn" nhưng trước không có tab để lọc bài đã ẩn
+          { key: 'hidden', label: 'Đã ẩn' },
         ]}
         activeTab={tab}
         onTabChange={(k) => {
@@ -230,7 +248,8 @@ export default function PostsManager() {
           // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện "Chưa có bài đăng nào"
           <LoadError variant="plain" onRetry={reload} retrying={loading} />
         ) : loading && !data ? (
-          <div className="h-60 animate-pulse bg-surface-2/50" />
+          // U-39: giữ tiêu đề cột, các dòng là khung chờ có vệt sáng chạy qua
+          <PostTable columns={columns} rows={[]} rowKey={(r) => r.id} loadingRows={5} />
         ) : (
           <PostTable
             columns={columns}
@@ -276,11 +295,17 @@ export default function PostsManager() {
         title="Xóa bài đăng"
         message="Bạn có chắc muốn xóa bài đăng không?"
         confirmLabel="Xóa"
+        loading={busy === 'delete'}
         onConfirm={async () => {
           if (!toDelete) return
-          await (toDelete.kind === 'problem' ? deleteProblem(toDelete.id) : deleteProduct(toDelete.id))
-          setToDelete(null)
-          toast.show('Đã xóa bài đăng.', 'info')
+          const target = toDelete
+          const ok = await perform(
+            'delete',
+            () => (target.kind === 'problem' ? deleteProblem(target.id) : deleteProduct(target.id)),
+            'Đã xóa bài đăng.',
+            'info',
+          )
+          if (ok) setToDelete(null)
         }}
       />
       <Modal open={!!reasonOf} onClose={() => setReasonOf(null)} title="Lý do từ chối" size="md">

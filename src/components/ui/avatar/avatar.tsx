@@ -1,4 +1,8 @@
+'use client'
+
+import { useEffect, useRef, useState } from 'react'
 import { defaultAvatar } from '@/lib/default-images'
+import { checkImage } from '@/lib/image'
 
 export type AvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 export type AvatarShape = 'circle' | 'rounded'
@@ -65,13 +69,30 @@ export default function Avatar({
   className = '',
 }: AvatarProps) {
   const text = initials ?? getInitials(name)
-  const image = src || ((fallback ?? (shape === 'circle' ? 'image' : 'initials')) === 'image'
-    ? defaultAvatar(name || text)
-    : undefined)
+  const wantImage = (fallback ?? (shape === 'circle' ? 'image' : 'initials')) === 'image'
+  // U-39: ảnh lỗi (mạng yếu, tệp bị xóa) thì thử ảnh mặc định rồi tới chữ viết tắt (trước: biểu tượng ảnh vỡ).
+  // Trong lúc ảnh đang tải, chữ viết tắt nằm bên dưới nên chỗ đó không trống; tải xong thì ẩn chữ.
+  const [broken, setBroken] = useState<string[]>([])
+  const [loaded, setLoaded] = useState<string>()
+  const image = [src, wantImage ? defaultAvatar(name || text) : undefined].find(
+    (s): s is string => !!s && !broken.includes(s),
+  )
+  const ref = useRef<HTMLImageElement>(null)
+  useEffect(() => {
+    const img = ref.current
+    if (!img || !image) return
+    // ảnh xong trước khi React gắn sự kiện (lúc tải trang): xem checkImage
+    return checkImage(
+      img,
+      () => setLoaded(image),
+      () => setBroken((b) => [...b, image]),
+    )
+  }, [image])
+
   return (
     <span
       className={[
-        'inline-flex shrink-0 items-center justify-center overflow-hidden font-bold',
+        'relative inline-flex shrink-0 items-center justify-center overflow-hidden font-bold',
         shape === 'circle' ? 'rounded-full' : 'rounded-control',
         sizes[size],
         tones[tone],
@@ -82,8 +103,18 @@ export default function Avatar({
       role={image ? undefined : 'img'}
       aria-label={image ? undefined : (alt ?? name)}
     >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {image ? <img src={image} alt={alt ?? name ?? ''} className="size-full object-cover" /> : text}
+      {(!image || loaded !== image) && <span aria-hidden={image ? true : undefined}>{text}</span>}
+      {image && (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          ref={ref}
+          src={image}
+          alt={alt ?? name ?? ''}
+          onLoad={() => setLoaded(image)}
+          onError={() => setBroken((b) => [...b, image])}
+          className="absolute inset-0 size-full object-cover"
+        />
+      )}
     </span>
   )
 }

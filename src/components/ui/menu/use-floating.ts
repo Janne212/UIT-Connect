@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useLayoutEffect, useState, type RefObject } from 'react'
+import { useEscapeLayer } from '@/hooks/use-layer'
 
 export type FloatingPlacement = 'bottom-start' | 'right-start'
 
@@ -70,6 +71,9 @@ export function useFloating(
     return () => cancelAnimationFrame(id)
   }, [open, update])
 
+  // U-45: Esc chỉ đóng khung thả xuống, không đóng luôn popup chứa nó
+  useEscapeLayer(open, onClose)
+
   useEffect(() => {
     if (!open) return
     const onDown = (e: MouseEvent) => {
@@ -77,19 +81,16 @@ export function useFloating(
       if (triggerRef.current?.contains(target) || panelRef.current?.contains(target)) return
       onClose()
     }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
     // cuộn trang thì đặt lại vị trí, cuộn bên trong khung thì bỏ qua
     const onScroll = (e: Event) => {
       if (panelRef.current?.contains(e.target as Node)) return
       update()
     }
     document.addEventListener('mousedown', onDown)
-    document.addEventListener('keydown', onKey)
     window.addEventListener('scroll', onScroll, true)
     window.addEventListener('resize', update)
     return () => {
       document.removeEventListener('mousedown', onDown)
-      document.removeEventListener('keydown', onKey)
       window.removeEventListener('scroll', onScroll, true)
       window.removeEventListener('resize', update)
     }
