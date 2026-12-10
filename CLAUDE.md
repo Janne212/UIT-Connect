@@ -18,6 +18,7 @@ Số mục đánh liên tục qua các file, nên "mục 13.3" luôn chỉ đún
 | `docs/NGHIEP-VU.md` | 12–18 | Phân quyền (ma trận, vai trò ở lớp nối, route), vòng đời trạng thái, quy tắc nghiệp vụ, `SystemSetting`, dữ liệu / tìm kiếm / tệp / thông báo / thời gian, hợp đồng ghi dữ liệu, UCAI | Sửa luật, quyền, RPC, trigger, thông báo |
 | `docs/LUONG-CHUC-NANG.md` | 19 | Luồng giao diện theo vai trò (FLOW): màn hình, các bước, kết quả, file code | Sửa màn hình hay luồng |
 | `docs/TRANG-THAI.md` | 20–23 | Đã sửa, chưa sửa và tồn đọng, lý do các quyết định, lịch sử giai đoạn 1 | Trước khi sửa lỗi hay làm chức năng mới |
+| `docs/TESTCASES.md` | Phần A–C (đánh số riêng) | Bộ test case toàn website theo 4 giai đoạn (bài thực hành 5 IE104): chiến lược kiểm thử, test case chi tiết, truy vết yêu cầu, hồi quy / retest, thống kê | Viết hay chạy test, xem test case của chức năng đang sửa |
 | `HUONG-DAN-GITHUB.md` (chỉ trên nhánh `main`) | | Quy trình git của nhóm | Tóm tắt ở mục 3 |
 
 ---
@@ -65,7 +66,7 @@ Số mục đánh liên tục qua các file, nên "mục 13.3" luôn chỉ đún
     Tiêu đề (U-37): h1, h2 tự `text-wrap: balance`, h3, h4 tự `pretty` (`globals.css`); tiêu đề cắt bằng `line-clamp` thêm `text-wrap`. Không dùng `text-balance` cho chữ trong khung hẹp (thẻ, cột): dòng bị bẻ ở khoảng nửa khung.
     Chờ tải, ảnh (U-39): khung chờ dùng `Skeleton`, `SkeletonText` (`src/components/ui/skeleton/`) theo đúng hình dạng nội dung thật, bọc ngoài bằng `SkeletonRegion` (báo "Đang tải…" cho trình đọc màn hình, quá 6 giây thì báo "Mạng chậm"); không dùng khối `animate-pulse`. Ảnh dùng `FadeImage` (`fallbackSrc`, `label`: lỗi thì hiện biểu tượng + tên ảnh) hoặc `Avatar`; tự viết `<img onError>` thì gọi thêm `checkImage` (`src/lib/image.ts`) trong `useEffect`, vì ảnh lỗi lúc tải trang không chạy `onError`.
 14. Sửa code cũ: thay đổi nhỏ nhất đủ dùng; giữ phong cách của file đang sửa (có thư mục dùng dấu chấm phẩy, có thư mục không); không định dạng lại hay đổi tên ngoài phạm vi việc; không xóa chú thích có mã FLAW. Đổi hành vi thì ghi mã vào chú thích (`// U-07: …`).
-15. Không thêm code mới vào `src/server/actions/*` (lớp cũ, không còn được dùng, D-01); ghi dữ liệu đi qua `src/server/bridge/actions.ts`.
+15. Ghi dữ liệu chỉ đi qua `src/server/bridge/actions.ts` (lớp Server Action dùng FormData `src/server/actions/*` của giai đoạn 1 đã xóa, D-01).
 16. Dữ liệu mock dùng tên tự đặt; email của bộ lớn dùng tên miền `.test`. Không đưa dữ liệu người thật hay khóa thật vào repo.
 17. Không tạo tài liệu rời mới: ghi vào đúng file của bộ tài liệu (bảng đầu file). `CLAUDE.md` được nạp vào mọi phiên nên chỉ ghi điều cần dùng mọi lúc và giữ dưới 40.000 ký tự; phần chi tiết đưa vào `docs/`.
 18. File dùng xuống dòng LF; `*.sh` bắt buộc LF (`.gitattributes`). Cảnh báo T-SQL của IDE trên file `.sql` là nhiễu (code là PostgreSQL), bỏ qua.
@@ -142,18 +143,17 @@ Thông báo mới: Supabase Realtime ─► src/components/shared/providers/real
 | `src/api/mock/` | `db.ts` (dữ liệu mẫu; ở chế độ Supabase là bộ nhớ đệm), `seed.ts` (nguồn của bộ demo) | |
 | `src/app/api/bridge/route.ts` | Nhận lời gọi đọc | Gọi hàm không có trong `reads` |
 | `src/server/bridge/` | `reads.ts` (đọc), `actions.ts` (ghi), `context.ts` (`Viewer`, `getViewer`, `requireUser`), `types.ts` (`BridgeResult`, `FIELD_ALIAS`) | |
-| `src/server/actions/*` | Server Action dùng FormData của giai đoạn 1, **không còn nơi nào import** (D-01) | Thêm code mới |
 | `src/lib/supabase/server.ts` | Client phía server mang phiên người dùng (cookie) | Import vào Client Component |
 | `src/lib/supabase/client.ts` | Client trình duyệt, **chỉ** tải tệp lên Storage và nghe Realtime | Đọc / ghi bảng |
-| `src/lib/supabase/admin.ts` | Client secret key, bỏ qua RLS; chỉ `src/lib/mail/connection-mail.ts` dùng (C-06) | Dùng khi chưa kiểm tra quyền admin, ngoài job có `CRON_SECRET` và ngoài bộ gửi email kết nối |
+| `src/lib/supabase/admin.ts` | Client secret key, bỏ qua RLS; chỉ dùng ở `src/lib/mail/connection-mail.ts` (C-06) và khi admin khóa tài khoản để chặn phiên Auth (`adminUpdateAccountAction`, L-13) | Dùng khi chưa kiểm tra quyền admin, ngoài job có `CRON_SECRET` và ngoài bộ gửi email kết nối |
 | `src/lib/mail/` | Gửi email của thao tác kết nối qua SMTP (nodemailer); email đọc bằng phiên người gửi trước khi dùng secret key | Trả địa chỉ email về trình duyệt; ném lỗi làm hỏng thao tác chính |
 | `src/lib/supabase/proxy.ts` | Làm mới phiên Supabase mỗi request | Chặn route (việc của `src/proxy.ts` + `src/constants/roles.ts`) |
 | `src/lib/queries/*` | Hàm đọc; lỗi thì `throw error` | Ghi dữ liệu |
 | `src/lib/services/*` | Hàm ghi; trả `ActionState`, không ném lỗi | `redirect`, `revalidatePath` |
-| `src/lib/validation/*` | Zod schema, `formToObject` | Gọi database |
+| `src/lib/validation/*` | Zod schema | Gọi database |
 | `src/lib/mappers/*` | Hàm thuần đổi dòng database → kiểu frontend | |
 | `src/lib/auth/session.ts` | `getCurrentProfile`, `getServerSession`, `requireRole`, `isStaff` | |
-| `src/lib/errors.ts` | `mapDbError`, `UNIQUE_MESSAGES`, `CHECK_MESSAGES`, `zodErrorState` | Trả lỗi gốc cho người dùng |
+| `src/lib/errors.ts` | `mapDbError`, `UNIQUE_MESSAGES`, `CHECK_MESSAGES` | Trả lỗi gốc cho người dùng |
 | `src/lib/time.ts` | Ngày giờ theo giờ Việt Nam | |
 | `src/types/database.ts` | Kiểu sinh bởi `npx supabase gen types --lang=typescript --local > src/types/database.ts` | Sửa tay khác kết quả sinh |
 | `src/types/backend.ts` | `Tables<>`, `Views<>`, `Enums<>`, `ActionState` | Gộp với `src/types/index.ts` của frontend (`Role` frontend không có `admin`) |
@@ -164,7 +164,7 @@ Thông báo mới: Supabase Realtime ─► src/components/shared/providers/real
 - **Lý do trong popup** là NHÃN (`CONNECTION_REJECT_REASONS`…) → tra `ReasonOption` cùng nhãn; không khớp thì dùng lựa chọn "khác" và ghép nhãn vào ghi chú. Hình thức hợp tác: nhãn ↔ enum qua `COLLABORATION_TYPE_LABEL`.
 - **Tệp:** trình duyệt tải lên `{id bài | id kết nối}/{uuid}-{tên tệp}` rồi gọi `recordAttachmentAction`. Tạo bài và đính kèm là một thao tác (`attachToPost`): tệp lỗi thì gỡ bài vừa tạo (S-04).
 - **Bộ nhớ đệm:** ở chế độ Supabase, các mảng của MockDB (`src/api/mock/db.ts`: `prime`, `evict`, `invalidate`) chỉ là bộ nhớ đệm để các hàm đọc đồng bộ (`getStudentSync`…) chạy; thiếu bản ghi thì `ensure()` tải gộp ở nền. `version` đổi khi bộ nhớ đổi (component vẽ lại); `dataVersion` đổi khi dữ liệu trên server đổi (`useApi` đọc lại). Ghi xong: `refresh()` = tải lại dữ liệu của tôi (`bootstrap`) + `invalidate()`. Lý do có bộ nhớ đệm: frontend đọc dữ liệu **đồng bộ** ở nhiều chỗ (`read()` trong component, `getProblemState`, `connectionStats`), nên không thể chỉ thay thân các hàm `src/api`.
-- **Phiên:** chế độ Supabase lấy vai trò từ claim `user_role` của JWT (Custom Access Token Hook); `src/proxy.ts` đọc claim (thiếu thì đọc `Profile`); layout lấy phiên từ server (`getServerSession`). Admin dùng giao diện giảng viên (`toFrontendRole`). Chế độ dữ liệu mẫu dùng cookie phiên giả. Mọi tab dùng chung cookie phiên: tab nhớ phiên lúc tải trang và đối chiếu với phiên hiện tại (`src/lib/session-sync.ts`, `SessionWatcher`), khác thì bắt tải lại trang (S-07).
+- **Phiên:** chế độ Supabase lấy vai trò từ claim `user_role` của JWT (Custom Access Token Hook); `src/proxy.ts` đọc claim (thiếu thì đọc `Profile`); layout lấy phiên từ server (`getServerSession`). Admin có vai trò riêng ở frontend (L-13): trang chủ `/admin`, quyền duyệt bài như GV. Tài khoản Google / Apple chưa hoàn tất đăng ký (claim `signup_pending`) bị `src/proxy.ts` đưa về `/register/complete`; `getViewer` coi như khách (L-14). Chế độ dữ liệu mẫu dùng cookie phiên giả. Mọi tab dùng chung cookie phiên: tab nhớ phiên lúc tải trang và đối chiếu với phiên hiện tại (`src/lib/session-sync.ts`, `SessionWatcher`), khác thì bắt tải lại trang (S-07).
 - **Phân trang:** `searchProblems` / `searchProducts` tối đa 60 dòng / trang ở server; `PAGE_SIZE` = 12 cho các query cũ.
 - **Thêm chức năng:** thêm hàm vào `reads` (đọc) hoặc `actions` (ghi), thêm nhánh `if (BACKEND)` trong `src/api/*.ts`, giữ nhánh dữ liệu mẫu chạy được, thêm kịch bản end-to-end.
 - Hàm trong `queries` và `services` **nhận client `db: DB` làm tham số đầu**, không tự tạo client (để test truyền client của từng tài khoản). Id người gọi, nếu có, chỉ dùng để lọc; quyền thật kiểm tra bằng `auth.uid()` trong database.
@@ -201,7 +201,7 @@ Thông báo mới: Supabase Realtime ─► src/components/shared/providers/real
 | Hằng số / nhãn enum | UPPER_SNAKE_CASE; nhãn `<ENUM>_LABEL: Record<Enum, string>` | `CONNECTION_BUCKET`, `CONNECTION_STATUS_LABEL` |
 | Kiểu database | Lấy từ `@/types/backend` | `Tables<'Post'>`, `Enums<'UserRole'>` |
 
-**Khóa đầu vào của Zod schema** (lớp nối dựng object với các khóa này; lớp cũ đọc từ FormData qua `formToObject`): dữ liệu ánh xạ thẳng vào bảng (bài đăng, hồ sơ, DN, nhóm) dùng **tên cột snake_case** (`title`, `team_id`, `tag_ids`); thao tác (kết nối, duyệt bài, tham chiếu) dùng **camelCase** (`problemId`, `ttlDays`, `reasonOptionId`); object lồng nhau nối bằng dấu chấm (`extra.background`); ô chọn nhiều khai báo trong `arrayKeys`. Định dạng dòng của form cũ: yêu cầu / bàn giao / quyền lợi `Tiêu đề | mô tả`; kết quả nổi bật `92% | Độ chính xác | mô tả`; liên kết `Nhãn | https://…` hoặc chỉ URL.
+**Khóa đầu vào của Zod schema** (lớp nối dựng object với các khóa này): dữ liệu ánh xạ thẳng vào bảng (bài đăng, hồ sơ, DN, nhóm) dùng **tên cột snake_case** (`title`, `team_id`, `tag_ids`); thao tác (kết nối, duyệt bài, tham chiếu) dùng **camelCase** (`problemId`, `ttlDays`, `reasonOptionId`); object lồng nhau là object lồng (`extra.background`).
 
 ## 9. Mẫu code và xử lý lỗi
 
@@ -250,7 +250,7 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 
 - `mapDbError()` nhận ra câu "của mình" nhờ dấu tiếng Việt; câu không dấu bị thay bằng câu chung. Vì vậy mọi `raise exception` viết tiếng Việt có dấu.
 - Thêm ràng buộc UNIQUE / CHECK mà người dùng có thể gặp → thêm câu giải thích vào `UNIQUE_MESSAGES` / `CHECK_MESSAGES`.
-- Lỗi Zod: lớp nối dùng `zodFail()` (lỗi đầu tiên + `field` theo `FIELD_ALIAS`); lớp cũ dùng `zodErrorState()` (`fieldErrors` theo tên ô, đường dẫn nối bằng `.`).
+- Lỗi Zod: lớp nối dùng `zodFail()` (lỗi đầu tiên + `field` theo `FIELD_ALIAS`).
 - Đăng nhập sai luôn báo "Email hoặc mật khẩu không đúng" (trừ chưa xác nhận email / tài khoản bị khóa).
 
 ## 10. Bảo mật
@@ -260,12 +260,11 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 3. `SUPABASE_SECRET_KEY` không có tiền tố `NEXT_PUBLIC_`, không dùng trong Client Component.
 4. Chuyển hướng theo tham số `next` chỉ qua `safeInternalPath` (`src/lib/utils.ts`): so origin sau khi chuẩn hóa URL, chặn được `//evil.com`, `/\evil.com`, `/%09/evil.com` (S-02).
 5. Quên mật khẩu luôn trả cùng một câu (không lộ email nào đã đăng ký); đăng nhập sai báo một câu chung (L-23).
-6. `formToObject` bỏ qua khóa `__proto__`, `constructor`, `prototype`.
-7. Tìm kiếm bằng `LIKE` phải thoát `\`, `%`, `_`.
-8. Cột bí mật bị thu quyền đọc (`StudentTeam.join_code`; với khách: `student_code`, `contact_email`, `phone`, `storage_path`, `external_url`…), chỉ đọc qua RPC có kiểm tra quyền.
-9. Không trả lỗi gốc của Postgres / PostgREST cho người dùng.
-10. Không commit `.env.local`; `.env.example` chỉ có tên biến, giá trị để trống.
-11. Server Action có chặn CSRF của Next.js (đã thử trên Supabase local).
+6. Tìm kiếm bằng `LIKE` phải thoát `\`, `%`, `_`.
+7. Cột bí mật bị thu quyền đọc (`StudentTeam.join_code`; với khách: `student_code`, `contact_email`, `phone`, `storage_path`, `external_url`…), chỉ đọc qua RPC có kiểm tra quyền.
+8. Không trả lỗi gốc của Postgres / PostgREST cho người dùng.
+9. Không commit `.env.local`; `.env.example` chỉ có tên biến, giá trị để trống.
+10. Server Action có chặn CSRF của Next.js (đã thử trên Supabase local).
 
 ## 11. Migration
 
@@ -289,6 +288,10 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 | `20261208000004_catalog_read_performance.sql` | S-06: tách policy ghi `FOR ALL` của `PostTag`, `PostContentItem`, `ItemMember`, `CompanyTag` thành INSERT / UPDATE / DELETE; index `ix_post_catalog_time`, `ix_post_catalog_views` |
 | `20261208000005_review_queue_performance.sql` | S-08: index `ix_post_recent_update` cho danh sách bài đã chốt của trang Duyệt bài; `review_read` tính `is_staff()` một lần cho cả truy vấn |
 | `20261210000001_connection_mail.sql` | UC1–UC3 (C-05, C-06): bảng `ConnectionMail` (email kèm thao tác kết nối), `ConnectionRequest.team_info`, lời mời của DN gắn bài toán + sản phẩm, `discard_connection_request` |
+| `20261210000002_signup_major_oauth.sql` | L-08: họ tên người đại diện DN; L-09: bảng `Major` (ngành → khoa), `Profile.major`; L-14: Google / Apple, `Profile.signup_pending`, RPC `complete_signup`, claim `signup_pending` |
+| `20261210000003_admin_accounts.sql` | L-13: RPC `admin_list_accounts`, `admin_update_account` (khóa / mở khóa, đổi vai trò, sửa MSSV); `is_staff()`, `is_admin()` đòi tài khoản đang hoạt động |
+| `20261210000004_post_required_attachments.sql` | L-28: mỗi lần gửi duyệt kiểm tra đủ lĩnh vực, công nghệ / kỹ năng, kết quả nổi bật (sản phẩm), quyền lợi + kết quả mong đợi (bài toán); L-11: tệp bài đăng JPG, PNG, PDF ≤ 10 MB (`post_attachment_allowed_mime`) |
+| `20261210000005_drop_item_member.sql` | D-09: xóa bảng `ItemMember` (không còn dùng từ L-18) |
 
 1. Chạy theo thứ tự tên file trên database **trống**; mỗi file là một giao dịch.
 2. `0001`, `0002` là bản chép nguyên văn của nhóm: **không sửa**. Sửa lỗi bằng migration mới thay thế hàm, ghi rõ lỗi, mã FLAW và cách sửa ở đầu file. `supabase/migrations/` là nguồn duy nhất của schema; file gốc ngoài repo không chạy lên database nữa.
@@ -309,7 +312,7 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 
 Bản đầy đủ, kèm nơi kiểm tra từng luật: `docs/NGHIEP-VU.md` mục 12–18; đổi luật cốt lõi thì sửa cả hai nơi. Database là chốt chặn (quy tắc 5).
 
-- **Vai trò:** `student`, `company` tự đăng ký; `lecturer`, `admin` tạo / nâng quyền bằng SQL. Frontend không có vai trò admin: admin dùng giao diện và route của GV. Vai trò nằm trong claim `user_role` của JWT (Custom Access Token Hook); database luôn kiểm tra theo `Profile`. Khách chỉ đọc (bài đã duyệt; hồ sơ, nhóm theo cột), không ghi được gì; giao diện bắt khách đăng nhập mới xem chi tiết bài (U-42, chỉ chặn ở giao diện).
+- **Vai trò:** `student`, `company` tự đăng ký (email + mật khẩu, hoặc Google / Apple rồi hoàn tất đăng ký ở `/register/complete`); `lecturer`, `admin` do admin nâng quyền ở trang Quản trị `/admin` (admin đầu tiên tạo bằng SQL). Admin là vai trò cao nhất: duyệt bài như GV, thêm quản trị tài khoản (khóa / mở khóa, đổi vai trò, sửa MSSV). Vai trò nằm trong claim `user_role` của JWT (Custom Access Token Hook); database luôn kiểm tra theo `Profile`. Khách chỉ đọc (bài đã duyệt; hồ sơ, nhóm theo cột), không ghi được gì; giao diện bắt khách đăng nhập mới xem chi tiết bài (U-42, chỉ chặn ở giao diện).
 - **Chế độ hệ thống:** `app.is_system()` = `auth.uid() is null` hoặc cờ phiên `app.sys = '1'`; hàm `SECURITY DEFINER` cần ghi cột bị khóa thì bọc `app.sys_on()` / `app.sys_off(v_prev)`. Chỉ hệ thống ghi: `Post.review_status`, `published_at`, `view_count`, `post_code`, `created_by`, `post_type`, `search_owner`; `BusinessProblem.solve_status`; mốc thời gian của `ConnectionRequest`; mọi trạng thái `expired`.
 - **Người quản lý bài** (`app.owns_post`): bài toán → người đăng; sản phẩm của nhóm → trưởng nhóm **hiện tại**; sản phẩm cá nhân (`team_id` null) → người đăng. "Trưởng nhóm" luôn tính tại thời điểm thao tác.
 - **Bài đăng:** tạo bài sinh lượt duyệt `pending` (hạn `review_sla_days`) → GV / admin `approved` hoặc `rejected` (bắt buộc lý do + ghi chú); quá hạn → `expired` (frontend hiện "Bị từ chối"). Sửa bài đã duyệt / đang ẩn → lượt mới `pending`. Ẩn (`hidden_at`) và xóa mềm (`deleted_at`) độc lập với duyệt; bài chờ duyệt chưa có kết nối thì xóa hẳn (`delete_pending_post`). Danh mục công khai: `approved`, không ẩn, không xóa.
@@ -319,8 +322,8 @@ Bản đầy đủ, kèm nơi kiểm tra từng luật: `docs/NGHIEP-VU.md` mụ
 - **Giới hạn:** mỗi bài toán 1 kết nối đang thực hiện; mỗi SV 1 kết nối đang thực hiện; mỗi nhóm / SV 1 yêu cầu đang chờ cho cùng bài toán. Không giới hạn số đề xuất; cron quét spam (≥ `spam_max_requests` yêu cầu trong `spam_window_minutes` phút).
 - **Nhóm:** đúng 1 trưởng nhóm đang hoạt động, đổi bằng `transfer_team_leadership`; người cuối cùng rời thì nhóm giải tán; tên nhóm không trùng (không phân biệt hoa thường, có / không dấu).
 - **Thông báo** chỉ tạo qua `app.notify()`; `link_path` do `app.notification_link` tính theo route frontend; thông báo mới đẩy qua Realtime.
-- **Tệp:** bucket private `post-attachments` (10 MB), `connection-attachments` (20 MB), bucket công khai `avatars` (1 MB); tải xuống qua `/attachments/[id]` → RPC `attachment_link` → signed URL 60 giây.
-- **Tìm kiếm:** cột `Post.search_tsv` (tiêu đề + tóm tắt + tên chủ bài `search_owner`), khớp nguyên từ.
+- **Tệp:** bucket private `post-attachments` (JPG, PNG, PDF ≤ 10 MB, L-11), `connection-attachments` (20 MB; proposal PDF / DOCX / PPTX, C-05), bucket công khai `avatars` (1 MB); tải xuống qua `/attachments/[id]` → RPC `attachment_link` → signed URL 60 giây.
+- **Tìm kiếm:** cột `Post.search_tsv` (tiêu đề + tóm tắt + tên chủ bài `search_owner`), khớp theo đầu từ (`prefixTsQuery`, D-03); ô tìm kiếm tự lọc khi ngừng gõ.
 - **Thời gian:** lưu UTC; "hôm nay" theo giờ VN (`app.today_vn()`, `src/lib/time.ts`); hạn bài toán từ hôm nay trở đi.
 
 ## Trước khi sửa lỗi hay làm chức năng

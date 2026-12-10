@@ -100,6 +100,7 @@ export const REVIEW_STATUSES = Object.keys(REVIEW_STATUS_LABEL) as ReviewStatus[
 export const POST_BUCKET = 'post-attachments';
 export const CONNECTION_BUCKET = 'connection-attachments';
 // Trần mặc định; giá trị thật đọc từ SystemSetting (post/connection_attachment_max_mb)
+// L-11: tệp bài đăng theo frontend (JPG, PNG, PDF ≤ 10 MB); tệp kết nối 20 MB cho đề xuất PDF / DOCX / PPTX (C-05)
 export const DEFAULT_POST_MAX_MB = 10;
 export const DEFAULT_CONNECTION_MAX_MB = 20;
 export const PAGE_SIZE = 12;

@@ -10,12 +10,14 @@
 
 | Vai trò | Cách có tài khoản | Ghi chú |
 |---|---|---|
-| `student` | Tự đăng ký | MSSV tự điền khi email dạng `<6–12 chữ số>@gm.uit.edu.vn`; email khác thì để trống và SV không tự nhập được (L-22) |
-| `company` | Tự đăng ký | 1 tài khoản = 1 doanh nghiệp |
-| `lecturer` | Admin nâng quyền bằng SQL | Không tự đăng ký |
-| `admin` | Tạo bằng SQL | Gửi `role: 'admin'` lúc đăng ký bị bỏ qua → `student`. Frontend chưa có vai trò admin: dùng giao diện và route của GV (L-13) |
+| `student` | Tự đăng ký (email + mật khẩu, hoặc Google / Apple rồi hoàn tất đăng ký, L-14) | Chọn ngành, khoa tự suy ra theo ngành (L-09). MSSV tự điền khi email dạng `<6–12 chữ số>@gm.uit.edu.vn`; email khác thì để trống, SV không tự nhập được, admin sửa ở trang Quản trị (L-22) |
+| `company` | Tự đăng ký (như SV) | 1 tài khoản = 1 doanh nghiệp; tài khoản đứng tên người đại diện (`Profile.full_name` = `Company.representative_name`, L-08) |
+| `lecturer` | Admin đổi vai trò ở trang Quản trị (`/admin`) hoặc bằng SQL | Không tự đăng ký |
+| `admin` | Admin đầu tiên tạo bằng SQL; admin khác do admin nâng quyền ở trang Quản trị | Người nắm quyền cao nhất (L-13): có vai trò riêng ở frontend (trang chính `/admin`), vẫn duyệt bài như GV. Gửi `role: 'admin'` lúc đăng ký bị bỏ qua → `student` |
 
-Chỉ admin hoặc hệ thống đổi được `role`, `student_code`, `is_active` (`tg_profile_guard`). Vai trò mới chỉ vào JWT khi token làm mới (tối đa 1 giờ, `jwt_expiry = 3600`); trong lúc đó database vẫn kiểm tra theo `Profile`.
+Chỉ admin hoặc hệ thống đổi được `role`, `student_code`, `is_active`, `signup_pending` (`tg_profile_guard`); admin làm qua RPC `admin_update_account` (luật ở mục 13.1). Vai trò mới chỉ vào JWT khi token làm mới (tối đa 1 giờ, `jwt_expiry = 3600`); trong lúc đó database vẫn kiểm tra theo `Profile`.
+
+**Tài khoản chờ hoàn tất đăng ký** (`Profile.signup_pending`, L-14): tài khoản tạo bằng Google / Apple lần đầu chưa có vai trò thật (database ghi tạm `student`), chưa đồng ý điều khoản. JWT có claim `signup_pending: true`; `proxy.ts` chỉ cho vào `/register/complete`; lớp nối (`getViewer`) và layout (`getServerSession`) coi như khách. Hoàn tất bằng RPC `complete_signup`.
 
 ### 12.2 Chế độ hệ thống
 
@@ -25,7 +27,7 @@ Chỉ admin hoặc hệ thống đổi được `role`, `student_code`, `is_acti
 
 ### 12.3 Hàm kiểm tra quyền (`app.*`)
 
-`my_role()`, `is_staff()` (lecturer hoặc admin), `is_admin()`, `is_team_member(team)`, `is_team_leader(team)`, `is_item_leader(item)`, `is_item_team_member(item)`, `owns_company(company)`, `owns_problem(problem)`, `owns_post(post)`, `can_view_post(post)`, `is_connection_party(conn)`, `is_problem_connection_party(post)`, `owns_connection_problem(conn)`, `cr_receiver(conn)`.
+`my_role()`, `is_staff()` (lecturer hoặc admin, **đang hoạt động**), `is_admin()` (đang hoạt động; L-13: tài khoản bị khóa mất quyền ngay, không đợi token hết hạn), `is_team_member(team)`, `is_team_leader(team)`, `is_item_leader(item)`, `is_item_team_member(item)`, `owns_company(company)`, `owns_problem(problem)`, `owns_post(post)`, `can_view_post(post)`, `is_connection_party(conn)`, `is_problem_connection_party(post)`, `owns_connection_problem(conn)`, `cr_receiver(conn)`.
 
 - **Người quản lý bài** (`owns_post`): bài toán → người đăng; sản phẩm của nhóm → **trưởng nhóm hiện tại** (L-25; chuyển quyền thì quyền quản lý đi theo, `created_by` chỉ ghi ai đã đăng); sản phẩm cá nhân → người đăng (U-03).
 - **Phía sở hữu sản phẩm** (`is_item_team_member`): thành viên đang hoạt động của nhóm, hoặc người đăng sản phẩm cá nhân; xem được sản phẩm ở mọi trạng thái.
@@ -36,10 +38,11 @@ Chỉ admin hoặc hệ thống đổi được `role`, `student_code`, `is_acti
 
 | Thao tác | Khách | SV | DN | GV / admin | Kiểm tra ở |
 |---|---|---|---|---|---|
-| Xem bài đã duyệt, DN, nhãn, khoa | ✔ | ✔ | ✔ | ✔ | `post_read`, `company_read`, `tag_read`, `faculty_read` |
+| Xem bài đã duyệt, DN, nhãn, khoa, ngành | ✔ | ✔ | ✔ | ✔ | `post_read`, `company_read`, `tag_read`, `faculty_read`, `major_read` |
 | Xem hồ sơ, nhóm, thành viên đang hoạt động | ✔ theo cột (không email liên hệ, SĐT, MSSV, mã tham gia) | ✔ | ✔ | ✔ | GRANT theo cột cho `anon` (B-03) |
 | Xem bài chưa duyệt, lịch sử duyệt | — | người quản lý, phía sở hữu sản phẩm, các bên kết nối | người quản lý, các bên kết nối | ✔ | `post_read`, `review_read` |
-| Sửa hồ sơ của mình | — | ✔ (`save_student_profile`) | ✔ | ✔ | `profile_update` |
+| Sửa hồ sơ của mình | — | ✔ (`save_student_profile`; ngành → khoa theo `trg_profile_major`) | ✔ | ✔ | `profile_update` |
+| Hoàn tất đăng ký (tài khoản Google / Apple mới) | — | chính mình khi `signup_pending` | như SV | — | `complete_signup` (L-14) |
 | Tạo / sửa hồ sơ DN | — | — | của mình | — | `company_insert/update`, `tg_company_owner_role` |
 | Tạo nhóm, vào nhóm bằng mã | — | ✔ | — | — | `tg_team_before_insert`, `join_team_by_code` |
 | Sửa nhóm, bật / tắt / xem mã tham gia, mời, thu hồi, xóa thành viên, chuyển trưởng nhóm | — | trưởng nhóm | — | admin: sửa nhóm | `team_update`, `get_team_join_code`, `tg_teammember_before`, `transfer_team_leadership` |
@@ -64,7 +67,8 @@ Chỉ admin hoặc hệ thống đổi được `role`, `student_code`, `is_acti
 | Tải tệp lên bài / kết nối | — | người quản lý bài; các bên | như SV | — | `att_insert`, `post_files_write`, `conn_files_write` |
 | Tải tệp xuống | tệp công khai của bài đang hiện | tệp của bài xem được; tệp kết nối: các bên | như SV | ✔ | `attachment_link`, policy Storage (B-04) |
 | Báo cáo spam: xem, quét ngay, xử lý | — | — | — | ✔ | `scan_connection_spam`, `list_spam_reports`, `resolve_spam_report` |
-| Sửa `SystemSetting`, `ReasonOption` | — | — | — | admin | `setting_write`, `reason_write` |
+| Sửa `SystemSetting`, `ReasonOption`, `Major` | — | — | — | admin | `setting_write`, `reason_write`, `major_admin_*` |
+| Xem danh sách tài khoản (kèm email đăng nhập); khóa / mở khóa, đổi vai trò, sửa MSSV | — | — | — | admin | `admin_list_accounts`, `admin_update_account` (L-13) |
 | Nhãn | — | tạo | tạo | GV tạo, sửa; admin thêm xóa | `tag_insert`, `tag_staff_upd`, `tag_admin_del` |
 | Thông báo | — | đọc / đánh dấu đã đọc / xóa của mình | như SV | như SV | `notif_*`; chỉ hệ thống tạo (`app.notify`) |
 
@@ -74,38 +78,45 @@ Khách không ghi được gì: không cấp INSERT / UPDATE / DELETE và không
 
 | Vai trò | Action |
 |---|---|
-| Không cần đăng nhập | `signInAction`, `signOutAction`, `registerAction`, `requestPasswordResetAction`, `recordViewAction` |
+| Không cần đăng nhập | `signInAction`, `signOutAction`, `registerAction`, `requestPasswordResetAction`, `recordViewAction`, `startOAuthAction` (L-14) |
+| Phiên đặc biệt (không qua `requireUser`) | `completeSignupAction` (phiên Google / Apple chưa hoàn tất, L-14), `updatePasswordAction` (phiên từ link khôi phục, L-12) |
 | student | `createProductAction`, `updateProductAction`, `reportProgressAction`, `createGroupAction`, `respondGroupInviteAction`, `teamMemberAction`, `leaveGroupAction`, `joinGroupByCodeAction`, `setGroupJoinCodeAction`, `updateStudentAction`, `discardConnectionAction` |
 | company | `createProblemAction`, `updateProblemAction`, `approveProposalAction`, `completeConnectionAction`, `updateCompanyAction` |
 | student, company | `deletePostAction`, `setPostHiddenAction`, `resubmitPostAction`, `recordAttachmentAction`, `createConnectionAction`, `withdrawConnectionAction`, `updateConnectionRequestAction`, `acceptConnectionAction`, `rejectConnectionAction`, `cancelConnectionAction`, `sendConnectionRequestAction` (UC1, UC2), `respondConnectionAction` (UC3), `deliverConnectionMailAction` |
 | lecturer, admin | `reviewPostAction`, `scanSpamAction`, `resolveSpamAction` |
+| admin | `adminUpdateAccountAction`; đọc: `reads.adminListAccounts` (L-13) |
 | Mọi người đã đăng nhập | `markNotificationsReadAction` |
 
-`requireUser`: chưa đăng nhập hoặc tài khoản bị khóa → "Vui lòng đăng nhập để tiếp tục"; sai vai trò → "Bạn không có quyền thực hiện thao tác này". (Lớp cũ `src/server/actions/*` dùng `requireRole`: chưa đăng nhập → `/login`, bị khóa → `/`, sai vai trò → `/?error=forbidden`.)
+`requireUser`: chưa đăng nhập, tài khoản bị khóa hoặc chưa hoàn tất đăng ký → "Vui lòng đăng nhập để tiếp tục"; sai vai trò → "Bạn không có quyền thực hiện thao tác này". (Lớp cũ `src/server/actions/*` và `requireRole` đã xóa, D-01.)
 
 ### 12.6 Phân quyền route (`src/constants/roles.ts`, chặn ở `src/proxy.ts`)
 
-| Route | Khách | SV | DN | GV |
-|---|:-:|:-:|:-:|:-:|
-| `/`, `/problems`, `/products` | ✓ | ✓ | ✓ | ✓ |
-| `/problems/[id]`, `/products/[id]` (U-42) | → login (bấm thẻ: popup mời đăng nhập) | ✓ | ✓ | ✓ |
-| `/profiles/*/[id]`, `/groups/[id]`, `/guides/*`, `/privacy`, `/terms` | ✓ | ✓ | ✓ | ✓ |
-| `/login`, `/register/*`, `/forgot-password` | ✓ | → trang chính | → trang chính | → trang chính |
-| `/profiles/student`, `/groups`, `/groups/join`, `/forms/product`, `/manage/student-posts`, `/settings/student` | → login | ✓ | → `/products` | → `/review` |
-| `/profiles/company`, `/forms/problem`, `/manage/company-posts`, `/settings/company` | → login | → `/problems` | ✓ | → `/review` |
-| `/connections` | → login | ✓ | ✓ | → `/review` |
-| `/review` | → login | → `/problems` | → `/products` | ✓ |
-| `/notifications` | → login | ✓ | ✓ | ✓ |
+| Route | Khách | SV | DN | GV | Admin |
+|---|:-:|:-:|:-:|:-:|:-:|
+| `/`, `/problems`, `/products` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `/problems/[id]`, `/products/[id]` (U-42) | → login (bấm thẻ: popup mời đăng nhập) | ✓ | ✓ | ✓ | ✓ |
+| `/profiles/*/[id]`, `/groups/[id]`, `/guides/*`, `/privacy`, `/terms` | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `/login`, `/register/*` (gồm `/register/complete`), `/forgot-password` | ✓ | → trang chính | → trang chính | → trang chính | → trang chính |
+| `/profiles/student`, `/groups`, `/groups/join`, `/forms/product`, `/manage/student-posts`, `/settings/student` | → login | ✓ | → `/products` | → `/review` | → `/admin` |
+| `/profiles/company`, `/forms/problem`, `/manage/company-posts`, `/settings/company` | → login | → `/problems` | ✓ | → `/review` | → `/admin` |
+| `/connections` | → login | ✓ | ✓ | → `/review` | → `/admin` |
+| `/review` | → login | → `/problems` | → `/products` | ✓ | ✓ |
+| `/notifications` | → login | ✓ | ✓ | ✓ | ✓ |
+| `/admin` (L-13) | → login | → `/problems` | → `/products` | → `/review` | ✓ |
 
-Chưa đăng nhập bị chuyển tới `/login?next=…`; admin đi theo cột GV. Chi tiết bài toán / sản phẩm chỉ chặn khách ở giao diện (`childrenOnly` trong `PROTECTED_ROUTES`, U-42): database vẫn cho khách đọc bài đã duyệt (`post_read`, ma trận 12.4), lý do ở `docs/TRANG-THAI.md` mục 22.
+Chưa đăng nhập bị chuyển tới `/login?next=…`. Chi tiết bài toán / sản phẩm chỉ chặn khách ở giao diện (`childrenOnly` trong `PROTECTED_ROUTES`, U-42): database vẫn cho khách đọc bài đã duyệt (`post_read`, ma trận 12.4), lý do ở `docs/TRANG-THAI.md` mục 22. Tài khoản chưa hoàn tất đăng ký (L-14, chế độ Supabase) chỉ vào được `/register/complete`, `/auth/*`, `/api/*`, `/terms`, `/privacy`; trang khác chuyển về `/register/complete` (`PENDING_ALLOWED` ở `src/constants/roles.ts`).
 
 ## 13. Vòng đời trạng thái
 
 ### 13.1 Tài khoản
 
 - **Quyết định 06/12/2026 (đã làm):** mật khẩu ≥ 8 ký tự (C-01); nhận mọi email (C-02); đăng xuất về `/`. **Quyết định 08/12/2026 (đã làm, thay C-03):** đăng ký xong tự đăng nhập, vào `/settings/student` / `/settings/company` (C-04); project bật xác nhận email thì chưa có phiên, về `/?registered=confirm`.
-- **Đăng ký:** `registerAction` → `registerSchema` → `supabase.auth.signUp` kèm metadata (`role`, `full_name`, `faculty_code`, `major`, `cohort`, `phone`, `accepted_terms`, `company_name`, `website`) → trigger `handle_new_user` tạo `Profile` (+ `Company`) → có phiên thì đăng xuất ngay → trình duyệt về trang chủ, trang chủ hiện thông báo (`live-notifications.tsx`).
-- **Xác nhận email / đặt lại mật khẩu:** link trong email → `/auth/confirm` nhận `?token_hash=…&type=…&next=…` (`verifyOtp`) hoặc `?code=…` (mẫu mặc định của Supabase, `exchangeCodeForSession`, S-03) → chuyển tới `next` qua `safeInternalPath`. Link sai / hết hạn → `/login?error=confirm` hoặc `/forgot-password?error=expired`. Link khôi phục trỏ tới `/reset-password`, **trang này chưa có** (L-12).
+- **Đăng ký:** `registerAction` → `registerSchema` → `supabase.auth.signUp` kèm metadata (`role`, `full_name`, `major`, `cohort`, `phone`, `accepted_terms`; DN thêm `company_name`, `representative_name`, `website`) → trigger `handle_new_user` tạo `Profile` (+ `Company`) → có phiên thì vào trang chính của vai trò (C-04), chưa có (bật xác nhận email) thì về `/?registered=confirm`.
+  - SV (L-09): chọn **ngành** (bắt buộc) trong danh mục `Major` (12 ngành); `trg_profile_major` nhận tên hoặc mã ngành, lưu đúng tên trong danh mục và gán `faculty_id` theo ngành (ngành lạ → 23514). Hồ sơ SV hiện ngành; thẻ sản phẩm, bộ lọc vẫn theo khoa.
+  - DN (L-08): nhập **tên doanh nghiệp** và **họ tên người đại diện** (bắt buộc). `full_name` của tài khoản = người đại diện; `handle_new_user` ghi `Company.name` và `Company.representative_name`.
+- **Đăng nhập bằng Google / Apple (L-14):** nút ở trang Đăng nhập → `startOAuthAction` (provider chưa bật → báo lỗi tiếng Việt; bật / tắt ở Dashboard hoặc `config.toml`) → trang của Google / Apple → `/auth/callback` (`exchangeCodeForSession`; tài khoản bị khóa → đăng xuất, `/login?error=locked`; lỗi → `/login?error=oauth`) → tài khoản đã có: `next` hoặc trang chính; tài khoản mới: `handle_new_user` tạo hồ sơ `signup_pending` (lấy họ tên, ảnh đại diện của Google / Apple) → `/register/complete` chọn SV / DN, điền ngành hoặc tên DN + người đại diện, đồng ý điều khoản → `complete_signup` (tạo `Company` cho DN, ghi đồng ý điều khoản, bỏ `signup_pending`) → làm mới JWT → trang chính. Email đã đăng ký bằng mật khẩu thì Supabase gộp vào tài khoản cũ. Chế độ dữ liệu mẫu: popup giả lập nhập email + họ tên.
+- **Khóa / đổi vai trò (L-13):** admin dùng trang `/admin` (`admin_update_account`). Không tự khóa / tự đổi vai trò mình; tài khoản DN không đổi qua lại với vai trò khác; tài khoản chưa hoàn tất đăng ký chưa đổi được vai trò; SV còn ở trong nhóm (đang tham gia / được mời) hoặc còn kết nối cá nhân đang chờ / đang thực hiện thì chưa đổi vai trò; MSSV chỉ SV có (đổi vai trò khác thì xóa), 6–12 chữ số, không trùng. Tài khoản bị khóa: không đăng nhập được, lớp nối coi như khách, `is_staff()` / `is_admin()` sai ngay; có `SUPABASE_SECRET_KEY` thì khóa cả ở Supabase Auth (ban).
+- **Xác nhận email / đặt lại mật khẩu:** link trong email → `/auth/confirm` nhận `?token_hash=…&type=…&next=…` (`verifyOtp`) hoặc `?code=…` (mẫu mặc định của Supabase, `exchangeCodeForSession`, S-03) → chuyển tới `next` qua `safeInternalPath`. Link sai / hết hạn → `/login?error=confirm` hoặc `/forgot-password?error=expired`. Link khôi phục trỏ tới `/reset-password`, **trang này chưa có** (L-12); lớp nối đã có `updatePasswordAction`.
 - **Đăng nhập:** `signInWithPassword` → vai trò → `next` hoặc `ROLE_HOME`.
 - **Quên mật khẩu:** luôn cùng một câu trả lời; link hiệu lực 15 phút (`otp_expiry = 900` áp dụng cho **mọi** link / mã gửi qua email, kể cả xác nhận đăng ký).
 
@@ -184,7 +195,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 
 | # | Quy tắc | Nơi kiểm tra |
 |---|---|---|
-| 1 | Đăng ký chỉ tạo student / company; tự tạo `Profile` (+ `Company` nếu có `company_name`); `contact_email` mặc định = email đăng ký (người đã đăng nhập thấy, khách không thấy) | `handle_new_user` |
+| 1 | Đăng ký chỉ tạo student / company; tự tạo `Profile` (+ `Company` nếu có `company_name`, kèm người đại diện L-08); `contact_email` mặc định = email đăng ký (người đã đăng nhập thấy, khách không thấy). Tài khoản Google / Apple mới ở trạng thái chờ hoàn tất (L-14) | `handle_new_user`, `complete_signup` |
 | 2 | 1 tài khoản DN = 1 `Company`; chủ phải có vai trò company | `Company.owner_id` unique, `tg_company_owner_role` |
 | 3 | DN chỉ đăng bài toán; SV chỉ đăng project / product / paper | `tg_post_before_insert` |
 | 4 | Sản phẩm của nhóm: người đăng là trưởng nhóm; tác giả = thành viên đang hoạt động tại thời điểm xem (không ghi `ItemMember`, L-18). Sản phẩm cá nhân (`team_id` null): SV nào cũng đăng, tác giả = người đăng. Không đổi cá nhân ↔ nhóm hay nhóm sở hữu sau khi đăng | `tg_item_before`, `create_portfolio_item` |
@@ -203,7 +214,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 17 | Hoàn thành: kết nối ở giai đoạn `closing` (đủ 4 mốc); bắt buộc đánh giá 1–5 sao của DN, kiểm tra ở cuối giao dịch; tên sản phẩm bàn giao không bắt buộc | `complete_connection`, constraint trigger (L-05) |
 | 18 | Tổng giải ngân các mốc ≤ kinh phí bài toán | `tg_milestone_before` |
 | 19 | Hủy kết nối đang triển khai phải có `Attachment` loại `termination_agreement` | `tg_cr_before_update` (L-16) |
-| 20 | Tệp: MIME thuộc `attachment_allowed_mime`; dung lượng ≤ hạn mức theo loại; thuộc đúng 1 bài hoặc 1 kết nối; là tệp **hoặc** liên kết; đường dẫn nằm trong thư mục của đúng bài / kết nối | `tg_attachment_before`, `ck_att_*`, service |
+| 20 | Tệp: MIME thuộc `post_attachment_allowed_mime` (tệp bài đăng, L-11) hoặc `attachment_allowed_mime` (tệp kết nối); dung lượng ≤ hạn mức theo loại; thuộc đúng 1 bài hoặc 1 kết nối; là tệp **hoặc** liên kết; đường dẫn nằm trong thư mục của đúng bài / kết nối | `tg_attachment_before`, `ck_att_*`, service |
 | 21 | Thời hạn phản hồi kết nối thuộc `connection_ttl_options_days` (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
 | 22 | Đánh giá kết nối chỉ khi đã hoàn thành, mỗi bên 1 lần; phía DN bắt buộc (qua `complete_connection`), phía SV tùy chọn | `tg_review_conn_before`, `uq_review_side` |
 | 23 | Người dùng chỉ đổi được `read_at` của thông báo | `tg_notification_guard` |
@@ -214,6 +225,8 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 28 | `ConnectionRequest.team_info` chỉ ghi khi phía SV đồng ý lời mời của DN (`pending` → `in_progress`, `company_to_team`) | `tg_cr_team_info`, `ck_cr_team_info` |
 | 29 | Gỡ hẳn yêu cầu (UC1, tải proposal lỗi): người gửi, yêu cầu còn chờ, tạo chưa quá 15 phút, chưa có tệp đính kèm; xóa luôn email và thông báo của yêu cầu. Yêu cầu khác dùng **Rút yêu cầu** (giữ lịch sử) | `discard_connection_request` |
 | 30 | UC1 bắt buộc hồ sơ proposal và mô tả ý tưởng (≥ 20 ký tự); UC3 bắt buộc thông tin nhóm khi đồng ý lời mời. Proposal tải lên sau khi tạo yêu cầu nên chỉ kiểm ở giao diện và `src/api` (D-17); mô tả ý tưởng kiểm thêm ở lớp nối (`connectionIdeaSchema`) | `connect-problem-modal.tsx`, `src/api/connections.ts`, `src/server/bridge/actions.ts` |
+| 31 | Bài vào lượt duyệt (`PostReview` chờ duyệt, không do GV tự tạo, bài chưa xóa) phải đủ: **lĩnh vực** (nhãn `field`) và ≥ 1 nhãn công nghệ / kỹ năng (`technology`, `skill`, `programming_language`); sản phẩm: **kết quả nổi bật**; bài toán: **quyền lợi** và **kết quả mong đợi**. Thiếu → 23514 "Bài đăng còn thiếu: …". Kiểm tra cuối giao dịch (RPC ghi bài trước, nội dung sau) và trong `update_post`; Zod kiểm tra cùng luật | `app.post_missing_fields`, `trg_review_require_content`, `update_post` (L-28) |
+| 32 | Ngành phải có trong danh mục `Major`; khoa của SV luôn theo ngành | `trg_profile_major` (L-09) |
 
 ## 15. Tham số hệ thống (`SystemSetting`)
 
@@ -230,8 +243,9 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | `reminder_interval_days` | 7 | Chu kỳ nhắc kết nối quá hạn |
 | `problem_deadline_reminder_days` | 7 | Nhắc DN trước hạn bài toán |
 | `post_attachment_max_mb` | 10 | Dung lượng tệp bài đăng |
-| `connection_attachment_max_mb` | 20 | Dung lượng tệp kết nối |
-| `attachment_allowed_mime` | PDF, JPG, PNG, DOCX, XLSX, PPTX, ZIP | Loại tệp được phép (trigger + bucket) |
+| `connection_attachment_max_mb` | 20 | Dung lượng tệp kết nối (proposal PDF / DOCX / PPTX, C-05) |
+| `attachment_allowed_mime` | PDF, JPG, PNG, DOCX, XLSX, PPTX, ZIP | Loại tệp kết nối được phép (trigger + bucket `connection-attachments`) |
+| `post_attachment_allowed_mime` | PDF, JPG, PNG (L-11) | Loại tệp bài đăng được phép (trigger + bucket `post-attachments`) |
 | `avatar_max_mb` | 1 | Ảnh đại diện / logo (bucket `avatars`) |
 | `spam_window_minutes` | 10 | Cửa sổ thời gian khi quét spam |
 | `spam_max_requests` | 5 | Số yêu cầu trong cửa sổ để bị coi là spam |
@@ -244,18 +258,19 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 **Dữ liệu**
 - Xóa mềm: `Post.deleted_at`, `StudentTeam.deleted_at`. Không xóa cứng bài (trừ bài chờ duyệt chưa có kết nối, B-10), nhóm, kết nối. Rút yêu cầu = trạng thái `withdrawn`, không xóa dòng.
 - `updated_at` do `tg_set_updated_at` cập nhật (bỏ qua thay đổi chỉ ở `view_count`, `search_tsv`, `search_owner`).
-- Danh mục khởi tạo trong migration: 7 khoa, 14 lý do, 24 nhãn, các khóa `SystemSetting`; bổ sung bằng `on conflict do nothing`.
+- Danh mục khởi tạo trong migration: 7 khoa, 12 ngành (`Major`, L-09), 14 lý do, 24 nhãn, các khóa `SystemSetting`; bổ sung bằng `on conflict do nothing`.
+- Bảng `ItemMember` đã xóa (D-09, migration `20261210000005`): tác giả sản phẩm nhóm là thành viên đang hoạt động (L-18).
 - `PostDeletionLog` (chỉ chủ đọc, không ai sửa): lịch sử bài chờ duyệt đã xóa hẳn. `SpamReport`: chỉ GV / admin đọc, cập nhật.
 
 **Tìm kiếm**
 - `Post.search_tsv` là cột sinh `to_tsvector('simple', app.f_unaccent(title || ' ' || summary || ' ' || search_owner))`, index GIN `ix_post_search`.
 - `search_owner` = tên chủ bài (U-07): bài toán → tên DN; sản phẩm của nhóm → tên nhóm + họ tên thành viên đang hoạt động (tài khoản còn `is_active`); sản phẩm cá nhân → họ tên người đăng (nếu tài khoản còn hoạt động). Trigger tính lại khi đổi tên DN / nhóm / SV, khóa / mở tài khoản, vào / rời nhóm; không đổi `updated_at`. Hàm: `app.post_owner_texts(uuid[])`, `app.refresh_post_owner(uuid[])` (chỉ cập nhật dòng thay đổi).
-- Frontend: `normalizeKeyword()` (bỏ dấu, ký tự đặc biệt) → `textSearch('search_tsv', …, { type: 'plain', config: 'simple' })`: mọi từ phải khớp **nguyên từ**, chưa tìm theo tiền tố (D-03). Trang Duyệt bài dùng chung cột này. Chế độ dữ liệu mẫu (`src/api/problems.ts`, `products.ts`) khớp tiêu đề, tóm tắt, tên DN / nhóm / tác giả.
+- Frontend: `normalizeKeyword()` (bỏ dấu, ký tự đặc biệt) → `prefixTsQuery()` → `textSearch('search_tsv', 'tu1:* & tu2:*', { config: 'simple' })`: mọi từ khớp theo **tiền tố** (D-03), gõ dở "Nguy", "h" vẫn ra kết quả; index GIN vẫn dùng được (bộ large: `h:*` trang đầu 0,14 ms, đếm 45.668 bài 25 ms). Ô tìm của trang Bài toán / Sản phẩm tự lọc sau khi ngừng gõ 0,4 giây. Trang Duyệt bài dùng chung cột này. Chế độ dữ liệu mẫu (`src/api/problems.ts`, `products.ts`) khớp chuỗi con của tiêu đề, tóm tắt, tên DN / nhóm / tác giả.
 - Lọc nhiều nhãn: bài có **ít nhất một** nhãn đã chọn trong cùng một ô lọc; giữa các ô (Lĩnh vực, Kỹ năng, Trạng thái / Phân loại) là **và**. Lĩnh vực (`fields`) và Kỹ năng (`skills`) chọn được nhiều giá trị (U-19).
 - Trang vượt quá số trang (kết quả vừa ít đi): `catalog()` bắt `PGRST103`, trả trang rỗng kèm tổng số; giao diện lùi về trang cuối (D-14).
 
 **Tệp**
-- Bucket private `post-attachments` (10 MB), `connection-attachments` (20 MB); bucket công khai `avatars` (1 MB, JPG / PNG / WEBP, mỗi người chỉ ghi vào `{user_id}/`).
+- Bucket private `post-attachments` (10 MB, JPG / PNG / PDF theo form đăng bài, L-11), `connection-attachments` (20 MB, 7 loại; form đề xuất nhận PDF / DOCX / PPTX, C-05); bucket công khai `avatars` (1 MB, JPG / PNG / WEBP, mỗi người chỉ ghi vào `{user_id}/`). Ô chọn tệp (`file-dropzone.tsx`) kiểm tra đuôi tệp và dung lượng trước khi tải lên, kể cả khi kéo thả.
 - Policy Storage kiểm quyền theo thư mục đầu tiên (`app.path_uuid`), cùng quy tắc với bảng `Attachment`; service kiểm tra đường dẫn bắt đầu bằng `{id cha}/`.
 - Tải lên: trình duyệt tải thẳng lên Storage (tránh giới hạn kích thước body của Server Action) rồi gọi `recordAttachmentAction`.
 - Tải xuống: `/attachments/[id]` → RPC `attachment_link` kiểm quyền → signed URL **60 giây** tạo bằng phiên người xem (policy Storage kiểm lại). Khách gặp tệp không công khai → `/login?next=<trang bài>`. Khách đọc được dòng `Attachment` của bài xem được (tên, loại, dung lượng, `is_public`), không có `storage_path`, `external_url`.
@@ -352,8 +367,10 @@ Frontend không ghi thẳng: `src/api/*.ts` → `src/server/bridge/actions.ts` �
 | Tải tệp xuống | `rpc('attachment_link', { p_id })` rồi signed URL 60 giây (mục 16) | Mục 12.4 |
 | Xóa tệp trong Storage | `storage.remove` | Chỉ người đã tải tệp lên |
 | Đánh dấu đã đọc | UPDATE `Notification.read_at` | Người nhận |
+| Hoàn tất đăng ký Google / Apple | `rpc('complete_signup', { p })`: `role` (`student` \| `company`), `full_name` (DN: người đại diện), `accepted_terms`, `phone`; SV: `major`, `cohort`; DN: `company_name`, `website` | Chính tài khoản đang `signup_pending` (L-14) |
+| Quản trị tài khoản | `rpc('admin_list_accounts', { p_query, p_role, p_status: 'active' \| 'locked' \| 'pending', p_limit ≤ 60, p_offset })`, `rpc('admin_update_account', { p_user, p: { role?, is_active?, student_code? ('' = xóa) } })` | Admin đang hoạt động (L-13) |
 | Quét spam ngay / danh sách / xử lý | `rpc('scan_connection_spam')`, `rpc('list_spam_reports', { p_status })`, `rpc('resolve_spam_report', { p_id, p_status: 'dismissed' \| 'confirmed', p_note })` | GV, admin |
-| Claim vai trò | `public.custom_access_token_hook` gắn `user_role` vào JWT; Supabase Auth gọi bằng role `supabase_auth_admin`, được cấp quyền đọc cột `id, role, is_active` của `Profile` và USAGE trên schema `extensions` (S-01) | Supabase Auth |
+| Claim vai trò | `public.custom_access_token_hook` gắn `user_role` vào JWT (và `signup_pending: true` khi tài khoản chưa hoàn tất đăng ký, L-14); Supabase Auth gọi bằng role `supabase_auth_admin`, được cấp quyền đọc cột `id, role, is_active, signup_pending` của `Profile` và USAGE trên schema `extensions` (S-01) | Supabase Auth |
 
 Views (`security_invoker`, theo RLS của người xem): `"ModerationQueue"` (tên chủ bài = tên SV với sản phẩm cá nhân), `"ConnectionDashboard"` (nối LEFT với bài toán; tiêu đề = tên bài toán hoặc tên sản phẩm), `"FieldInterest"`, `"ConnectionProgress"`.
 

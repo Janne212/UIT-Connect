@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Session } from '@/types'
 import { decodeSession, SESSION_COOKIE } from '@/lib/session'
-import { findRouteRule, GUEST_ONLY_ROUTES, ROLE_HOME } from '@/constants/roles'
+import { COMPLETE_SIGNUP_PATH, findRouteRule, GUEST_ONLY_ROUTES, PENDING_ALLOWED, ROLE_HOME } from '@/constants/roles'
 import { isSupabaseConfigured, updateSession } from '@/lib/supabase/proxy'
 
 /**
@@ -12,8 +12,9 @@ import { isSupabaseConfigured, updateSession } from '@/lib/supabase/proxy'
  * - Đăng nhập rồi mà vào sai vai trò         -> trang chủ của vai trò đó
  * - Đăng nhập rồi mà vào /login, /register   -> trang chủ của vai trò đó
  *
- * Có cấu hình Supabase (.env.local): phiên = JWT Supabase (làm mới mỗi request, vai trò từ claim user_role; admin dùng
- * giao diện giảng viên). Chưa có: cookie phiên giả của chế độ dữ liệu mẫu. Đây chỉ là điều hướng; quyền thật do RLS.
+ * Có cấu hình Supabase (.env.local): phiên = JWT Supabase (làm mới mỗi request, vai trò từ claim user_role; L-13: admin
+ * có vai trò riêng). Chưa có: cookie phiên giả của chế độ dữ liệu mẫu. Đây chỉ là điều hướng; quyền thật do RLS.
+ * L-14: tài khoản vừa tạo bằng Google / Apple chưa chọn vai trò (claim signup_pending) chỉ được vào trang hoàn tất đăng ký.
  */
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next()
@@ -21,8 +22,18 @@ export async function proxy(request: NextRequest) {
   if (isSupabaseConfigured()) {
     const res = await updateSession(request)
     response = res.response
-    const role = res.user?.role === 'admin' ? 'lecturer' : res.user?.role
-    session = res.user && (role === 'student' || role === 'company' || role === 'lecturer') ? { userId: res.user.id, role } : null
+    if (res.user?.pending) {
+      const { pathname } = request.nextUrl
+      if (PENDING_ALLOWED.some((r) => pathname === r || pathname.startsWith(r + '/'))) return response
+      const r = NextResponse.redirect(new URL(COMPLETE_SIGNUP_PATH, request.url))
+      response.cookies.getAll().forEach((c) => r.cookies.set(c))
+      return r
+    }
+    const role = res.user?.role
+    session =
+      res.user && (role === 'student' || role === 'company' || role === 'lecturer' || role === 'admin')
+        ? { userId: res.user.id, role }
+        : null
   } else {
     session = decodeSession(request.cookies.get(SESSION_COOKIE)?.value)
   }

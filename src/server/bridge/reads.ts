@@ -1,5 +1,7 @@
 import 'server-only'
-import type { AppNotification, Company, Connection, Group, Lecturer, Problem, Product, Session, Student } from '@/types'
+import type {
+  AdminAccount, AdminAccountFilter, AppNotification, Company, Connection, Group, Lecturer, Problem, Product, Session, Student,
+} from '@/types'
 import * as q from '@/lib/queries/frontend'
 import { getConnectionTtlOptions, getAttachmentLimits } from '@/lib/queries/catalog'
 import { toConnection, toNotification } from '@/lib/mappers/connections'
@@ -15,6 +17,7 @@ import { BridgeError, requireUser, sessionOf, type Viewer } from './context'
 type Ids = (string | null | undefined)[]
 export type EntityRefs = { students?: Ids; companies?: Ids; groups?: Ids; lecturers?: Ids }
 export type Entities = { students: Student[]; companies: Company[]; groups: Group[]; lecturers: Lecturer[] }
+const ADMIN_PAGE_SIZE = 20
 const uniq = (ids: (string | null | undefined)[] = []) => [...new Set(ids.filter((x): x is string => !!x))].slice(0, 200)
 
 async function joinCodes(db: DB, teamIds: string[]) {
@@ -291,6 +294,42 @@ export const reads = {
   },
   async countUnread(v: Viewer) {
     return v.user ? q.countUnread(v.db) : 0
+  },
+
+  // ------------------------------------------------------------ Quản trị tài khoản (L-13)
+  async adminListAccounts(v: Viewer, f: AdminAccountFilter): Promise<{ items: AdminAccount[]; total: number; pageSize: number }> {
+    requireUser(v, 'admin')
+    const pageSize = ADMIN_PAGE_SIZE
+    const page = Math.max(1, Math.floor(Number(f?.page) || 1))
+    const { data, error } = await v.db.rpc('admin_list_accounts', {
+      p_query: f?.query?.trim() || undefined,
+      p_role: f?.role || undefined,
+      p_status: f?.status || undefined,
+      p_limit: pageSize,
+      p_offset: (page - 1) * pageSize,
+    })
+    if (error) throw error
+    const items = data.map((r): AdminAccount => ({
+      id: r.id,
+      email: r.email,
+      name: r.full_name,
+      role: r.role,
+      active: r.is_active,
+      pending: r.signup_pending,
+      studentCode: r.student_code ?? '',
+      detail: r.role === 'company' ? r.company_name ?? '' : r.role === 'student' ? [r.major, r.faculty_name].filter(Boolean).join(' · ') : r.faculty_name ?? '',
+      createdAt: r.created_at,
+      lastSignInAt: r.last_sign_in_at,
+    }))
+    // Trang vượt quá số dòng (vừa lọc lại / vừa đổi vai trò) thì RPC không trả dòng nào nên không có total_count: đếm lại
+    if (!items.length && page > 1) {
+      const head = await v.db.rpc('admin_list_accounts', {
+        p_query: f?.query?.trim() || undefined, p_role: f?.role || undefined, p_status: f?.status || undefined, p_limit: 1, p_offset: 0,
+      })
+      if (head.error) throw head.error
+      return { items, total: Number(head.data[0]?.total_count ?? 0), pageSize }
+    }
+    return { items, total: Number(data[0]?.total_count ?? 0), pageSize }
   },
 
   // ------------------------------------------------------------ Spam (B-08)

@@ -192,7 +192,7 @@ export default function ProblemDetailView({ id }: { id: string }) {
       <PostStatusBanner
         status={problem.status}
         review={problem.review}
-        owner={isOwner || session?.role === 'lecturer'}
+        owner={isOwner || can(session?.role, 'reviewPosts')}
       />
       <DetailHero
         title={problem.title}

@@ -1,6 +1,4 @@
 import type { PostgrestError } from '@supabase/supabase-js';
-import type { ZodError } from 'zod';
-import type { ActionState } from '@/types/backend';
 
 // Đổi lỗi Postgres/PostgREST thành thông báo tiếng Việt; không để lộ nội dung lỗi nội bộ.
 export function mapDbError(error: Pick<PostgrestError, 'code' | 'message'>): string {
@@ -43,6 +41,9 @@ const UNIQUE_MESSAGES: Array<[string, string]> = [
   ['TeamMember_pkey', 'Sinh viên đã có trong danh sách của nhóm'],
   // C-06: mỗi thao tác (yêu cầu / đồng ý / từ chối) của một kết nối có một email
   ['uq_cm_kind', 'Email thông báo của thao tác này đã được lưu'],
+  // L-13: admin sửa MSSV (RPC admin_update_account tự raise câu này; ghi thẳng bảng thì gặp tên ràng buộc)
+  ['MSSV này đã thuộc tài khoản khác', 'MSSV này đã thuộc tài khoản khác'],
+  ['Profile_student_code_key', 'MSSV này đã thuộc tài khoản khác'],
 ];
 
 // Tên ràng buộc CHECK (schema_v1_1_tables.sql + các migration giai đoạn 2) mà người dùng hay gặp
@@ -67,16 +68,3 @@ function isOwnMessage(message: string | undefined) {
   return !!message && /[À-ỹ]/.test(message) && !/permission denied/i.test(message);
 }
 
-export function dbErrorState(error: Pick<PostgrestError, 'code' | 'message'>): ActionState {
-  return { error: mapDbError(error) };
-}
-
-// Gom lỗi Zod theo tên ô để form hiển thị sát ô nhập
-export function zodErrorState(error: ZodError): ActionState {
-  const fieldErrors: Record<string, string> = {};
-  for (const issue of error.issues) {
-    const key = issue.path.join('.') || '_';
-    if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-  }
-  return { error: error.issues[0]?.message ?? 'Dữ liệu chưa hợp lệ', fieldErrors };
-}

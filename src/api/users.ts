@@ -37,8 +37,8 @@ export function summarizeCompany(c: Company): UserSummary {
   }
 }
 
-export function summarizeLecturer(l: Lecturer): UserSummary {
-  return { id: l.id, role: 'lecturer', name: l.name, initials: l.initials, subtitle: l.faculty }
+export function summarizeLecturer(l: Lecturer, role: Role = 'lecturer'): UserSummary {
+  return { id: l.id, role, name: l.name, initials: l.initials, subtitle: role === 'admin' ? 'Quản trị viên' : l.faculty }
 }
 
 /** Đồng bộ (không await) - dùng trong header để không nhấp nháy */
@@ -54,8 +54,13 @@ export function getUserSummarySync(session: Session | null): UserSummary | null 
     const c = db.companies.find((x) => x.id === session.userId)
     return c ? summarizeCompany(c) : null
   }
+  // Giảng viên và admin (L-13) cùng nằm trong danh sách lecturers (lớp nối nạp hồ sơ admin vào đây)
   const l = db.lecturers.find((x) => x.id === session.userId)
-  return l ? summarizeLecturer(l) : null
+  if (l) return summarizeLecturer(l, session.role)
+  // Dữ liệu mẫu: quản trị viên không có hồ sơ giảng viên
+  return session.role === 'admin'
+    ? { id: session.userId, role: 'admin', name: 'Quản trị viên', initials: 'QT', subtitle: 'Quản trị viên' }
+    : null
 }
 
 export async function getStudent(id: string) {

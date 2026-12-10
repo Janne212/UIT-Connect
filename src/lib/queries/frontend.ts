@@ -1,6 +1,6 @@
 import 'server-only'
 import type { DB } from '@/lib/db'
-import { normalizeKeyword } from '@/lib/utils'
+import { normalizeKeyword, prefixTsQuery } from '@/lib/utils'
 import { todayVN } from '@/lib/time'
 import type {
   AttachmentRow, CompanyRow, ConnectionRow, ItemRow, MemberRow, NotificationRow, PostBaseRow, ProblemRow, ProfileRow, TeamRow,
@@ -89,7 +89,7 @@ async function catalog<T>(db: DB, columns: string, f: CatalogFilters, build: (q:
   if (fieldIds.length) q = q.in('tf.tag_id', fieldIds)
   if (skillIds.length) q = q.in('ts.tag_id', skillIds)
   const keyword = normalizeKeyword(f.query)
-  if (keyword) q = q.textSearch('search_tsv', keyword, { type: 'plain', config: 'simple' })
+  if (keyword) q = q.textSearch('search_tsv', prefixTsQuery(keyword), { config: 'simple' })
   q = build(q) ?? q
   q = f.sort === 'views' ? q.order('view_count', { ascending: false }).order('published_at', { ascending: false })
     : q.order('published_at', { ascending: f.sort === 'oldest' })
@@ -319,7 +319,7 @@ export async function listReviewPosts(db: DB, query: string, decidedLimit = 300)
   const keyword = normalizeKeyword(query)
   const base = () => {
     let q = from(db, 'Post').select(MANAGE).is('deleted_at', null)
-    if (keyword) q = q.textSearch('search_tsv', keyword, { type: 'plain', config: 'simple' })
+    if (keyword) q = q.textSearch('search_tsv', prefixTsQuery(keyword), { config: 'simple' })
     return q
   }
   const [pending, decided] = await Promise.all([

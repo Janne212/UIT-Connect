@@ -3,12 +3,21 @@ import { getInitials } from '@/components/ui/avatar/avatar'
 import { readSessionCookie } from '@/lib/session'
 import { delay, newId, read, write } from './mock/db'
 import { ApiError } from './errors'
+import { facultyOfMajor } from '@/constants/options'
 import { BACKEND } from './backend/config'
-import { FACULTY_DB_NAME } from '@/constants/options'
 import { act, call } from './backend/client'
-import { registerAction, requestPasswordResetAction, signInAction, signOutAction } from '@/server/bridge/actions'
+import {
+  completeSignupAction,
+  registerAction,
+  requestPasswordResetAction,
+  signInAction,
+  signOutAction,
+  startOAuthAction,
+  type OAuthProvider,
+} from '@/server/bridge/actions'
 
 export { ApiError }
+export type { OAuthProvider }
 
 /** S-07: phiên hiện tại của trình duyệt. Cookie phiên dùng chung mọi tab nên có thể khác phiên lúc tải trang */
 export async function getCurrentSession(): Promise<Session | null> {
@@ -24,6 +33,7 @@ export async function login(email: string, password: string): Promise<Session> {
   const acc = read().accounts.find((a) => a.email.toLowerCase() === email.trim().toLowerCase())
   // L-23: một câu chung cho cả hai trường hợp, không cho người ngoài dò email nào đã đăng ký
   if (!acc || acc.password !== password) throw new ApiError('Email hoặc mật khẩu không đúng.')
+  if (acc.active === false) throw new ApiError('Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.')
   return { userId: acc.id, role: acc.role }
 }
 
@@ -36,7 +46,8 @@ function ensureEmailFree(email: string) {
 export interface RegisterStudentInput {
   name: string
   email: string
-  faculty: string
+  /** L-09: ngành; khoa suy ra theo ngành */
+  major: string
   cohort: string
   phone: string
   password: string
@@ -47,9 +58,8 @@ export interface RegisterStudentInput {
  * confirm = project bật xác nhận email: chưa có phiên, phải mở email xác nhận rồi mới đăng nhập.
  */
 export async function registerStudentAccount(input: RegisterStudentInput) {
-  // database còn tên cũ ở hai khoa: đổi sang tên đó để lớp nối tra được mã khoa
-  const faculty = FACULTY_DB_NAME[input.faculty] ?? input.faculty
-  return act(registerAction({ role: 'student', ...input, faculty }), { refresh: false })
+  // L-09: gửi ngành, database tự gán khoa theo bảng "Major" (không cần đổi tên khoa như trước)
+  return act(registerAction({ role: 'student', ...input }), { refresh: false })
 }
 
 export async function registerCompanyAccount(input: RegisterCompanyInput) {
@@ -65,13 +75,15 @@ export async function registerStudent(input: RegisterStudentInput): Promise<Sess
   ensureEmailFree(input.email)
   const id = newId('s')
   write((db) => {
-    db.accounts.push({ id, role: 'student', email: input.email.trim(), password: input.password })
+    db.accounts.push({ id, role: 'student', email: input.email.trim(), password: input.password, createdAt: new Date().toISOString() })
+    const faculty = facultyOfMajor(input.major)
     db.students.push({
       id,
       name: input.name.trim(),
-      faculty: input.faculty,
+      faculty,
+      major: input.major,
       cohort: input.cohort,
-      headline: `Sinh viên ${input.faculty}`,
+      headline: `Sinh viên ngành ${input.major}`,
       email: input.email.trim(),
       phone: input.phone,
       portfolio: '',
@@ -87,6 +99,8 @@ export async function registerStudent(input: RegisterStudentInput): Promise<Sess
 
 export interface RegisterCompanyInput {
   name: string
+  /** L-08: họ tên người đại diện */
+  representative: string
   email: string
   phone: string
   website: string
@@ -98,7 +112,7 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Sess
   ensureEmailFree(input.email)
   const id = newId('c')
   write((db) => {
-    db.accounts.push({ id, role: 'company', email: input.email.trim(), password: input.password })
+    db.accounts.push({ id, role: 'company', email: input.email.trim(), password: input.password, createdAt: new Date().toISOString() })
     db.companies.push({
       id,
       name: input.name.trim(),
@@ -111,11 +125,87 @@ export async function registerCompany(input: RegisterCompanyInput): Promise<Sess
       about: [],
       capabilities: [],
       directions: [],
-      representative: { name: '', email: '', phone: '', website: '' },
+      representative: { name: input.representative.trim(), email: '', phone: '', website: '' },
       partnerSince: String(new Date().getFullYear()),
     })
   })
   return { userId: id, role: 'company' }
+}
+
+/* ------------------------------------------------------------------ */
+/* L-14: đăng nhập bằng Google / Apple                                 */
+/* ------------------------------------------------------------------ */
+
+/** Thông tin Google / Apple trả về (chế độ dữ liệu mẫu: người dùng tự nhập trong popup giả lập) */
+export interface OAuthProfile {
+  provider: OAuthProvider
+  email: string
+  name: string
+}
+
+/** Chế độ BACKEND: mở trang đăng nhập của Google / Apple (quay về /auth/callback, rồi về `next`) */
+export async function startOAuth(provider: OAuthProvider, next?: string | null) {
+  const url = await act(startOAuthAction(provider, next), { refresh: false })
+  window.location.assign(url)
+}
+
+/**
+ * Chế độ dữ liệu mẫu: giả lập Google / Apple. Email đã có tài khoản thì đăng nhập luôn; chưa có thì phải hoàn tất đăng
+ * ký (chọn vai trò, điền thông tin) như chế độ BACKEND.
+ */
+export async function mockOAuthSignIn(profile: OAuthProfile): Promise<{ session: Session } | { pending: OAuthProfile }> {
+  await delay(null, 300)
+  const acc = read().accounts.find((a) => a.email.toLowerCase() === profile.email.trim().toLowerCase())
+  if (!acc) return { pending: { ...profile, email: profile.email.trim(), name: profile.name.trim() } }
+  if (acc.active === false) throw new ApiError('Tài khoản đã bị khóa. Hãy liên hệ quản trị viên.')
+  return { session: { userId: acc.id, role: acc.role } }
+}
+
+export interface CompleteSignupInput {
+  role: 'student' | 'company'
+  /** SV: họ tên; DN: tên doanh nghiệp */
+  name: string
+  representative?: string
+  phone: string
+  major?: string
+  cohort?: string
+  website?: string
+  /** Chỉ dùng ở chế độ dữ liệu mẫu (BACKEND lấy email từ phiên Google / Apple) */
+  oauth?: OAuthProfile
+}
+
+/** Hoàn tất đăng ký sau Google / Apple: chọn vai trò và điền thông tin còn thiếu. Trả phiên đăng nhập. */
+export async function completeSignup(input: CompleteSignupInput): Promise<Session> {
+  if (BACKEND) {
+    const { oauth: _oauth, ...rest } = input
+    return act(completeSignupAction(rest), { refresh: false })
+  }
+  if (!input.oauth) throw new ApiError('Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại bằng Google / Apple.')
+  const password = newId('oauth') // tài khoản Google / Apple không có mật khẩu dùng được
+  const session =
+    input.role === 'student'
+      ? await registerStudent({
+          name: input.name,
+          email: input.oauth.email,
+          major: input.major ?? '',
+          cohort: input.cohort ?? '',
+          phone: input.phone,
+          password,
+        })
+      : await registerCompany({
+          name: input.name,
+          representative: input.representative ?? '',
+          email: input.oauth.email,
+          phone: input.phone,
+          website: input.website ?? '',
+          password,
+        })
+  const provider = input.oauth.provider
+  write((db) => {
+    const acc = db.accounts.find((a) => a.id === session.userId)
+    if (acc) acc.provider = provider
+  })
+  return session
 }
 
 /** Gửi email khôi phục mật khẩu (giả lập: chỉ kiểm tra email có tồn tại) */

@@ -181,7 +181,7 @@ export default function ProductDetailView({ id }: { id: string }) {
       <PostStatusBanner
         status={product.status}
         review={product.review}
-        owner={isAuthor || isMember || session?.role === 'lecturer'}
+        owner={isAuthor || isMember || can(session?.role, 'reviewPosts')}
       />
       <DetailHero
         title={product.title}

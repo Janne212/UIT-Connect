@@ -19,6 +19,7 @@ export function toStudent(p: ProfileRow): Student {
     id: p.id,
     name: p.full_name,
     faculty: p.Faculty?.name ?? p.major ?? '',
+    major: p.major ?? undefined,
     cohort: p.cohort ?? '',
     headline: p.headline ?? '',
     email: p.contact_email ?? '',

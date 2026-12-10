@@ -8,7 +8,7 @@
 /* ------------------------------------------------------------------ */
 
 /** student = Sinh viên | company = Doanh nghiệp | lecturer = Giảng viên */
-export type Role = 'student' | 'company' | 'lecturer'
+export type Role = 'student' | 'company' | 'lecturer' | 'admin'
 
 export interface Session {
   userId: string
@@ -21,6 +21,47 @@ export interface Account {
   email: string
   /** Chỉ dùng cho dữ liệu giả. Backend thật không bao giờ trả mật khẩu về frontend. */
   password: string
+  /** L-13 (dữ liệu giả): false = bị quản trị viên khóa */
+  active?: boolean
+  /** L-13 (dữ liệu giả): MSSV do quản trị viên sửa */
+  studentCode?: string
+  /** L-14 (dữ liệu giả): tài khoản tạo bằng Google / Apple */
+  provider?: 'google' | 'apple'
+  createdAt?: string
+}
+
+/** L-13: một dòng của trang Quản trị tài khoản */
+export interface AdminAccount {
+  id: string
+  email: string
+  name: string
+  role: Role
+  /** false = bị khóa */
+  active: boolean
+  /** L-14: tạo bằng Google / Apple, chưa hoàn tất đăng ký */
+  pending: boolean
+  /** MSSV (chỉ sinh viên; chuỗi rỗng nếu chưa có) */
+  studentCode: string
+  /** SV: ngành · khoa; DN: tên doanh nghiệp; GV / admin: khoa */
+  detail: string
+  createdAt: string
+  lastSignInAt: string | null
+}
+
+export type AdminAccountStatus = 'active' | 'locked' | 'pending'
+
+export interface AdminAccountFilter {
+  query: string
+  role: Role | ''
+  status: AdminAccountStatus | ''
+  page: number
+}
+
+/** Thay đổi admin được làm với một tài khoản */
+export interface AdminAccountPatch {
+  role?: Role
+  active?: boolean
+  studentCode?: string
 }
 
 /* ------------------------------------------------------------------ */
@@ -52,8 +93,10 @@ export interface StudentSkills {
 export interface Student {
   id: string
   name: string
-  /** Khoa / chuyên ngành, ví dụ "Khoa học Máy tính" */
+  /** Khoa, ví dụ "Khoa học Máy tính" (L-09: suy ra từ ngành) */
   faculty: string
+  /** L-09: ngành, ví dụ "Trí tuệ Nhân tạo" (tài khoản cũ có thể chưa có) */
+  major?: string
   /** Khóa, ví dụ "K2024" */
   cohort: string
   /** Mô tả ngắn (trang Chỉnh sửa hồ sơ) */

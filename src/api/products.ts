@@ -8,6 +8,7 @@ import { storeMockFiles } from './mock/files'
 import { readSessionCookie } from '@/lib/session'
 import { facultyCodeOf } from '@/constants/options'
 import { isParticipant } from './connections'
+import { can } from '@/constants/roles'
 import {
   createProductAction,
   deletePostAction,
@@ -89,7 +90,7 @@ export async function getProduct(id: string) {
 export function canViewProduct(p: Product, session: Session | null) {
   if (BACKEND || p.status === 'approved') return true
   if (!session) return false
-  if (session.role === 'lecturer') return true
+  if (can(session.role, 'reviewPosts')) return true // L-13: GV và quản trị viên
   if (session.role === 'student') {
     if (p.authorIds.includes(session.userId)) return true
     const group = p.groupId ? read().groups.find((g) => g.id === p.groupId) : undefined
