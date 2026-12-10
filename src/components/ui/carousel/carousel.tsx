@@ -2,6 +2,7 @@
 
 import { Children, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import Icon from '../icon/icon'
+import { useDragScroll } from '@/hooks/use-drag'
 
 export interface CarouselProps {
   /** Tiêu đề hiện bên trái, nút mũi tên nằm bên phải cùng hàng */
@@ -16,7 +17,8 @@ export interface CarouselProps {
 
 /**
  * Carousel - hàng thẻ cuộn ngang, bấm mũi tên để qua trang.
- * Kéo / vuốt ngang cũng được (scroll-snap). Mũi tên mờ đi khi đã tới đầu hoặc cuối.
+ * Vuốt ngang cũng được (scroll-snap). Mũi tên mờ đi khi đã tới đầu hoặc cuối.
+ * U-48: giữ chuột kéo ngang để cuộn (trước chỉ vuốt cảm ứng / bàn di chuột được); thả chuột sau khi kéo không mở thẻ.
  */
 export default function Carousel({
   title,
@@ -27,6 +29,7 @@ export default function Carousel({
 }: CarouselProps) {
   const track = useRef<HTMLDivElement>(null)
   const [edge, setEdge] = useState({ start: true, end: false })
+  useDragScroll(track)
 
   const update = useCallback(() => {
     const el = track.current
@@ -71,7 +74,7 @@ export default function Carousel({
       <div
         ref={track}
         onScroll={update}
-        className="-mx-2 -my-3 flex snap-x snap-mandatory scroll-px-2 gap-5 overflow-x-auto scroll-smooth px-2 py-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="-mx-2 -my-3 flex cursor-grab snap-x snap-mandatory scroll-px-2 gap-5 overflow-x-auto scroll-smooth px-2 py-3 [scrollbar-width:none] data-dragging:cursor-grabbing data-dragging:snap-none data-dragging:scroll-auto data-dragging:select-none [&::-webkit-scrollbar]:hidden"
       >
         {Children.map(children, (child) => (
           <div className={`shrink-0 snap-start ${itemClassName}`}>{child}</div>
