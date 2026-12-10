@@ -216,7 +216,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 18 | Tổng giải ngân các mốc ≤ kinh phí bài toán | `tg_milestone_before` |
 | 19 | Hủy kết nối đang triển khai phải có `Attachment` loại `termination_agreement` | `tg_cr_before_update` (L-16) |
 | 20 | Tệp: MIME thuộc `post_attachment_allowed_mime` (tệp bài đăng, L-11) hoặc `attachment_allowed_mime` (tệp kết nối); dung lượng ≤ hạn mức theo loại; thuộc đúng 1 bài hoặc 1 kết nối; là tệp **hoặc** liên kết; đường dẫn nằm trong thư mục của đúng bài / kết nối | `tg_attachment_before`, `ck_att_*`, service |
-| 21 | Thời hạn phản hồi kết nối thuộc `connection_ttl_options_days`, người gửi chọn ở ô **Hạn phản hồi** của popup tạo kết nối, mặc định `connection_default_ttl_days` (U-51) (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
+| 21 | Thời hạn phản hồi kết nối: 7 ngày kể từ ngày gửi (`connection_default_ttl_days`), người gửi không chọn (U-54; lớp nối luôn gửi giá trị mặc định). Database còn nhận mọi giá trị thuộc `connection_ttl_options_days` (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
 | 22 | Đánh giá kết nối chỉ khi đã hoàn thành, mỗi bên 1 lần; phía DN bắt buộc (qua `complete_connection`), phía SV tùy chọn | `tg_review_conn_before`, `uq_review_side` |
 | 23 | Người dùng chỉ đổi được `read_at` của thông báo | `tg_notification_guard` |
 | 24 | Tên nhóm không trùng (không phân biệt hoa thường, có / không dấu) | `uq_team_name_active` |
@@ -377,11 +377,11 @@ Views (`security_invoker`, theo RLS của người xem): `"ModerationQueue"` (t�
 
 ## 18. UCAI
 
-- Trợ lý AI viết **Mô tả tóm tắt** trong form đăng bài toán và đăng sản phẩm. Giao diện: `src/features/management/components/ucai-summary-field.tsx` (lớp mờ "UCAI đang tóm tắt", xóa nội dung cũ, chữ chạy ra dần, nút "Tóm tắt lại"). API: `src/app/api/ai/summarize/route.ts`, giữ trong Next.js.
-- **Hợp đồng (giữ nguyên để frontend không phải sửa):** `POST /api/ai/summarize`, JSON `{ "text": "<mô tả đầy đủ>", "kind": "problem" | "product" }`.
+- Trợ lý AI viết **Mô tả tóm tắt** trong form đăng bài toán và đăng sản phẩm; U-54: rút gọn **Mô tả cơ bản nội dung proposal** ở form tạo kết nối của SV (`kind: "proposal"`, tóm tắt chính nội dung ô, chưa đọc tệp proposal). Giao diện: `src/features/management/components/ucai-summary-field.tsx` (lớp mờ "UCAI đang tóm tắt", xóa nội dung cũ, chữ chạy ra dần, nút "Tóm tắt lại"). API: `src/app/api/ai/summarize/route.ts`, giữ trong Next.js.
+- **Hợp đồng (giữ nguyên để frontend không phải sửa):** `POST /api/ai/summarize`, JSON `{ "text": "<mô tả đầy đủ>", "kind": "problem" | "product" | "proposal" }`.
   - Thành công: `200`, `text/plain; charset=utf-8`, **stream** từng đoạn chữ (không bọc JSON, không SSE).
   - `400` dữ liệu sai hoặc `text` < 20 ký tự; `401` chưa đăng nhập; `403` không phải SV / DN; `429` vượt giới hạn gọi hoặc nhà cung cấp quá tải; `5xx` lỗi khác. Lỗi luôn là JSON `{ "error": "<câu tiếng Việt ngắn>" }`, frontend hiện nguyên câu.
-- Nội dung: 1 câu tiếng Việt, tối đa khoảng 160 ký tự, không xuống dòng, không dấu ngoặc kép (`SYSTEM_PROMPT` trong `route.ts`).
+- Nội dung: 1 câu tiếng Việt, tối đa khoảng 160 ký tự (`proposal`: 2–3 câu, tối đa khoảng 400 ký tự), không xuống dòng, không dấu ngoặc kép (`SYSTEM_PROMPT` trong `route.ts`).
 - Nhà cung cấp: chuẩn OpenAI-compatible chat completions; `AI_BASE_URL` mặc định trỏ tới Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`); có `AI_API_KEY` thì bắt buộc `AI_MODEL`. Chưa có `AI_API_KEY` → chạy giả lập (câu đầu của mô tả). Header `X-UCAI-Mode: mock` (giả lập) hoặc `ai`.
 - **Bảo vệ (T-06):** có Supabase thì bắt buộc phiên SV / DN (chế độ dữ liệu mẫu không kiểm tra); tối đa 20 lần / 10 phút mỗi người; đầu vào cắt ở 6000 ký tự; gọi nhà cung cấp tối đa 20 giây; khóa chỉ nằm ở server. Bộ đếm nằm trong bộ nhớ một tiến trình (D-07).
 - Thử nhanh (chế độ dữ liệu mẫu; có Supabase thì cần cookie phiên SV / DN):
