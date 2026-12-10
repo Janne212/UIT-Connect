@@ -13,6 +13,8 @@ import DetailContentPanel from '@/components/ui/article-panel/detail-content'
 import EmptyState from '@/components/ui/empty-state/empty-state'
 import LoadError from '@/components/ui/empty-state/load-error'
 import DetailHero from '@/components/ui/pagehero/detail'
+import AuthorCard from '@/components/ui/owner-info/author-card'
+import Icon from '@/components/ui/icon/icon'
 import { getInitials } from '@/components/ui/avatar/avatar'
 import {
   canViewProblem,
@@ -246,6 +248,31 @@ export default function ProblemDetailView({ id }: { id: string }) {
               getInitials(studentPartyName(c).replace(/^Nhóm\s+/i, '')).slice(0, 1),
             )}
           />
+          {/* U-49: thẻ doanh nghiệp đăng bài, mở trang hồ sơ doanh nghiệp (trước chỉ có tên DN ở đầu trang là link, sinh viên
+              không nhận ra nên không tìm thấy trang thông tin doanh nghiệp) */}
+          {company && (
+            <AuthorCard
+              title="Doanh nghiệp đăng bài"
+              authors={[
+                {
+                  name: company.name,
+                  initials: company.shortName,
+                  role: company.tagline || 'Doanh nghiệp',
+                  href: `/profiles/company/${company.id}`,
+                  tone: 'accent',
+                  src: company.logoUrl,
+                },
+              ]}
+              footer={
+                <Link
+                  href={`/profiles/company/${company.id}`}
+                  className="inline-flex items-center gap-1 text-small font-semibold text-brand hover:underline"
+                >
+                  Xem hồ sơ doanh nghiệp <Icon name="arrow-right" size={14} />
+                </Link>
+              }
+            />
+          )}
           <BenefitsCard items={problem.benefits} />
         </div>
       </div>
