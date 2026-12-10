@@ -51,14 +51,16 @@ Chỉ admin hoặc hệ thống đổi được `role`, `student_code`, `is_acti
 | Duyệt, từ chối, gỡ duyệt, duyệt lại | — | — | — | ✔ | `review_post`, `tg_review_before` |
 | Đặt `is_showcase` / `is_featured` | — | — | — | ✔ | `tg_staff_only_flag` |
 | Gửi đề xuất tới bài toán | — | cá nhân, hoặc **chỉ trưởng nhóm** thay nhóm (L-03) | — | — | `tg_cr_before_insert` |
-| Mời SV / nhóm vào bài toán; kết nối thẳng tới sản phẩm | — | — | chủ bài toán; mọi DN với sản phẩm đã duyệt (L-15) | — | `tg_cr_before_insert` |
+| Mời SV / nhóm vào bài toán; kết nối thẳng tới sản phẩm | — | — | chủ bài toán (mời chủ một sản phẩm đã duyệt vào bài toán của mình, C-05); mọi DN với sản phẩm đã duyệt (L-15) | — | `tg_cr_before_insert` |
+| Gỡ hẳn yêu cầu vừa gửi (tải proposal lỗi, UC1) | — | người gửi: còn chờ, tạo chưa quá 15 phút, chưa có tệp | — | — | `discard_connection_request` |
+| Lưu email kèm thao tác kết nối (C-06) | — | người gửi yêu cầu; người vừa đồng ý / từ chối | như SV | — | `tg_cm_before_insert`, `cm_insert` (chỉ cấp INSERT 5 cột; trạng thái gửi chỉ server ghi) |
 | Sửa / rút yêu cầu đang chờ | — | bên gửi (nhóm: trưởng nhóm hiện tại; rút: người gửi hoặc trưởng nhóm) | bên gửi | — | `update_connection_request`, `tg_cr_before_update` |
 | Chấp nhận / từ chối yêu cầu | — | bên nhận: SV cá nhân hoặc trưởng nhóm | bên nhận: DN của kết nối | — | `tg_cr_before_update` |
 | Phê duyệt / từ chối proposal, ghi giải ngân, hoàn thành (chấm sao) | — | — | DN của kết nối | — | `tg_cr_before_update`, `tg_milestone_before`, `complete_connection` |
 | Báo cáo mốc, hoàn tất giai đoạn thực hiện | — | phía SV (trưởng nhóm / SV cá nhân) | — | — | `tg_milestone_before`, `tg_cr_before_update` |
 | Đánh giá DN sau khi hoàn thành | — | phía SV (không bắt buộc) | — | — | `tg_review_conn_before`, `uq_review_side` |
 | Hủy kết nối đang triển khai (kèm biên bản) | — | phía SV | DN | — | `tg_cr_before_update` (L-16) |
-| Xem kết nối, mốc, người tham gia | — | các bên | các bên | ✔ | `cr_read`, `ms_read`, `cp_read` |
+| Xem kết nối, mốc, người tham gia, email kết nối | — | các bên | các bên | ✔ | `cr_read`, `ms_read`, `cp_read`, `cm_read` |
 | Tải tệp lên bài / kết nối | — | người quản lý bài; các bên | như SV | — | `att_insert`, `post_files_write`, `conn_files_write` |
 | Tải tệp xuống | tệp công khai của bài đang hiện | tệp của bài xem được; tệp kết nối: các bên | như SV | ✔ | `attachment_link`, policy Storage (B-04) |
 | Báo cáo spam: xem, quét ngay, xử lý | — | — | — | ✔ | `scan_connection_spam`, `list_spam_reports`, `resolve_spam_report` |
@@ -73,9 +75,9 @@ Khách không ghi được gì: không cấp INSERT / UPDATE / DELETE và không
 | Vai trò | Action |
 |---|---|
 | Không cần đăng nhập | `signInAction`, `signOutAction`, `registerAction`, `requestPasswordResetAction`, `recordViewAction` |
-| student | `createProductAction`, `updateProductAction`, `reportProgressAction`, `createGroupAction`, `respondGroupInviteAction`, `teamMemberAction`, `leaveGroupAction`, `joinGroupByCodeAction`, `setGroupJoinCodeAction`, `updateStudentAction` |
+| student | `createProductAction`, `updateProductAction`, `reportProgressAction`, `createGroupAction`, `respondGroupInviteAction`, `teamMemberAction`, `leaveGroupAction`, `joinGroupByCodeAction`, `setGroupJoinCodeAction`, `updateStudentAction`, `discardConnectionAction` |
 | company | `createProblemAction`, `updateProblemAction`, `approveProposalAction`, `completeConnectionAction`, `updateCompanyAction` |
-| student, company | `deletePostAction`, `setPostHiddenAction`, `resubmitPostAction`, `recordAttachmentAction`, `createConnectionAction`, `withdrawConnectionAction`, `updateConnectionRequestAction`, `acceptConnectionAction`, `rejectConnectionAction`, `cancelConnectionAction` |
+| student, company | `deletePostAction`, `setPostHiddenAction`, `resubmitPostAction`, `recordAttachmentAction`, `createConnectionAction`, `withdrawConnectionAction`, `updateConnectionRequestAction`, `acceptConnectionAction`, `rejectConnectionAction`, `cancelConnectionAction`, `sendConnectionRequestAction` (UC1, UC2), `respondConnectionAction` (UC3), `deliverConnectionMailAction` |
 | lecturer, admin | `reviewPostAction`, `scanSpamAction`, `resolveSpamAction` |
 | Mọi người đã đăng nhập | `markNotificationsReadAction` |
 
@@ -140,6 +142,7 @@ pending ─bên nhận chấp nhận─► in_progress, phase = proposal_review
 ```
 
 - **Chiều:** SV gửi = `team_to_company` (bên nhận: DN); DN gửi = `company_to_team` (bên nhận: SV cá nhân hoặc nhóm). Chiều đặt theo vai trò người gửi. Kết nối theo sản phẩm: `problem_id` rỗng, `item_id` có, chỉ DN gửi; bên nhận là nhóm sở hữu hoặc chính SV đăng sản phẩm cá nhân (`applicant_type = individual`).
+- **Lời mời theo bài toán kèm sản phẩm (UC2, C-05):** `company_to_team` có cả `problem_id` và `item_id`. Bên nhận lấy theo sản phẩm như kết nối theo sản phẩm; trigger kiểm tra cả bài toán (của DN, mở nhận kết nối) lẫn sản phẩm (đã duyệt, đang hiện, nhóm chưa giải tán, chủ còn hoạt động). Phía SV đồng ý thì ghi được `team_info` (thông tin nhóm, ≤ 5000 ký tự; UC3); ngoài lúc đó không ai ghi được cột này.
 - **Khi chấp nhận:** ghi `started_at`; `expected_end_at` = bắt đầu + `estimated_duration_days` (không có thì `default_project_days` = 70); `phase = proposal_review`; thêm `ConnectionParticipant` (thành viên đang hoạt động của nhóm hoặc SV cá nhân, đại diện DN, GVHD của sản phẩm giới thiệu); `BusinessProblem.solve_status = in_progress` (chỉ kết nối theo bài toán). Mốc tiến độ tạo lúc DN phê duyệt proposal.
 - `completed` → `solve_status = solved`; `cancelled` / `rejected` → `open` (bài toán nhận kết nối lại).
 - Một yêu cầu được chấp nhận thì các yêu cầu khác của cùng bài toán **không** tự bị từ chối; chúng không chấp nhận được nữa (`uq_cr_one_active_per_problem`) và hết hạn theo cron. Yêu cầu đang chờ của bài toán đã bị xóa cũng không chấp nhận được (B-11).
@@ -188,13 +191,13 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 6 | GVHD gắn được cho cả project / product / paper và phải là lecturer (L-26); `paper_application` chỉ cho paper; `project_form` chỉ cho project | `ck_item_*`, `tg_item_before` |
 | 7 | Bài toán thuộc công ty của người đăng; hạn **từ hôm nay trở đi** (giờ VN); quy mô min ≤ max (mặc định 3–5) | `tg_problem_before`, `ck_team_size` |
 | 8 | Nhãn đúng nhóm: bài đăng (field, skill, programming_language, technology); hồ sơ SV (skill, programming_language, technology, foreign_language); DN (field, technology, solution, industry) | `tg_check_tag_kind` |
-| 9 | Kết nối theo bài toán: bài đã duyệt, không ẩn / xóa, còn hạn, `solve_status = open`. Theo sản phẩm: sản phẩm đã duyệt, đang hiện, chưa xóa; mỗi DN chỉ 1 yêu cầu đang chờ / đang thực hiện với cùng sản phẩm | `tg_cr_before_insert`, `uq_cr_product_open` |
+| 9 | Kết nối theo bài toán: bài đã duyệt, không ẩn / xóa, còn hạn, `solve_status = open`. Theo sản phẩm: sản phẩm đã duyệt, đang hiện, chưa xóa; mỗi DN chỉ 1 yêu cầu đang chờ / đang thực hiện với cùng sản phẩm. Lời mời kèm sản phẩm (C-05) kiểm tra cả hai | `tg_cr_before_insert`, `uq_cr_product_open` |
 | 10 | **Không** giới hạn số đề xuất đang chờ (đã bỏ `max_pending_applications`); thay bằng quét spam: ≥ `spam_max_requests` (5) yêu cầu trong `spam_window_minutes` (10) phút → `SpamReport`, báo admin; xác nhận spam = cảnh báo người gửi, không khóa tài khoản | `app.scan_connection_spam` (B-08) |
 | 11 | Mỗi nhóm / mỗi SV chỉ 1 yêu cầu đang chờ cho cùng bài toán | `uq_cr_one_pending_per_team`, `uq_cr_one_pending_per_person` |
 | 12 | Mỗi bài toán chỉ 1 kết nối đang thực hiện | `uq_cr_one_active_per_problem` |
 | 13 | Mỗi SV chỉ tham gia 1 kết nối đang thực hiện | `tg_participant_check` |
-| 14 | Sản phẩm giới thiệu kèm đề xuất cá nhân phải là sản phẩm của nhóm mình hoặc sản phẩm cá nhân của chính mình | `tg_cr_before_insert` |
-| 15 | DN gửi phải có thư ngỏ ≥ 10 ký tự (kết nối sản phẩm: frontend tự sinh từ tóm tắt, DN sửa được) | `ck_cr_message` |
+| 14 | Sản phẩm giới thiệu kèm đề xuất của SV phải là sản phẩm của nhóm mình hoặc sản phẩm cá nhân của chính mình (không áp cho lời mời của DN, C-05) | `tg_cr_before_insert` |
+| 15 | DN gửi phải có thư ngỏ ≥ 10 ký tự (UC2: nội dung email mời làm thư ngỏ, có sẵn mẫu, DN sửa được) | `ck_cr_message` |
 | 16 | Từ chối yêu cầu / từ chối proposal / hủy kết nối / từ chối bài bắt buộc lý do đúng ngữ cảnh (`ReasonOption.reason_context`) + ghi chú | `ck_cr_reason`, `ck_review_reject`, trigger |
 | 17 | Hoàn thành: kết nối ở giai đoạn `closing` (đủ 4 mốc); bắt buộc đánh giá 1–5 sao của DN, kiểm tra ở cuối giao dịch; tên sản phẩm bàn giao không bắt buộc | `complete_connection`, constraint trigger (L-05) |
 | 18 | Tổng giải ngân các mốc ≤ kinh phí bài toán | `tg_milestone_before` |
@@ -206,6 +209,10 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 24 | Tên nhóm không trùng (không phân biệt hoa thường, có / không dấu) | `uq_team_name_active` |
 | 25 | Người cuối cùng rời nhóm thì nhóm giải tán; chặn khi còn yêu cầu đang chờ / kết nối đang triển khai | `tg_teammember_before`, `tg_team_dissolve` (T-07) |
 | 26 | `Post.search_owner` chỉ hệ thống ghi | `tg_post_owner_lock` (U-07) |
+| 27 | Email kèm thao tác kết nối (C-06): mỗi kết nối tối đa 1 email mỗi loại (`request`, `accept`, `reject`). Email yêu cầu do chính người gửi yêu cầu viết, khi yêu cầu còn chờ; email đồng ý / từ chối do chính người vừa phản hồi (không áp cho từ chối proposal). Nội dung 10–3000 ký tự (email từ chối của SV làm luôn ghi chú lý do nên ≤ 2000); 1–50 người nhận, đều thuộc kết nối, có ít nhất một người của bên còn lại | `tg_cm_before_insert`, `uq_cm_kind`, `ck_cm_body`, `ck_cm_recipients` |
+| 28 | `ConnectionRequest.team_info` chỉ ghi khi phía SV đồng ý lời mời của DN (`pending` → `in_progress`, `company_to_team`) | `tg_cr_team_info`, `ck_cr_team_info` |
+| 29 | Gỡ hẳn yêu cầu (UC1, tải proposal lỗi): người gửi, yêu cầu còn chờ, tạo chưa quá 15 phút, chưa có tệp đính kèm; xóa luôn email và thông báo của yêu cầu. Yêu cầu khác dùng **Rút yêu cầu** (giữ lịch sử) | `discard_connection_request` |
+| 30 | UC1 bắt buộc hồ sơ proposal và mô tả ý tưởng (≥ 20 ký tự); UC3 bắt buộc thông tin nhóm khi đồng ý lời mời. Proposal tải lên sau khi tạo yêu cầu nên chỉ kiểm ở giao diện và `src/api` (D-17); mô tả ý tưởng kiểm thêm ở lớp nối (`connectionIdeaSchema`) | `connect-problem-modal.tsx`, `src/api/connections.ts`, `src/server/bridge/actions.ts` |
 
 ## 15. Tham số hệ thống (`SystemSetting`)
 
@@ -270,6 +277,12 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 - Ô vuông bên trái thông báo (`toNotification`, `src/lib/mappers/connections.ts`): `OK` success (`review_approved`, `connection_proposal_approved`, `connection_execution_done`); `TC` danger (`review_rejected`, `connection_rejected`, `connection_proposal_rejected`, `connection_cancelled`, `connection_expired`); `CD` warning (`review_expired`, `review_submitted`, `review_resubmitted`, `problem_deadline_approaching`, `connection_overdue_reminder`); `KN` info (`connection_received`, `connection_accepted`, `connection_withdrawn`, `connection_progress`, `connection_updated`); `HT` success (`connection_completed`); `NH` info (`team_*`); loại khác `HT` neutral.
 - Realtime (`realtime-notifications.tsx`): kênh `postgres_changes` (INSERT trên `Notification`, lọc `recipient_id`; RLS vẫn áp dụng) → thông báo nổi + `refresh()` (tải lại dữ liệu của tôi, cập nhật số chưa đọc). Chưa có bước đếm lại khi mất kết nối Realtime rồi quay lại tab (D-12).
 
+**Email của thao tác kết nối (C-06, UC1–UC3)**
+- Bảng `ConnectionMail`: loại (`request`, `accept`, `reject`), người gửi, nội dung người dùng viết, `recipient_ids` (id hồ sơ; DN = chủ tài khoản), trạng thái `pending` → `sent` / `failed`, số lần thử. Không lưu địa chỉ email: tra lúc gửi. Các bên của kết nối đọc được (tab Mô tả, mục **Email thông báo**).
+- Gửi bằng `src/lib/mail/connection-mail.ts` (nodemailer, `src/lib/mail/mailer.ts`) ngay sau thao tác, chạy ở server: đọc email chờ gửi **của chính người gọi** bằng phiên của họ (RLS), rồi dùng secret key (`src/lib/supabase/admin.ts`) chỉ để tra địa chỉ người nhận và ghi trạng thái gửi; giữ chỗ bằng `attempts` để hai lần gọi không gửi trùng; tối đa 5 lần thử. Không trả địa chỉ email về trình duyệt.
+- Một email SMTP cho mỗi dòng: **To** = người nhận ở bên còn lại, **Bcc** = người cùng phía người gửi (bản sao), **Reply-To** = email của người gửi. Địa chỉ: DN → `Company.contact_email`; SV → `Profile.contact_email`; chưa có thì email đăng nhập. Tiêu đề `[UIT Connect] …`. Cuối email hệ thống thêm: tên bài toán / sản phẩm, liên hệ của SV gửi (họ tên, email, điện thoại), thông tin nhóm (email đồng ý), thông tin liên hệ của DN (khi DN gửi, UC2), đường dẫn: lời mời của DN → `/problems/<id>` (UC3), còn lại → `/connections?open=<id>` (ghép với `NEXT_PUBLIC_SITE_URL`).
+- Chưa đặt `SMTP_HOST` hoặc `SUPABASE_SECRET_KEY`: email giữ **Chờ gửi**, giao diện báo; gửi lỗi: **Gửi lỗi**. Thao tác chính (tạo / phản hồi kết nối) vẫn thành công; người gửi bấm **Gửi lại** ở chi tiết kết nối (chưa có job tự gửi lại, D-16). Chế độ dữ liệu mẫu không gửi email (ghi nhận Đã gửi).
+
 **Thời gian**
 - Lưu UTC, database giữ múi giờ UTC. "Hôm nay": SQL `app.today_vn()` = `(now() at time zone 'Asia/Ho_Chi_Minh')::date`; ứng dụng `src/lib/time.ts`; hiển thị `formatDate` / `formatDateTime` theo `Asia/Ho_Chi_Minh` bất kể máy người dùng ở múi giờ nào.
 - Ngày (`deadline_on`) trao đổi dạng `YYYY-MM-DD` theo lịch VN; thời điểm (`timestamptz`) dạng ISO có múi giờ. Lịch cron viết theo UTC, ghi giờ VN bên cạnh.
@@ -316,9 +329,11 @@ Frontend không ghi thẳng: `src/api/*.ts` → `src/server/bridge/actions.ts` �
 
 | Thao tác | Lệnh | Ai / điều kiện |
 |---|---|---|
-| Gửi / mời | INSERT `ConnectionRequest` (`id` sinh sẵn, `problem_id` hoặc `item_id`, `applicant_type`, `team_id` hoặc `applicant_id`, `direction`, `requested_by`, `message`, `context_goal`, `technical_proposal`, `resources_support`, `expires_at`) | Mục 12.4, 14. Kết nối tới sản phẩm cá nhân: trigger đặt `applicant_type = individual`, `applicant_id` = người đăng |
+| Gửi / mời | INSERT `ConnectionRequest` (`id` sinh sẵn, `problem_id` và / hoặc `item_id`, `applicant_type`, `team_id` hoặc `applicant_id`, `direction`, `requested_by`, `message`, `context_goal`, `technical_proposal`, `resources_support`, `expires_at`) | Mục 12.4, 14. Kết nối tới sản phẩm cá nhân: trigger đặt `applicant_type = individual`, `applicant_id` = người đăng. Lời mời của DN có `item_id` (C-05): trigger lấy bên nhận theo sản phẩm |
+| Gỡ yêu cầu vừa gửi | `rpc('discard_connection_request', { p_id })` | Người gửi (quy tắc 29) |
+| Email kèm thao tác | INSERT `ConnectionMail (connection_id, kind, sender_id, body, recipient_ids)`, rồi server gửi (mục 16) | Quy tắc 27 |
 | Sửa yêu cầu đang chờ | `rpc('update_connection_request', { p_id, p })`: tăng `revision_no`, gia hạn phản hồi, báo bên nhận (loại `connection_updated`) | Bên gửi |
-| Chấp nhận / từ chối | UPDATE `status` = `in_progress` (→ `proposal_review`) / `rejected` + `reason_option_id`, `reason_note` (lý do `connection_rejection`) | Bên nhận |
+| Chấp nhận / từ chối | UPDATE `status` = `in_progress` (→ `proposal_review`; đồng ý lời mời của DN kèm `team_info`) / `rejected` + `reason_option_id`, `reason_note` (lý do `connection_rejection`) | Bên nhận |
 | Rút | UPDATE `status='withdrawn'` | Bên gửi, khi đang chờ |
 | Phê duyệt / từ chối proposal | UPDATE `phase='execution'` (tạo 4 mốc) / `status='rejected'` + lý do | DN |
 | Báo cáo mốc | UPDATE `ConnectionMilestone.status='completed'`, lần lượt theo thứ tự | Phía SV |
