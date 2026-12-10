@@ -211,7 +211,6 @@ select test.remember('PJ', public.create_portfolio_item(jsonb_build_object(
   'highlights', jsonb_build_array(jsonb_build_object('metric_value', '92%', 'title', 'Độ chính xác')))));
 select test.ok((select review_status from public."Post" where id = test.id('PJ')) = 'pending', 'L-01: bài mới ở trạng thái chờ duyệt (pending)');
 select test.ok((select count(*) from public."PostReview" where post_id = test.id('PJ') and submission_no = 1) = 1, 'Trigger tạo lượt duyệt số 01');
-select test.ok((select count(*) from public."ItemMember" where item_id = test.id('PJ')) = 0, 'L-18: không ghi tác giả riêng (tác giả = cả nhóm)');
 select test.ok((select count(*) from public."PostTag" where post_id = test.id('PJ')) = 3, 'Ghi nhãn theo tên (lĩnh vực + công nghệ)');
 select test.ok(exists (select 1 from public."Tag" where slug = 'langchain' and tag_kind = 'technology'), 'Công nghệ chưa có trong danh mục -> tạo nhãn mới');
 select test.ok((select f.code from public."PortfolioItem" i join public."Faculty" f on f.id = i.faculty_id where i.id = test.id('PJ')) = 'CS',
@@ -219,9 +218,10 @@ select test.ok((select f.code from public."PortfolioItem" i join public."Faculty
 select test.remember('PD', public.create_portfolio_item(jsonb_build_object(
   'post_type', 'product', 'team_id', test.id('TEAM_A'), 'parent_id', test.id('PJ'), 'title', 'EduBot bản demo',
   'summary', 'Bản demo chạy trên web', 'description', repeat('Sản phẩm demo của EduBot. ', 3), 'advisor_id', test.id('L'),
-  'tag_ids', jsonb_build_array(test.tag('web-mobile')))));
+  'tag_ids', jsonb_build_array(test.tag('web-mobile'), test.tag('python')),
+  'highlights', jsonb_build_array(jsonb_build_object('title', 'Chạy thử trên web')))));
 select test.ok((select advisor_id from public."PortfolioItem" where id = test.id('PD')) = test.id('L'), 'L-26: product cũng gắn được giảng viên hướng dẫn');
-select test.remember('PA', public.create_portfolio_item(jsonb_build_object(
+select test.remember('PA', public.create_portfolio_item(test.req('item') || jsonb_build_object(
   'post_type', 'paper', 'team_id', test.id('TEAM_A'), 'title', 'Bài báo EduBot',
   'summary', 'Bài báo hội nghị về EduBot', 'description', repeat('Nội dung bài báo khoa học. ', 3),
   'paper_application', 'Ứng dụng tại phòng đào tạo')));
@@ -271,7 +271,8 @@ select test.login('X'); set role authenticated;
 select test.remember('PI', public.create_portfolio_item(jsonb_build_object(
   'post_type', 'product', 'title', 'Ứng dụng ghi chú cá nhân (test)',
   'summary', 'Ứng dụng ghi chú do một sinh viên tự làm', 'description', repeat('Mô tả sản phẩm cá nhân. ', 3),
-  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')))));
+  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
+  'highlights', jsonb_build_array(jsonb_build_object('title', 'Đồng bộ nhiều thiết bị')))));
 select test.ok((select team_id is null from public."PortfolioItem" where id = test.id('PI')), 'U-03: sản phẩm cá nhân không thuộc nhóm nào');
 select test.ok((select review_status from public."Post" where id = test.id('PI')) = 'pending', 'U-03: sản phẩm cá nhân cũng chờ duyệt');
 select test.ok(app.owns_post(test.id('PI')), 'U-03: người đăng là chủ bài của sản phẩm cá nhân');
@@ -308,44 +309,46 @@ select test.remember('P1', public.create_business_problem(jsonb_build_object(
   'title', 'Hệ thống gợi ý sản phẩm', 'summary', 'Gợi ý sản phẩm cho sàn thương mại điện tử',
   'description', repeat('Mô tả bài toán gợi ý sản phẩm. ', 3), 'collaboration_type', 'research_funded',
   'deadline_on', (app.today_vn() + 30)::text, 'funding_amount_vnd', 50000000, 'estimated_duration_days', 60,
-  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo')),
+  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
   'requirements', jsonb_build_array(jsonb_build_object('title', 'Python', 'description', 'Thành thạo')),
-  'deliverables', jsonb_build_array(jsonb_build_object('title', 'Mô hình gợi ý')))));
-select test.remember('P3', public.create_business_problem(jsonb_build_object(
+  'deliverables', jsonb_build_array(jsonb_build_object('title', 'Mô hình gợi ý')),
+  'benefits', jsonb_build_array(jsonb_build_object('title', 'Hỗ trợ kinh phí')))));
+select test.remember('P3', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Phân tích log hệ thống', 'summary', 'Phân tích log để phát hiện bất thường',
   'description', repeat('Mô tả bài toán phân tích log. ', 3), 'collaboration_type', 'internship',
   'deadline_on', (app.today_vn() + 20)::text)));
-select test.remember('P4', public.create_business_problem(jsonb_build_object(
+select test.remember('P4', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Chatbot chăm sóc khách hàng', 'summary', 'Chatbot trả lời câu hỏi thường gặp',
   'description', repeat('Mô tả bài toán chatbot. ', 3), 'collaboration_type', 'research_unfunded',
   'deadline_on', (app.today_vn() + 20)::text)));
-select test.remember('P5', public.create_business_problem(jsonb_build_object(
+select test.remember('P5', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Dự báo nhu cầu kho hàng', 'summary', 'Dự báo nhu cầu nhập hàng theo mùa',
   'description', repeat('Mô tả bài toán dự báo nhu cầu. ', 3), 'collaboration_type', 'internship',
   'deadline_on', (app.today_vn() + 25)::text)));
-select test.remember('P6', public.create_business_problem(jsonb_build_object(
+select test.remember('P6', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Nhận dạng hóa đơn tự động', 'summary', 'Trích xuất thông tin hóa đơn bằng OCR',
   'description', repeat('Mô tả bài toán nhận dạng hóa đơn. ', 3), 'collaboration_type', 'internship',
   'deadline_on', (app.today_vn() + 25)::text)));
 -- L-27 + B-09: hạn chót đúng hôm nay (giờ VN) vẫn hợp lệ
-select test.remember('PT', public.create_business_problem(jsonb_build_object(
+select test.remember('PT', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Bài toán hạn hôm nay', 'summary', 'Bài toán có hạn nhận kết nối là hôm nay',
   'description', repeat('Mô tả bài toán hạn hôm nay. ', 3), 'collaboration_type', 'other',
   'deadline_on', app.today_vn()::text)));
 select test.ok((select solve_status from public."BusinessProblem" where id = test.id('P1')) = 'open', 'Bài toán mới đang mở');
-select test.ok((select count(*) from public."PostContentItem" where post_id = test.id('P1')) = 2, 'Ghi yêu cầu + bàn giao');
+select test.ok((select count(*) from public."PostContentItem" where post_id = test.id('P1') and content_kind in ('requirement', 'deliverable')) = 2,
+               'Ghi yêu cầu + bàn giao');
 select test.err($$select public.create_business_problem(jsonb_build_object('title','Hạn quá khứ','summary','Tóm tắt đủ dài','description',repeat('x',40),
                   'collaboration_type','other','deadline_on',(app.today_vn() - 1)::text))$$, '23514', 'L-27: thời hạn không được ở quá khứ (giờ VN)');
 select test.err($$update public."BusinessProblem" set solve_status = 'solved' where id = test.id('P1')$$, '42501', 'solve_status do hệ thống cập nhật');
 reset role;
 select test.login('C2'); set role authenticated;
-select test.remember('P2', public.create_business_problem(jsonb_build_object(
+select test.remember('P2', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Phân tích dữ liệu khách hàng', 'summary', 'Phân khúc khách hàng thân thiết',
   'description', repeat('Mô tả bài toán phân tích dữ liệu. ', 3), 'collaboration_type', 'internship',
   'deadline_on', (app.today_vn() + 30)::text)));
 do $$ declare i integer; begin
   for i in 1..5 loop
-    perform test.remember('S' || i, public.create_business_problem(jsonb_build_object(
+    perform test.remember('S' || i, public.create_business_problem(test.req('problem') || jsonb_build_object(
       'title', 'Bài toán thử quét spam ' || i, 'summary', 'Bài toán dùng để thử quét spam',
       'description', repeat('Mô tả bài toán thử quét spam. ', 3), 'collaboration_type', 'other',
       'deadline_on', (app.today_vn() + 15)::text)));
@@ -413,13 +416,13 @@ select test.remember('PJ_PUBLISHED', (select md5(published_at::text)::uuid from 
 select test.login('A'); set role authenticated;
 select public.update_post(test.id('PJ'), jsonb_build_object('title', 'EduBot: trợ lý học tập v2', 'summary', 'Chatbot hỗ trợ sinh viên tra cứu học vụ',
   'description', repeat('Mô tả chi tiết dự án EduBot. ', 3), 'project_form', 'graduation_project', 'advisor_id', test.id('L'),
-  'tag_ids', jsonb_build_array(test.tag('tri-tue-nhan-tao'))));
+  'tag_ids', jsonb_build_array(test.tag('tri-tue-nhan-tao'), test.tag('python'))));
 reset role;
 select test.ok((select title = 'EduBot: trợ lý học tập v2' and review_status = 'pending' from public."Post" where id = test.id('PJ')),
                'L-02: sửa bài đã duyệt -> quay về chờ duyệt');
 select test.ok((select max(submission_no) from public."PostReview" where post_id = test.id('PJ')) = 2, 'L-02: mở lượt duyệt số 02');
 select test.ok((select md5(published_at::text)::uuid from public."Post" where id = test.id('PJ')) = test.id('PJ_PUBLISHED'), 'L-02: giữ nguyên ngày đăng');
-select test.ok((select count(*) from public."PostTag" where post_id = test.id('PJ')) = 1, 'Sửa bài thay toàn bộ nhãn');
+select test.ok((select count(*) from public."PostTag" where post_id = test.id('PJ')) = 2, 'Sửa bài thay toàn bộ nhãn');
 select test.ok(exists (select 1 from public."Notification" where recipient_id = test.id('L') and type = 'review_resubmitted' and post_id = test.id('PJ')),
                'L-02 + T-02: giảng viên được báo bài sửa chờ duyệt lại');
 select test.logout(); set role anon;
@@ -480,7 +483,7 @@ reset role;
 
 -- ================================================================ 7. XÓA HẲN BÀI CHỜ DUYỆT (B-10)
 select test.login('A'); set role authenticated;
-select test.remember('PZ', public.create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),
+select test.remember('PZ', public.create_portfolio_item(test.req('item') || jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),
   'title','Sản phẩm sẽ xóa','summary','Sản phẩm dùng để thử xóa hẳn','description',repeat('Mô tả sản phẩm thử xóa. ',3))));
 insert into public."Attachment" (post_id, attachment_kind, label, file_name, storage_path, mime_type, size_bytes, uploaded_by)
 values (test.id('PZ'), 'post_file', 'Ảnh', 'anh.png', test.id('PZ') || '/anh.png', 'image/png', 2048, test.id('A'));
@@ -1131,7 +1134,7 @@ select test.ok((select deleted_at is not null from public."StudentTeam" where id
 
 -- ================================================================ 18. HẾT HẠN TỰ ĐỘNG + NHẮC VIỆC (pg_cron gọi)
 select test.login('A'); set role authenticated;
-select test.remember('PX', public.create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),'title','Sản phẩm quá hạn duyệt',
+select test.remember('PX', public.create_portfolio_item(test.req('item') || jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),'title','Sản phẩm quá hạn duyệt',
   'summary','Tóm tắt đủ dài','description',repeat('Mô tả sản phẩm quá hạn. ',3))));
 insert into public."TeamMember" (team_id, profile_id, membership_status, invited_by) values (test.id('TEAM_A'), test.id('A2'), 'invited', test.id('A'));
 reset role;
@@ -1236,11 +1239,11 @@ reset role;
 
 -- ================================================================ 21. BẢNG CON CỦA BÀI: POLICY GHI TÁCH KHỎI POLICY ĐỌC (S-06)
 select test.ok(not exists (select 1 from pg_policies where schemaname = 'public' and cmd = 'ALL'
-                             and tablename in ('PostTag', 'PostContentItem', 'ItemMember', 'CompanyTag')),
-               'S-06: PostTag / PostContentItem / ItemMember / CompanyTag không còn policy FOR ALL (đọc chỉ qua *_read)');
+                             and tablename in ('PostTag', 'PostContentItem', 'CompanyTag')),
+               'S-06: PostTag / PostContentItem / CompanyTag không còn policy FOR ALL (đọc chỉ qua *_read)');
 select test.login('A'); set role authenticated;
-insert into public."PostTag" (post_id, tag_id, sort_order) values (test.id('PJ'), test.tag('python'), 5);
-select test.ok(exists (select 1 from public."PostTag" where post_id = test.id('PJ') and tag_id = test.tag('python')),
+insert into public."PostTag" (post_id, tag_id, sort_order) values (test.id('PJ'), test.tag('web-mobile'), 5);
+select test.ok(exists (select 1 from public."PostTag" where post_id = test.id('PJ') and tag_id = test.tag('web-mobile')),
                'S-06: trưởng nhóm vẫn gắn được nhãn cho sản phẩm của nhóm');
 reset role;
 select test.login('D'); set role authenticated;
@@ -1248,7 +1251,7 @@ select test.err($$insert into public."PostTag" (post_id, tag_id, sort_order) val
                 '42501', 'S-06: người ngoài nhóm không gắn được nhãn cho sản phẩm');
 delete from public."PostTag" where post_id = test.id('PJ');
 reset role;
-select test.ok((select count(*) from public."PostTag" where post_id = test.id('PJ')) = 2, 'S-06: người ngoài nhóm không xóa được nhãn của sản phẩm');
+select test.ok((select count(*) from public."PostTag" where post_id = test.id('PJ')) = 3, 'S-06: người ngoài nhóm không xóa được nhãn của sản phẩm');
 
 -- ================================================================ 22. TRANG DUYỆT BÀI: INDEX VÀ POLICY ĐỌC LƯỢT DUYỆT (S-08)
 select test.ok(exists (select 1 from pg_indexes where schemaname = 'public' and tablename = 'Post' and indexname = 'ix_post_recent_update'),
@@ -1282,7 +1285,7 @@ do $$ declare v uuid; begin
   perform test.remember('TEAM_M', v);
 end $$;
 insert into public."TeamMember" (team_id, profile_id, membership_status, invited_by) values (test.id('TEAM_M'), test.id('M2'), 'invited', test.id('M1'));
-select test.remember('PMT', public.create_portfolio_item(jsonb_build_object(
+select test.remember('PMT', public.create_portfolio_item(test.req('product') || jsonb_build_object(
   'post_type', 'product', 'team_id', test.id('TEAM_M'), 'title', 'Sản phẩm nhóm thử email',
   'summary', 'Sản phẩm của nhóm dùng để thử email', 'description', repeat('Mô tả sản phẩm nhóm thử email. ', 3))));
 reset role;
@@ -1290,19 +1293,19 @@ select test.login('M2'); set role authenticated;
 update public."TeamMember" set membership_status = 'active' where team_id = test.id('TEAM_M') and profile_id = test.id('M2');
 reset role;
 select test.login('M3'); set role authenticated;
-select test.remember('PMI', public.create_portfolio_item(jsonb_build_object(
+select test.remember('PMI', public.create_portfolio_item(test.req('product') || jsonb_build_object(
   'post_type', 'product', 'title', 'Sản phẩm cá nhân thử email',
   'summary', 'Sản phẩm cá nhân dùng để thử email', 'description', repeat('Mô tả sản phẩm cá nhân thử email. ', 3))));
-select test.remember('PMX', public.create_portfolio_item(jsonb_build_object(
+select test.remember('PMX', public.create_portfolio_item(test.req('product') || jsonb_build_object(
   'post_type', 'product', 'title', 'Sản phẩm cá nhân chờ duyệt',
   'summary', 'Sản phẩm cá nhân chưa được duyệt', 'description', repeat('Mô tả sản phẩm cá nhân chờ duyệt. ', 3))));
 reset role;
 select test.login('C2'); set role authenticated;
-select test.remember('PM', public.create_business_problem(jsonb_build_object(
+select test.remember('PM', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Bài toán thử email kết nối', 'summary', 'Bài toán dùng để thử email kết nối',
   'description', repeat('Mô tả bài toán thử email kết nối. ', 3), 'collaboration_type', 'other',
   'deadline_on', (app.today_vn() + 20)::text)));
-select test.remember('PM2', public.create_business_problem(jsonb_build_object(
+select test.remember('PM2', public.create_business_problem(test.req('problem') || jsonb_build_object(
   'title', 'Bài toán thử lời mời thứ hai', 'summary', 'Bài toán dùng để thử lời mời của doanh nghiệp',
   'description', repeat('Mô tả bài toán thử lời mời. ', 3), 'collaboration_type', 'other',
   'deadline_on', (app.today_vn() + 20)::text)));
@@ -1430,3 +1433,165 @@ select test.ok(not exists (select 1 from public."ConnectionRequest" where id = t
                and not exists (select 1 from public."ConnectionMail" where connection_id = test.id('CR_M1'))
                and not exists (select 1 from public."Notification" where link_path like '%' || test.id('CR_M1') || '%'),
                'UC1: gỡ yêu cầu vừa tạo xóa luôn email và thông báo của bên nhận');
+-- ================================================================ 24. QUYẾT ĐỊNH 10/12/2026: ĐĂNG KÝ, ADMIN, TRƯỜNG BẮT BUỘC, TỆP
+-- L-08: đăng ký doanh nghiệp có họ tên người đại diện
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('aaaaaaaa-0000-4000-8000-000000000101', 'dn-moi@test.local',
+   '{"role":"company","full_name":"Nguyễn Đại Diện","company_name":"Công ty Thử Nghiệm","representative_name":"Nguyễn Đại Diện","accepted_terms":true}');
+insert into test.ids values ('C3', 'aaaaaaaa-0000-4000-8000-000000000101');
+select test.ok((select full_name from public."Profile" where id = test.id('C3')) = 'Nguyễn Đại Diện', 'L-08: họ tên tài khoản doanh nghiệp là người đại diện');
+select test.ok((select name = 'Công ty Thử Nghiệm' and representative_name = 'Nguyễn Đại Diện' from public."Company" where owner_id = test.id('C3')),
+               'L-08: hồ sơ doanh nghiệp ghi tên doanh nghiệp và người đại diện');
+
+-- L-09: chọn ngành -> khoa theo ngành; ngành phải có trong danh mục
+select test.ok((select count(*) from public."Major") >= 12 and not exists (select 1 from public."Major" where faculty_id is null), 'L-09: danh mục ngành, ngành nào cũng thuộc một khoa');
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('aaaaaaaa-0000-4000-8000-000000000102', '24520192@gm.uit.edu.vn',
+   '{"role":"student","full_name":"Sinh viên Ngành","major":"trí tuệ nhân tạo","cohort":"K2024","accepted_terms":true}');
+insert into test.ids values ('M', 'aaaaaaaa-0000-4000-8000-000000000102');
+select test.ok((select p.major = 'Trí tuệ Nhân tạo' and f.code = 'CS' from public."Profile" p join public."Faculty" f on f.id = p.faculty_id
+                 where p.id = test.id('M')), 'L-09: đăng ký chọn ngành -> tự gán khoa, lưu đúng tên ngành');
+select test.err($$insert into auth.users (id, email, raw_user_meta_data) values (gen_random_uuid(), 'nganh-bia@test.local',
+                  '{"role":"student","full_name":"Ngành bịa","major":"Ngành bịa"}')$$, '23514', 'L-09: ngành không có trong danh mục bị từ chối');
+select test.login('M'); set role authenticated;
+select public.save_student_profile(jsonb_build_object('profile', jsonb_build_object('major', 'An toàn Thông tin')));
+select test.ok((select f.code from public."Profile" p join public."Faculty" f on f.id = p.faculty_id where p.id = test.id('M')) = 'NC',
+               'L-09: đổi ngành ở hồ sơ -> khoa đổi theo');
+select public.save_student_profile(jsonb_build_object('profile', jsonb_build_object('faculty_id', (select id from public."Faculty" where code = 'SE'))));
+select test.ok((select f.code from public."Profile" p join public."Faculty" f on f.id = p.faculty_id where p.id = test.id('M')) = 'NC',
+               'L-09: đã có ngành thì khoa luôn theo ngành');
+select test.err($$select public.save_student_profile(jsonb_build_object('profile', jsonb_build_object('major', 'Ngành bịa')))$$,
+                '23514', 'L-09: không lưu được ngành ngoài danh mục');
+reset role;
+
+-- L-14: tài khoản Google / Apple mới phải hoàn tất đăng ký
+insert into auth.users (id, email, raw_app_meta_data, raw_user_meta_data) values
+  ('aaaaaaaa-0000-4000-8000-000000000103', 'google-dn@test.local', '{"provider":"google","providers":["google"]}',
+   '{"full_name":"Trần Google","avatar_url":"https://lh3.googleusercontent.com/a/x"}'),
+  ('aaaaaaaa-0000-4000-8000-000000000104', '24520104@gm.uit.edu.vn', '{"provider":"apple","providers":["apple"]}', '{}');
+insert into test.ids values ('G', 'aaaaaaaa-0000-4000-8000-000000000103'), ('AP', 'aaaaaaaa-0000-4000-8000-000000000104');
+select test.ok((select signup_pending and consented_at is null and avatar_url is not null and full_name = 'Trần Google'
+                  from public."Profile" where id = test.id('G')), 'L-14: tài khoản Google mới chờ hoàn tất đăng ký, chưa đồng ý điều khoản');
+select test.ok((select signup_pending from public."Profile" where id = test.id('C3')) = false, 'L-14: đăng ký bằng email không phải chờ');
+select test.ok((public.custom_access_token_hook(jsonb_build_object('user_id', test.id('G'), 'claims', '{}'::jsonb)) -> 'claims' ->> 'signup_pending') = 'true',
+               'L-14: JWT có claim signup_pending');
+select test.login('G'); set role authenticated;
+select test.err($$update public."Profile" set signup_pending = false where id = test.id('G')$$, '42501', 'L-14: không tự bỏ bước hoàn tất đăng ký');
+select test.err($$select public.complete_signup(jsonb_build_object('role','company','full_name','Trần Google','company_name','Công ty Google Thử'))$$,
+                '23514', 'L-14: phải đồng ý điều khoản');
+select test.err($$select public.complete_signup(jsonb_build_object('role','lecturer','full_name','Trần Google','accepted_terms',true))$$,
+                '23514', 'L-14: không tự chọn vai trò giảng viên / admin');
+select test.err($$select public.complete_signup(jsonb_build_object('role','company','full_name','Trần Google','accepted_terms',true))$$,
+                '23514', 'L-14: doanh nghiệp phải có tên doanh nghiệp');
+select public.complete_signup(jsonb_build_object('role', 'company', 'full_name', 'Trần Google', 'company_name', 'Công ty Google Thử',
+  'phone', '0901234567', 'website', 'https://google-thu.vn', 'accepted_terms', true));
+select test.err($$select public.complete_signup(jsonb_build_object('role','student','full_name','Trần Google','major','Khoa học Máy tính','accepted_terms',true))$$,
+                '23514', 'L-14: hoàn tất một lần');
+reset role;
+select test.ok((select role = 'company' and not signup_pending and consented_at is not null from public."Profile" where id = test.id('G')),
+               'L-14: hoàn tất -> doanh nghiệp, đã đồng ý điều khoản');
+select test.ok((select name = 'Công ty Google Thử' and representative_name = 'Trần Google' and contact_email = 'google-dn@test.local'
+                  from public."Company" where owner_id = test.id('G')), 'L-14 + L-08: tạo hồ sơ doanh nghiệp, người đại diện = người đăng ký');
+select test.ok((public.custom_access_token_hook(jsonb_build_object('user_id', test.id('G'), 'claims', '{}'::jsonb)) -> 'claims') ? 'signup_pending' = false,
+               'L-14: hoàn tất xong JWT không còn claim signup_pending');
+select test.login('AP'); set role authenticated;
+select test.err($$select public.complete_signup(jsonb_build_object('role','student','full_name','Sinh viên Apple','accepted_terms',true))$$,
+                '23514', 'L-14: sinh viên phải chọn ngành');
+select public.complete_signup(jsonb_build_object('role', 'student', 'full_name', 'Sinh viên Apple', 'major', 'Kỹ thuật Phần mềm',
+  'cohort', 'K2024', 'accepted_terms', true));
+reset role;
+select test.ok((select p.role = 'student' and p.student_code = '24520104' and f.code = 'SE'
+                  from public."Profile" p join public."Faculty" f on f.id = p.faculty_id where p.id = test.id('AP')),
+               'L-14: hoàn tất -> sinh viên, giữ MSSV theo email trường, khoa theo ngành');
+
+-- L-13: admin quản lý tài khoản
+select test.login('L'); set role authenticated;
+select test.err($$select * from public.admin_list_accounts()$$, '42501', 'L-13: giảng viên không xem được danh sách tài khoản');
+select test.err($$select public.admin_update_account(test.id('M'), '{"is_active":false}')$$, '42501', 'L-13: giảng viên không khóa được tài khoản');
+reset role;
+select test.login('Q'); set role authenticated;
+select test.ok((select count(*) from public.admin_list_accounts(p_query => 'dn-moi@test')) = 1, 'L-13: admin tìm tài khoản theo email đăng nhập');
+select test.ok((select email = 'dn-moi@test.local' and company_name = 'Công ty Thử Nghiệm' and total_count = 1
+                  from public.admin_list_accounts(p_query => 'cong ty thu nghiem')), 'L-13: tìm theo tên doanh nghiệp không dấu, trả email + tổng số');
+select test.ok((select bool_and(role = 'lecturer') and count(*) >= 1 from public.admin_list_accounts(p_role => 'lecturer')), 'L-13: lọc theo vai trò');
+select test.ok((select count(*) from public.admin_list_accounts(p_limit => 2)) = 2, 'L-13: phân trang ở server');
+select test.err($$select public.admin_update_account(test.id('Q'), '{"role":"student"}')$$, '23514', 'L-13: admin không tự đổi vai trò của mình');
+select test.err($$select public.admin_update_account(test.id('Q'), '{"is_active":false}')$$, '23514', 'L-13: admin không tự khóa mình');
+select test.err($$select public.admin_update_account(test.id('C3'), '{"role":"student"}')$$, '23514', 'L-13: không đổi vai trò tài khoản doanh nghiệp');
+select test.err($$select public.admin_update_account(test.id('M'), '{"role":"company"}')$$, '23514', 'L-13: không đổi sang doanh nghiệp');
+select test.err($$select public.admin_update_account(test.id('A'), '{"role":"lecturer"}')$$, '23514', 'L-13: sinh viên còn ở trong nhóm không đổi được vai trò');
+select test.err($$select public.admin_update_account(test.id('M'), '{"student_code":"12ab"}')$$, '23514', 'L-13: MSSV sai định dạng');
+select test.err($$select public.admin_update_account(test.id('M'), '{"student_code":"24520001"}')$$, '23505', 'L-13: MSSV trùng tài khoản khác');
+select public.admin_update_account(test.id('M'), '{"student_code":"24520777"}');
+select test.ok((select student_code from public."Profile" where id = test.id('M')) = '24520777', 'L-13 + L-22: admin sửa MSSV');
+select public.admin_update_account(test.id('M'), '{"role":"lecturer"}');
+select test.ok((select role = 'lecturer' and student_code is null from public."Profile" where id = test.id('M')),
+               'L-13: nâng sinh viên thành giảng viên, MSSV bị xóa');
+select public.admin_update_account(test.id('M'), '{"is_active":false}');
+reset role;
+select test.login('M'); set role authenticated;
+select test.ok(not app.is_staff(), 'L-13: giảng viên bị khóa mất quyền giảng viên ngay');
+reset role;
+select test.login('Q'); set role authenticated;
+select public.admin_update_account(test.id('M'), '{"is_active":true}');
+reset role;
+select test.login('M'); set role authenticated;
+select test.ok(app.is_staff(), 'L-13: mở khóa -> có lại quyền giảng viên');
+reset role;
+
+-- L-28: bài gửi duyệt phải đủ trường bắt buộc
+select test.login('C'); set role authenticated;
+select test.err_commit($$select public.create_business_problem(jsonb_build_object('title','Thiếu quyền lợi','summary','Tóm tắt đủ dài',
+                         'description',repeat('x',40),'collaboration_type','other','deadline_on',(app.today_vn() + 5)::text,
+                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo'),'techs',jsonb_build_array('Python')),
+                         'deliverables',jsonb_build_array(jsonb_build_object('title','Báo cáo'))))$$,
+                       '23514', 'L-28: bài toán thiếu quyền lợi không gửi duyệt được');
+select test.err_commit($$select public.create_business_problem(jsonb_build_object('title','Thiếu kỹ năng','summary','Tóm tắt đủ dài',
+                         'description',repeat('x',40),'collaboration_type','other','deadline_on',(app.today_vn() + 5)::text,
+                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo')),
+                         'benefits',jsonb_build_array(jsonb_build_object('title','Chứng nhận')),
+                         'deliverables',jsonb_build_array(jsonb_build_object('title','Báo cáo'))))$$,
+                       '23514', 'L-28: bài toán thiếu kỹ năng mong muốn không gửi duyệt được');
+select test.remember('PQ', public.create_business_problem(test.req('problem') || jsonb_build_object('title', 'Bài toán đủ trường',
+  'summary', 'Bài toán có đủ trường bắt buộc', 'description', repeat('Mô tả bài toán đủ trường. ', 3), 'collaboration_type', 'other',
+  'deadline_on', (app.today_vn() + 5)::text)));
+select test.ok((select review_status from public."Post" where id = test.id('PQ')) = 'pending', 'L-28: bài toán đủ trường -> chờ duyệt');
+select test.err($$select public.update_post(test.id('PQ'), test.req('problem') || jsonb_build_object('title','Bài toán đủ trường','summary','Tóm tắt đủ dài',
+                  'description',repeat('x',40),'collaboration_type','other','deadline_on',(app.today_vn() + 5)::text,'benefits','[]'::jsonb))$$,
+                '23514', 'L-28: sửa bài chờ duyệt bỏ hết quyền lợi bị chặn');
+reset role;
+select test.login('A'); set role authenticated;
+select test.err_commit($$select public.create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),'title','Thiếu kết quả',
+                         'summary','Tóm tắt đủ dài','description',repeat('x',40),
+                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo'),'techs',jsonb_build_array('Python'))))$$,
+                       '23514', 'L-28: sản phẩm thiếu kết quả nổi bật không gửi duyệt được');
+select test.err_commit($$select public.create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),'title','Thiếu lĩnh vực',
+                         'summary','Tóm tắt đủ dài','description',repeat('x',40),
+                         'tag_names',jsonb_build_object('techs',jsonb_build_array('Python')),
+                         'highlights',jsonb_build_array(jsonb_build_object('title','Kết quả'))))$$,
+                       '23514', 'L-28: sản phẩm thiếu lĩnh vực không gửi duyệt được');
+reset role;
+
+-- L-11: tệp bài đăng theo frontend (JPG, PNG, PDF; 10 MB); tệp kết nối giữ PDF, DOCX, PPTX… 20 MB cho đề xuất (C-05)
+select test.ok((select value from public."SystemSetting" where setting_key = 'post_attachment_allowed_mime') = '["application/pdf","image/jpeg","image/png"]'::jsonb
+               and (select value from public."SystemSetting" where setting_key = 'connection_attachment_max_mb') = '20'::jsonb
+               and (select value ? 'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+                      from public."SystemSetting" where setting_key = 'attachment_allowed_mime'),
+               'L-11: SystemSetting cho tệp bài đăng JPG, PNG, PDF; tệp kết nối vẫn nhận PPTX, tối đa 20 MB');
+select test.ok((select file_size_limit = 10485760 and allowed_mime_types = array['application/pdf','image/jpeg','image/png']
+                  from storage.buckets where id = 'post-attachments')
+               and (select file_size_limit = 20971520 from storage.buckets where id = 'connection-attachments'),
+               'L-11: bucket post-attachments theo frontend, bucket connection-attachments giữ 20 MB');
+select test.login('C'); set role authenticated;
+select test.err($$insert into public."Attachment" (post_id, attachment_kind, label, file_name, storage_path, mime_type, size_bytes, uploaded_by)
+                  values (test.id('PQ'), 'post_file', 'Tài liệu', 'tai-lieu.docx', test.id('PQ') || '/tai-lieu.docx',
+                          'application/vnd.openxmlformats-officedocument.wordprocessingml.document', 2048, test.id('C'))$$,
+                '23514', 'L-11: không nhận tệp Word');
+select test.err($$insert into public."Attachment" (post_id, attachment_kind, label, file_name, storage_path, mime_type, size_bytes, uploaded_by)
+                  values (test.id('PQ'), 'post_file', 'Ảnh lớn', 'anh.png', test.id('PQ') || '/anh.png', 'image/png', 11 * 1024 * 1024, test.id('C'))$$,
+                '23514', 'L-11: tệp quá 10 MB bị chặn');
+reset role;
+
+-- D-09: bỏ bảng ItemMember
+select test.ok(to_regclass('public."ItemMember"') is null and to_regprocedure('app.tg_itemmember_check()') is null,
+               'D-09: đã xóa bảng ItemMember và trigger của bảng');

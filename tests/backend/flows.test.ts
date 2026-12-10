@@ -35,7 +35,7 @@ const ROLE: Record<Who, Role> = {
 };
 const as = (who: Who): Viewer => ({
   db: clientAs(who),
-  user: { id: IDS[who], role: ROLE[who], frontendRole: ROLE[who] === 'admin' ? 'lecturer' : (ROLE[who] as 'student') },
+  user: { id: IDS[who], role: ROLE[who], frontendRole: ROLE[who] },
 });
 const guest = (): Viewer => ({ db: anonClient(), user: null });
 const db = (who: Who) => clientAs(who);
@@ -70,10 +70,12 @@ const firstReason = (context: string) => {
 // ================================================================== 1. Tài khoản & hồ sơ (luồng 1–3)
 describe('Tài khoản và hồ sơ', () => {
   test('Đăng ký: mọi email (C-02), mật khẩu tối thiểu 8 ký tự, phải đồng ý điều khoản', () => {
-    const base = { role: 'student', full_name: 'Sinh viên Mới', email: 'sv.moi@example.com', accepted_terms: true };
+    const base = { role: 'student', full_name: 'Sinh viên Mới', email: 'sv.moi@example.com', major: 'Trí tuệ Nhân tạo', accepted_terms: true };
     assert.equal(registerSchema.safeParse({ ...base, password: '1234567' }).success, false);
     assert.ok(registerSchema.safeParse({ ...base, password: '12345678' }).success, 'email ngoài trường vẫn hợp lệ');
     assert.equal(registerSchema.safeParse({ ...base, role: 'admin', password: '12345678' }).success, false);
+    // L-09: sinh viên bắt buộc chọn ngành
+    assert.equal(registerSchema.safeParse({ ...base, major: '', password: '12345678' }).success, false);
   });
 
   test('Hồ sơ doanh nghiệp: tạo, cập nhật (extra), đọc như frontend; sinh viên không tạo được', async () => {
@@ -111,7 +113,7 @@ describe('Tài khoản và hồ sơ', () => {
 
   test('S-07: phiên hiện tại theo cookie (tab đang mở đối chiếu với phiên lúc tải trang)', async () => {
     assert.deepEqual(await reads.session(as('A')), { userId: IDS.A, role: 'student' });
-    assert.deepEqual(await reads.session(as('Q')), { userId: IDS.Q, role: 'lecturer' }, 'admin dùng giao diện giảng viên');
+    assert.deepEqual(await reads.session(as('Q')), { userId: IDS.Q, role: 'admin' }, 'L-13: admin có vai trò riêng');
     assert.equal(await reads.session(guest()), null);
   });
 });
@@ -193,10 +195,19 @@ describe('Bài đăng và duyệt bài', () => {
     const res = await createProblem(db('C'), p);
     assert.ok(res?.ok, res?.error);
     ctx.p1 = res!.id!;
-    const res2 = await createProblem(db('C'), problemSchema.parse({ ...p, title: `Bài toán chatbot ${RUN}`, tag_names: { fields: [FIELD], techs: [] } }));
+    const res2 = await createProblem(db('C'), problemSchema.parse({ ...p, title: `Bài toán chatbot ${RUN}`, tag_names: { fields: [FIELD], techs: ['Chatbot'] } }));
     ctx.p2 = res2!.id!;
     const res3 = await createProblem(db('C'), problemSchema.parse({ ...p, title: `Bài toán thị giác ${RUN}` }));
     ctx.p3 = res3!.id!;
+    // L-28: Zod bắt buộc như form (database cũng chặn khi bài vào lượt duyệt, xem supabase/tests/local/20_tests.sql mục 23)
+    const raw = { title: `Bài thiếu ${RUN}`, summary: 'Tóm tắt đủ mười ký tự.', description: 'd'.repeat(40), collaboration_type: 'other', deadline_on: tomorrow };
+    const tags = { fields: [FIELD], techs: ['Python'] };
+    assert.equal(problemSchema.safeParse({ ...raw, deliverables: 'A', benefits: 'B', tag_names: { ...tags, techs: [] } }).success, false, 'thiếu kỹ năng');
+    assert.equal(problemSchema.safeParse({ ...raw, deliverables: 'A', tag_names: tags }).success, false, 'thiếu quyền lợi');
+    assert.ok(problemSchema.safeParse({ ...raw, deliverables: 'A', benefits: 'B', tag_names: tags }).success);
+    const noHighlight = { post_type: 'product', title: `Sản phẩm thiếu ${RUN}`, summary: 'Tóm tắt đủ mười ký tự.', description: 'd'.repeat(40), tag_names: tags };
+    assert.equal(portfolioItemSchema.safeParse(noHighlight).success, false, 'thiếu kết quả nổi bật');
+    assert.ok(portfolioItemSchema.safeParse({ ...noHighlight, highlights: 'Chạy được' }).success);
     const item = portfolioItemSchema.parse({
       post_type: 'project', team_id: ctx.teamA, title: `Hệ thống gợi ý ${RUN}`, summary: 'Hệ thống gợi ý khóa học cho sinh viên UIT.',
       description: 'Ứng dụng lọc cộng tác và mô hình ngôn ngữ để gợi ý khóa học phù hợp với lộ trình của từng sinh viên.',
@@ -261,6 +272,9 @@ describe('Bài đăng và duyệt bài', () => {
     assert.ok(detail?.companies.some((c) => c.id === IDS.C));
     const found = await reads.searchProblems(guest(), { query: `bai toan toi uu kho ${RUN}`, field: FIELD }, 1, 6);
     assert.ok(found.items.some((p) => p.id === ctx.p1), 'tìm không dấu + lọc lĩnh vực');
+    // D-03: gõ dở từ cuối (và từng từ) vẫn ra kết quả: tìm theo tiền tố
+    const partial = await reads.searchProblems(guest(), { query: `Bài toán tối ư kh ${RUN.slice(0, -2)}` }, 1, 6);
+    assert.ok(partial.items.some((p) => p.id === ctx.p1), 'D-03: tìm theo tiền tố');
     // U-07: ô tìm kiếm khớp cả tên chủ bài
     const byCompany = await reads.searchProblems(guest(), { query: `Cong ty Thu Nghiem ${RUN}` }, 1, 6);
     assert.ok(byCompany.items.some((p) => p.id === ctx.p1) && byCompany.items.every((p) => p.companyId === IDS.C),
@@ -290,7 +304,8 @@ describe('Bài đăng và duyệt bài', () => {
   test('Xóa bài chờ duyệt -> lịch sử bài đã xóa (B-10)', async () => {
     const tmp = await createProblem(db('C2'), problemSchema.parse({
       title: `Bài nháp ${RUN}`, summary: 'Bài thử để xóa khỏi hệ thống.', description: 'Nội dung đủ dài để vượt qua kiểm tra độ dài mô tả chi tiết.',
-      collaboration_type: 'other', deadline_on: tomorrow,
+      collaboration_type: 'other', deadline_on: tomorrow, deliverables: 'Bản thử', benefits: 'Không có',
+      tag_names: { fields: [FIELD], techs: ['Python'] },
     }));
     assert.ok(tmp?.ok, tmp?.error);
     assert.ok((await deletePost(db('C2'), tmp!.id!))?.ok);
@@ -362,7 +377,7 @@ describe('Kết nối', () => {
     const item = portfolioItemSchema.parse({
       post_type: 'product', title: `Ứng dụng ghi chú ${RUN}`, summary: 'Ứng dụng ghi chú do một sinh viên tự làm.',
       description: 'Ứng dụng ghi chú đồng bộ nhiều thiết bị, tìm kiếm không dấu và gắn thẻ theo môn học.',
-      tag_names: { fields: [FIELD], techs: ['TypeScript'] },
+      highlights: 'Đồng bộ ba thiết bị', tag_names: { fields: [FIELD], techs: ['TypeScript'] },
     });
     const it = await createPortfolioItem(db('X'), item);
     assert.ok(it?.ok, it?.error);
@@ -551,7 +566,41 @@ describe('Thông báo, spam và dữ liệu khởi động', () => {
     assert.ok(snap?.connections.some((c) => c.id === ctx.cr1));
     assert.ok(snap!.ttl.options.length > 0);
     assert.equal(await reads.bootstrap(guest()), null);
-    const lecturer = await reads.bootstrap(as('Q'));
-    assert.equal(lecturer?.session.role, 'lecturer', 'admin dùng giao diện giảng viên');
+    const admin = await reads.bootstrap(as('Q'));
+    assert.equal(admin?.session.role, 'admin', 'L-13: admin có vai trò riêng ở frontend');
+  });
+});
+
+// ================================================================== 7. Quản trị tài khoản (L-13)
+describe('Quản trị tài khoản', () => {
+  test('Admin tìm, lọc tài khoản; giảng viên và sinh viên không xem được', async () => {
+    const students = await reads.adminListAccounts(as('Q'), { query: '', role: 'student', status: '', page: 1 });
+    assert.ok(students.total >= 1 && students.items.every((a) => a.role === 'student'));
+    assert.ok(students.items.length <= students.pageSize);
+    const me = await reads.adminListAccounts(as('Q'), { query: 'quan tri q', role: 'admin', status: '', page: 1 });
+    assert.ok(me.items.some((a) => a.id === IDS.Q && a.email.length > 0), 'có email đăng nhập');
+    await assert.rejects(reads.adminListAccounts(as('L'), { query: '', role: '', status: '', page: 1 }), /quyền/);
+    const { error } = await db('L').rpc('admin_list_accounts', {});
+    assert.equal(error?.code, '42501', 'database chặn giảng viên');
+  });
+
+  test('Admin khóa / mở khóa, sửa MSSV (L-22); không tự khóa mình; không đổi vai trò doanh nghiệp', async () => {
+    const lock = await db('Q').rpc('admin_update_account', { p_user: IDS.D, p: { is_active: false } });
+    assert.equal(lock.error, null, lock.error?.message);
+    const locked = await reads.adminListAccounts(as('Q'), { query: '', role: 'student', status: 'locked', page: 1 });
+    assert.ok(locked.items.some((a) => a.id === IDS.D && !a.active));
+    assert.equal((await db('Q').rpc('admin_update_account', { p_user: IDS.D, p: { is_active: true } })).error, null);
+    const self = await db('Q').rpc('admin_update_account', { p_user: IDS.Q, p: { is_active: false } });
+    assert.equal(self.error?.code, '23514');
+    const company = await db('Q').rpc('admin_update_account', { p_user: IDS.C, p: { role: 'lecturer' } });
+    assert.equal(company.error?.code, '23514');
+    const code = String(Date.now()).slice(-9);
+    assert.equal((await db('Q').rpc('admin_update_account', { p_user: IDS.X, p: { student_code: code } })).error, null);
+    const byCode = await reads.adminListAccounts(as('Q'), { query: code, role: '', status: '', page: 1 });
+    assert.deepEqual(byCode.items.map((a) => a.id), [IDS.X]);
+    const bad = await db('Q').rpc('admin_update_account', { p_user: IDS.X, p: { student_code: '12ab' } });
+    assert.equal(bad.error?.code, '23514');
+    const notAdmin = await db('L').rpc('admin_update_account', { p_user: IDS.D, p: { is_active: false } });
+    assert.equal(notAdmin.error?.code, '42501');
   });
 });

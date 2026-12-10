@@ -9,7 +9,7 @@ import type { Role, Session } from '@/types'
 
 export const SESSION_COOKIE = 'uc_session'
 
-const ROLES: Role[] = ['student', 'company', 'lecturer']
+const ROLES: Role[] = ['student', 'company', 'lecturer', 'admin']
 
 export function encodeSession(session: Session): string {
   return encodeURIComponent(`${session.role}:${session.userId}`)

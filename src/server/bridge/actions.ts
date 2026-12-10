@@ -1,7 +1,7 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import type { Company, ConnectionMailDelivery, Session, Student } from '@/types'
+import type { AdminAccountPatch, Company, ConnectionMailDelivery, Session, Student } from '@/types'
 import { COLLABORATION_TYPE_LABEL } from '@/lib/constants'
 import { mapDbError } from '@/lib/errors'
 import { deliverConnectionMails } from '@/lib/mail/connection-mail'
@@ -11,12 +11,17 @@ import * as accounts from '@/lib/services/accounts'
 import * as conn from '@/lib/services/connections'
 import * as posts from '@/lib/services/posts'
 import {
-  attachmentRecordSchema, companySchema, connectionIdeaSchema, connectionMailSchema, createConnectionSchema, endConnectionSchema,
-  forgotPasswordSchema, joinCodeSchema, loginSchema, portfolioItemSchema, problemSchema, proposalDecisionSchema, registerSchema,
-  respondConnectionSchema, reviewSchema, spamResolveSchema, studentProfileSchema, teamSchema, updateConnectionRequestSchema,
+  attachmentRecordSchema, companySchema, completeSignupSchema, connectionIdeaSchema, connectionMailSchema, createConnectionSchema,
+  endConnectionSchema, forgotPasswordSchema, joinCodeSchema, loginSchema, portfolioItemSchema, problemSchema,
+  proposalDecisionSchema, registerSchema, resetPasswordSchema, respondConnectionSchema, reviewSchema, spamResolveSchema,
+  studentProfileSchema, teamSchema, updateConnectionRequestSchema,
 } from '@/lib/validation/schemas'
 import { createClient } from '@/lib/supabase/server'
+import { createAdminClient } from '@/lib/supabase/admin'
 import type { ActionState, CollaborationType, ReasonContext } from '@/types/backend'
+import type { Json } from '@/types/database'
+import { safeInternalPath } from '@/lib/utils'
+import { FACULTY_DB_NAME } from '@/constants/options'
 import type { DB } from '@/lib/db'
 import type { ZodError } from 'zod'
 import { BridgeError, getViewer, requireUser, toFrontendRole, type Viewer } from './context'
@@ -102,13 +107,17 @@ export async function signOutAction(): Promise<BridgeResult<true>> {
 
 export type RegisterInput = {
   role: 'student' | 'company'
+  /** SV: họ tên; DN: tên doanh nghiệp */
   name: string
   email: string
   password: string
   phone?: string
-  faculty?: string
+  /** L-09: ngành của SV; database tự gán khoa theo ngành */
+  major?: string
   cohort?: string
   website?: string
+  /** L-08: họ tên người đại diện DN (thành full_name của tài khoản và Company.representative_name) */
+  representative?: string
 }
 
 // C-02: nhận mọi email. C-04 (thay C-03): đăng ký xong giữ phiên Supabase vừa tạo, trình duyệt vào thẳng trang chính
@@ -116,26 +125,28 @@ export type RegisterInput = {
 // Project bật xác nhận email thì Supabase không trả phiên: confirm = true, trình duyệt về /?registered=confirm.
 export async function registerAction(input: RegisterInput): Promise<BridgeResult<{ confirm: boolean; session: Session | null }>> {
   const supabase = await createClient()
-  let facultyCode: string | undefined
-  if (input.role === 'student' && input.faculty) {
-    const { data } = await supabase.from('Faculty').select('code').eq('name', input.faculty).maybeSingle()
-    facultyCode = data?.code
-  }
   const website = input.website?.trim() ? (/^https?:\/\//i.test(input.website.trim()) ? input.website.trim() : `https://${input.website.trim()}`) : undefined
   const parsed = registerSchema.safeParse(input.role === 'student'
     ? { role: 'student', full_name: input.name, email: input.email, password: input.password, phone: input.phone,
-        faculty_code: facultyCode, cohort: input.cohort, accepted_terms: true }
-    : { role: 'company', full_name: input.name, company_name: input.name, email: input.email, password: input.password,
+        major: input.major, cohort: input.cohort, accepted_terms: true }
+    : { role: 'company', full_name: input.representative, company_name: input.name, email: input.email, password: input.password,
         phone: input.phone, website, accepted_terms: true })
-  if (!parsed.success) return zodFail(parsed.error)
+  if (!parsed.success) {
+    const fail = zodFail(parsed.error)
+    // L-08: với DN, full_name là ô "Họ tên người đại diện", company_name là ô "Tên doanh nghiệp"
+    const path = parsed.error.issues[0]?.path[0]
+    if (input.role === 'company' && !fail.ok) fail.field = path === 'full_name' ? 'representative' : path === 'company_name' ? 'name' : fail.field
+    return fail
+  }
   const d = parsed.data
   const { data, error } = await supabase.auth.signUp({
     email: d.email,
     password: d.password,
     options: {
       data: d.role === 'student'
-        ? { role: 'student', full_name: d.full_name, faculty_code: d.faculty_code, cohort: d.cohort, phone: d.phone, accepted_terms: true }
-        : { role: 'company', full_name: d.full_name, company_name: d.company_name, phone: d.phone, website: d.website, accepted_terms: true },
+        ? { role: 'student', full_name: d.full_name, major: d.major, cohort: d.cohort, phone: d.phone, accepted_terms: true }
+        : { role: 'company', full_name: d.full_name, representative_name: d.full_name, company_name: d.company_name, phone: d.phone,
+            website: d.website, accepted_terms: true },
       emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm`,
     },
   })
@@ -157,6 +168,88 @@ export async function requestPasswordResetAction(email: string): Promise<BridgeR
     redirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm?next=/reset-password`,
   })
   return { ok: true, data: true } // luôn thành công: không lộ email nào đã đăng ký
+}
+
+// D-01: chuyển từ lớp cũ src/server/actions/auth.ts (đã xóa). Dùng cho trang /reset-password (L-12, chưa có giao diện):
+// liên kết khôi phục mở phiên tạm qua /auth/confirm, đổi mật khẩu xong thì đăng xuất để đăng nhập lại.
+export async function updatePasswordAction(password: string, confirm: string): Promise<BridgeResult<true>> {
+  const parsed = resetPasswordSchema.safeParse({ password, confirm })
+  if (!parsed.success) return zodFail(parsed.error)
+  const supabase = await createClient()
+  const { data: claims } = await supabase.auth.getClaims()
+  if (!claims?.claims?.sub) return { ok: false, error: 'Liên kết đặt lại mật khẩu đã hết hạn. Hãy yêu cầu lại.' }
+  const { error } = await supabase.auth.updateUser({ password: parsed.data.password })
+  if (error) return { ok: false, error: error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ' : 'Không đổi được mật khẩu, hãy thử lại', field: 'password' }
+  await supabase.auth.signOut()
+  return { ok: true, data: true }
+}
+
+// ---------------------------------------------------------------- Đăng nhập bằng Google / Apple (L-14)
+export type OAuthProvider = 'google' | 'apple'
+const PROVIDER_LABEL: Record<OAuthProvider, string> = { google: 'Google', apple: 'Apple' }
+
+// Trả URL trang đăng nhập của Google / Apple; trình duyệt chuyển sang đó rồi quay về /auth/callback (đổi mã lấy phiên,
+// cookie PKCE ghi ở đây). Lần đầu đăng nhập: trigger handle_new_user tạo hồ sơ "chờ hoàn tất" (signup_pending), trang
+// /register/complete hỏi vai trò và thông tin còn thiếu. Email đã đăng ký bằng mật khẩu thì Supabase gộp vào tài khoản cũ.
+export async function startOAuthAction(provider: OAuthProvider, next?: string | null): Promise<BridgeResult<string>> {
+  if (provider !== 'google' && provider !== 'apple') return { ok: false, error: 'Phương thức đăng nhập không hợp lệ' }
+  const label = PROVIDER_LABEL[provider]
+  // Provider chưa bật thì Supabase trả lỗi JSON ở trang /authorize: kiểm tra trước để báo câu dễ hiểu
+  try {
+    const res = await fetch(`${process.env.NEXT_PUBLIC_SUPABASE_URL}/auth/v1/settings`, {
+      headers: { apikey: process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? '' },
+      cache: 'no-store',
+    })
+    const settings = (await res.json()) as { external?: Record<string, boolean> }
+    if (!settings.external?.[provider]) return { ok: false, error: `Đăng nhập bằng ${label} chưa được bật. Hãy dùng email và mật khẩu.` }
+  } catch {
+    return { ok: false, error: 'Không kết nối được tới máy chủ đăng nhập. Hãy thử lại.' }
+  }
+  const callback = new URL('/auth/callback', process.env.NEXT_PUBLIC_SITE_URL)
+  const target = safeInternalPath(next ?? null, '')
+  if (target) callback.searchParams.set('next', target)
+  const supabase = await createClient()
+  const { data, error } = await supabase.auth.signInWithOAuth({
+    provider,
+    options: { redirectTo: callback.toString(), skipBrowserRedirect: true },
+  })
+  if (error || !data.url) return { ok: false, error: `Không mở được trang đăng nhập ${label}. Hãy thử lại.` }
+  return { ok: true, data: data.url }
+}
+
+export type CompleteSignupInput = {
+  role: 'student' | 'company'
+  /** SV: họ tên; DN: tên doanh nghiệp */
+  name: string
+  /** DN: họ tên người đại diện */
+  representative?: string
+  phone?: string
+  major?: string
+  cohort?: string
+  website?: string
+}
+
+// L-14: tài khoản Google / Apple chọn vai trò và điền thông tin còn thiếu (RPC complete_signup, SECURITY DEFINER), rồi
+// làm mới JWT để claim user_role / signup_pending khớp hồ sơ mới.
+export async function completeSignupAction(input: CompleteSignupInput): Promise<BridgeResult<Session>> {
+  const supabase = await createClient()
+  const { data: claims } = await supabase.auth.getClaims()
+  const uid = claims?.claims?.sub
+  if (!uid) return { ok: false, error: 'Phiên đăng nhập đã hết hạn. Hãy đăng nhập lại bằng Google / Apple.' }
+  const website = input.website?.trim() ? (/^https?:\/\//i.test(input.website.trim()) ? input.website.trim() : `https://${input.website.trim()}`) : undefined
+  const parsed = completeSignupSchema.safeParse(input.role === 'student'
+    ? { role: 'student', full_name: input.name, phone: input.phone, major: input.major, cohort: input.cohort, accepted_terms: true }
+    : { role: 'company', full_name: input.representative, company_name: input.name, phone: input.phone, website, accepted_terms: true })
+  if (!parsed.success) {
+    const fail = zodFail(parsed.error)
+    const path = parsed.error.issues[0]?.path[0]
+    if (input.role === 'company' && !fail.ok) fail.field = path === 'full_name' ? 'representative' : path === 'company_name' ? 'name' : fail.field
+    return fail
+  }
+  const { error } = await supabase.rpc('complete_signup', { p: JSON.parse(JSON.stringify(parsed.data)) as Json })
+  if (error) return { ok: false, error: mapDbError(error) }
+  await supabase.auth.refreshSession()
+  return { ok: true, data: { userId: uid, role: parsed.data.role } }
 }
 
 // ---------------------------------------------------------------- Bài toán (luồng 10, 12, 13, 15)
@@ -641,7 +734,8 @@ export async function updateStudentAction(patch: Partial<Student>): Promise<Brid
     requireUser(v, 'student')
     let facultyId: number | undefined
     if (patch.faculty) {
-      const { data } = await v.db.from('Faculty').select('id').eq('name', patch.faculty).maybeSingle()
+      // U-44: giao diện dùng tên khoa chính thức, database còn tên cũ ở hai khoa
+      const { data } = await v.db.from('Faculty').select('id').eq('name', FACULTY_DB_NAME[patch.faculty] ?? patch.faculty).maybeSingle()
       facultyId = data?.id
     }
     const experiences = patch.experiences?.map((e) => {
@@ -653,7 +747,8 @@ export async function updateStudentAction(patch: Partial<Student>): Promise<Brid
       profile: {
         full_name: patch.name, headline: patch.headline, bio: patch.bio?.join('\n\n'), cohort: patch.cohort,
         contact_email: patch.email, phone: patch.phone, github_url: patch.github, portfolio_url: patch.portfolio,
-        avatar_url: patch.avatarUrl, faculty_id: facultyId,
+        // L-09: có ngành thì database tự gán khoa theo ngành (trg_profile_major)
+        avatar_url: patch.avatarUrl, faculty_id: facultyId, major: patch.major,
       },
       skills: patch.skills && [
         ...patch.skills.languages.map((name) => ({ group: 'languages', name })),
@@ -708,6 +803,35 @@ export async function markNotificationsReadAction(ids: string[] | 'all'): Promis
   return run(async (v) => {
     requireUser(v)
     return fromState(await posts.markNotificationsRead(v.db, ids), true)
+  })
+}
+
+// ---------------------------------------------------------------- Quản trị tài khoản (L-13)
+// Đổi vai trò / khóa, mở khóa / sửa MSSV qua RPC admin_update_account (database kiểm tra quyền admin và các luật).
+// Có SUPABASE_SECRET_KEY thì khóa luôn ở Supabase Auth (ban): tài khoản bị khóa không làm mới phiên được nữa; không có
+// khóa thì vẫn chặn được vì mọi đường vào đều kiểm tra Profile.is_active (D-10).
+export async function adminUpdateAccountAction(id: string, patch: AdminAccountPatch): Promise<BridgeResult<true>> {
+  return run(async (v) => {
+    requireUser(v, 'admin')
+    const p: Record<string, string | boolean> = {}
+    if (patch.role !== undefined) p.role = patch.role
+    if (patch.active !== undefined) p.is_active = patch.active
+    if (patch.studentCode !== undefined) {
+      const code = patch.studentCode.trim()
+      if (code && !/^[0-9]{6,12}$/.test(code)) throw new BridgeError('MSSV gồm 6–12 chữ số', 'studentCode')
+      p.student_code = code
+    }
+    if (!Object.keys(p).length) return { ok: true, data: true }
+    const { error } = await v.db.rpc('admin_update_account', { p_user: id, p })
+    if (error) throw error
+    if (patch.active !== undefined && process.env.SUPABASE_SECRET_KEY) {
+      const { error: banError } = await createAdminClient().auth.admin.updateUserById(id, {
+        ban_duration: patch.active ? 'none' : '876000h',
+      })
+      if (banError) console.error('[admin] không cập nhật được trạng thái khóa ở Supabase Auth', banError.message)
+    }
+    done('/admin')
+    return { ok: true, data: true }
   })
 }
 

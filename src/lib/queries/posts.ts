@@ -1,6 +1,6 @@
 import type { DB } from '@/lib/db';
 import { PAGE_SIZE } from '@/lib/constants';
-import { normalizeKeyword } from '@/lib/utils';
+import { normalizeKeyword, prefixTsQuery } from '@/lib/utils';
 import type { CollaborationType, ItemType, PostType, ReviewStatus, SolveStatus, TagKind } from '@/types/backend';
 
 // "Post" là bảng cha của project/product/paper (PortfolioItem) và bài toán (BusinessProblem).
@@ -46,7 +46,7 @@ function catalogQuery(db: DB, columns: string, opts: Search) {
   // nhiều nhãn: bài có ÍT NHẤT MỘT nhãn đã chọn
   if (tagIds.length) query = query.in('tag_filter.tag_id', tagIds);
   const keyword = normalizeKeyword(opts.q);
-  if (keyword) query = query.textSearch('search_tsv', keyword, { type: 'plain', config: 'simple' });
+  if (keyword) query = query.textSearch('search_tsv', prefixTsQuery(keyword), { config: 'simple' });
   return { query, page, size };
 }
 
@@ -89,8 +89,7 @@ export async function getPortfolioItem(db: DB, id: string) {
                Faculty(name),
                advisor:Profile!PortfolioItem_advisor_id_fkey(id, full_name, academic_title),
                StudentTeam(id, name, description,
-                 TeamMember(member_role, membership_status, Profile!TeamMember_profile_id_fkey(id, full_name, avatar_url, headline, major, cohort, student_code))),
-               ItemMember(profile_id)),
+                 TeamMember(member_role, membership_status, Profile!TeamMember_profile_id_fkey(id, full_name, avatar_url, headline, major, cohort, student_code)))),
              ${TAGS}, ${CONTENT}, ${REVIEWS}, ${ATTACHMENTS}`)
     .eq('id', id)
     .maybeSingle();

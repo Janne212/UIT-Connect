@@ -89,4 +89,34 @@ begin
   raise exception 'FAIL: % — mong đợi lỗi %, nhưng câu lệnh chạy thành công', p_msg, p_code;
 end $$;
 
+-- Như test.err nhưng chạy luôn các ràng buộc hoãn tới cuối giao dịch (constraint trigger deferrable, vd L-28):
+-- trong khối exception (giao dịch con) ràng buộc hoãn không tự chạy nên phải "set constraints all immediate".
+create or replace function test.err_commit(p_sql text, p_code text, p_msg text) returns void
+language plpgsql as $$
+begin
+  begin
+    execute p_sql;
+    set constraints all immediate;
+  exception when others then
+    if sqlstate = p_code then
+      raise notice 'PASS: % [% %]', p_msg, sqlstate, sqlerrm;
+      return;
+    end if;
+    raise exception 'FAIL: % — mong đợi %, nhận % (%)', p_msg, p_code, sqlstate, sqlerrm;
+  end;
+  raise exception 'FAIL: % — mong đợi lỗi %, nhưng câu lệnh chạy thành công', p_msg, p_code;
+end $$;
+
+-- L-28: các trường bắt buộc của bài đăng (lĩnh vực, công nghệ / kỹ năng, kết quả nổi bật hoặc quyền lợi + kết quả mong
+-- đợi). Dùng: test.req('problem' | 'item') || jsonb_build_object(...) (khóa của bài ghi đè khóa mặc định).
+create or replace function test.req(p_kind text) returns jsonb
+language sql immutable as $$
+  select case when p_kind = 'problem' then jsonb_build_object(
+           'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
+           'benefits', jsonb_build_array(jsonb_build_object('title', 'Giấy chứng nhận')),
+           'deliverables', jsonb_build_array(jsonb_build_object('title', 'Báo cáo kết quả')))
+         else jsonb_build_object(
+           'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
+           'highlights', jsonb_build_array(jsonb_build_object('title', 'Triển khai thử nghiệm'))) end $$;
+
 grant execute on all functions in schema test to anon, authenticated;

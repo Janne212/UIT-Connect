@@ -8,6 +8,7 @@ import { attachToPost } from './backend/upload'
 import { storeMockFiles } from './mock/files'
 import { evict, prime } from './mock/db'
 import { isParticipant } from './connections'
+import { can } from '@/constants/roles'
 import {
   createProblemAction,
   deletePostAction,
@@ -101,7 +102,7 @@ export async function getProblem(id: string) {
 export function canViewProblem(p: Problem, session: Session | null) {
   if (BACKEND || p.status === 'approved') return true
   if (!session) return false
-  if (session.role === 'lecturer') return true
+  if (can(session.role, 'reviewPosts')) return true // L-13: GV và quản trị viên
   if (session.role === 'company' && session.userId === p.companyId) return true
   return read().connections.some((c) => c.problemId === p.id && isParticipant(c, session))
 }

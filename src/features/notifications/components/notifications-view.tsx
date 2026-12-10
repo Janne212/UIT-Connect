@@ -19,11 +19,11 @@ import { formatDate, formatTime, matches, paginate, timeBucket } from '@/lib/for
 import type { NotificationCategory, Role } from '@/types'
 
 const TABS: { key: 'all' | NotificationCategory; label: string; roles: Role[] }[] = [
-  { key: 'all', label: 'Tất cả', roles: ['student', 'company', 'lecturer'] },
-  { key: 'review', label: 'Duyệt bài', roles: ['student', 'company', 'lecturer'] },
+  { key: 'all', label: 'Tất cả', roles: ['student', 'company', 'lecturer', 'admin'] },
+  { key: 'review', label: 'Duyệt bài', roles: ['student', 'company', 'lecturer', 'admin'] },
   { key: 'connection', label: 'Kết nối', roles: ['student', 'company'] },
   { key: 'group', label: 'Nhóm', roles: ['student'] },
-  { key: 'system', label: 'Hệ thống', roles: ['student', 'company', 'lecturer'] },
+  { key: 'system', label: 'Hệ thống', roles: ['student', 'company', 'lecturer', 'admin'] },
 ]
 
 const PER_PAGE = 8

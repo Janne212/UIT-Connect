@@ -290,7 +290,9 @@ function addUser(mockId: string, email: string, role: string, fullName: string, 
   return uid
 }
 
-const ACCOUNT_CREATED = '2026-05-01'
+// D-19: trước '2026-05-01', muộn hơn các bài mẫu ghi ngày 2024–2025 (U-16) nên bộ small / large báo "hoạt động xảy ra
+// trước khi tài khoản được tạo"; nay trước mọi hoạt động của dữ liệu mẫu
+const ACCOUNT_CREATED = '2024-09-01'
 const studentIds = new Set(mock.students.map((s) => s.id))
 
 for (const s of mock.students) {

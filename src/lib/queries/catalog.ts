@@ -1,5 +1,5 @@
 import type { DB } from '@/lib/db';
-import { POST_TAG_KINDS } from '@/lib/constants';
+import { DEFAULT_CONNECTION_MAX_MB, DEFAULT_POST_MAX_MB, POST_TAG_KINDS } from '@/lib/constants';
 import type { ReasonContext, ReasonOption, Tag, TagKind } from '@/types/backend';
 
 // Danh mục nhãn (lĩnh vực, kỹ năng, ngôn ngữ lập trình, công nghệ…); mặc định: các nhóm gắn được cho bài đăng
@@ -53,8 +53,8 @@ export async function getAttachmentLimits(db: DB): Promise<{ postMaxMb: number; 
   const map = await getSettings(db, ['post_attachment_max_mb', 'connection_attachment_max_mb', 'attachment_allowed_mime']);
   const mime = map.get('attachment_allowed_mime');
   return {
-    postMaxMb: Number(map.get('post_attachment_max_mb') ?? 10),
-    connectionMaxMb: Number(map.get('connection_attachment_max_mb') ?? 20),
+    postMaxMb: Number(map.get('post_attachment_max_mb') ?? DEFAULT_POST_MAX_MB),
+    connectionMaxMb: Number(map.get('connection_attachment_max_mb') ?? DEFAULT_CONNECTION_MAX_MB),
     allowedMime: Array.isArray(mime) ? mime.map(String) : [],
   };
 }

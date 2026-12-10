@@ -16,15 +16,17 @@ Bảng biến môi trường và nơi ghi giá trị thật: `CLAUDE.md` mục 4
 5. Chạy migration mới trên database đang có dữ liệu: `npx supabase migration up --local`. Chạy lại từ đầu kèm seed: `npx supabase db reset` (nạp bộ small) hoặc `npm run mock:*`.
 - Trang `https` gọi được API `http://127.0.0.1:54321` vì Chrome / Edge coi địa chỉ loopback là an toàn. Trình duyệt nào chặn (mixed content) thì bật `[api.tls] enabled = true` trong `supabase/config.toml` và đổi URL sang `https`.
 - `supabase/config.toml` chỉ áp dụng cho local: `site_url = "https://localhost:3000"`, `additional_redirect_urls = ["https://localhost:3000/**", "https://127.0.0.1:3000/**"]`, `minimum_password_length = 8`, `otp_expiry = 900`, `jwt_expiry = 3600`, `[auth.hook.custom_access_token]` bật, `[db.seed]`.
+- **Google / Apple ở local (L-14):** `[auth.external.google]`, `[auth.external.apple]` để `enabled = false` (nút báo "chưa được bật"). Muốn thử: tạo OAuth client ở Google Cloud Console / Apple Developer với redirect URI `http://127.0.0.1:54321/auth/v1/callback`, điền `client_id`, đặt khóa bí mật vào biến môi trường `SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET` / `SUPABASE_AUTH_EXTERNAL_APPLE_SECRET` (không ghi vào `config.toml`), đổi `enabled = true` rồi `npx supabase stop` + `start`. Callback của ứng dụng `https://localhost:3000/auth/callback` đã nằm trong `additional_redirect_urls`.
 
 **Project Supabase thật** (làm đúng thứ tự)
 1. `npx supabase link --project-ref <ref>` → `npx supabase db push`. **Không** nạp `supabase/seed/*` (mật khẩu chung `12345678`) và **không** chạy `supabase db reset --linked` (xóa database cloud rồi nạp seed).
 2. **Sau khi** migration đã chạy: Authentication → Hooks → **Customize Access Token** → hàm `public.custom_access_token_hook` (claim `user_role`). Bật trước khi có hàm thì mọi lần đăng nhập đều lỗi.
 3. Authentication → URL Configuration: Site URL và Redirect URLs của trang web (gồm `<site>/auth/confirm`).
-4. Authentication → Providers → Email: mật khẩu tối thiểu 8 ký tự; thời hạn link email 900 giây. **Confirm email** (project mới mặc định bật): tắt thì đăng ký xong vào thẳng trang hồ sơ (C-04, như Supabase local `enable_confirmations = false`); để bật thì Supabase chưa cấp phiên, người dùng về trang chủ, phải mở email xác nhận rồi mới đăng nhập. Nhóm chọn trước khi mở cho người dùng.
+4. Authentication → Providers → Email: mật khẩu tối thiểu 8 ký tự; thời hạn link email 900 giây. Google / Apple (L-14): bật ở Providers, điền Client ID + Secret; redirect URI ở phía Google / Apple là `https://<ref>.supabase.co/auth/v1/callback`; Redirect URLs của Supabase phải có `<site>/auth/callback`. **Confirm email** (project mới mặc định bật): tắt thì đăng ký xong vào thẳng trang hồ sơ (C-04, như Supabase local `enable_confirmations = false`); để bật thì Supabase chưa cấp phiên, người dùng về trang chủ, phải mở email xác nhận rồi mới đăng nhập. Nhóm chọn trước khi mở cho người dùng.
 5. (Khuyến nghị) Authentication → Email Templates: link dạng `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email` (khôi phục: `&type=recovery&next=/reset-password`) để mở được trên thiết bị khác. Mẫu mặc định `{{ .ConfirmationURL }}` vẫn chạy nhưng chỉ đăng nhập được khi mở link trên đúng trình duyệt đã đăng ký.
-6. Sau cùng mới điền URL + publishable key vào `.env.local`: có hai biến này là giao diện chuyển sang gọi backend.
+6. Sau cùng mới điền URL + publishable key vào `.env.local`: có hai biến này là giao diện chuyển sang gọi backend. Điền thêm `SUPABASE_SECRET_KEY` (chỉ server) để khóa tài khoản ở trang Quản trị chặn luôn phiên Supabase Auth (L-13); thiếu thì vẫn khóa ở database, phiên cũ bị chặn khi làm mới token.
 7. Email kết nối (C-06): ở máy chủ chạy Next, đặt `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE` (`true` khi cổng 465) của dịch vụ gửi email, `MAIL_FROM` (địa chỉ người gửi đã xác minh với dịch vụ đó), `SUPABASE_SECRET_KEY` và `NEXT_PUBLIC_SITE_URL` (đường dẫn trong email). Chưa đặt thì kết nối vẫn tạo được, email giữ **Chờ gửi**.
+8. Tạo quản trị viên đầu tiên bằng SQL: `update public."Profile" set role = 'admin' where id = '<uuid>';` (người đó đăng nhập lại để nhận claim mới). Sau đó quản trị viên nâng quyền GV / quản trị viên khác ở `/admin`.
 - Ngày 08/12/2026 project thật **chưa chạy migration nào**.
 
 ## 5. Kiểm thử
@@ -33,8 +35,8 @@ Bảng biến môi trường và nơi ghi giá trị thật: `CLAUDE.md` mục 4
 |---|---|---|
 | `npm run typecheck` | `npm install` | Kiểu TypeScript |
 | `npm run build` | | Build Next.js |
-| `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **379 kiểm tra** |
-| `npm run test:backend` (`tests/backend/run.sh`) | thêm PostgREST 12 (`POSTGREST_BIN`, hoặc `POSTGREST_DOCKER=1` để chạy image `postgrest/postgrest:v12.2.12`) | **20 kịch bản** end-to-end theo FLOW qua PostgREST với RLS thật, đúng đường frontend gọi: Zod + `lib/services` (ghi), `server/bridge/reads` (đọc) |
+| `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **427 kiểm tra** |
+| `npm run test:backend` (`tests/backend/run.sh`) | thêm PostgREST 12 (`POSTGREST_BIN`, hoặc `POSTGREST_DOCKER=1` để chạy image `postgrest/postgrest:v12.2.12`) | **22 kịch bản** end-to-end theo FLOW qua PostgREST với RLS thật, đúng đường frontend gọi: Zod + `lib/services` (ghi), `server/bridge/reads` (đọc) |
 
 - `SEED=none|demo|small|large` nạp bộ mock trước khi test; `REUSE_DB=1` dùng lại database của lần chạy trước (bỏ bước nạp).
 - Database test tạo mới mỗi lần (`uitc_test`, `uitc_backend_test`) với file giả lập Supabase `supabase/tests/local/00_supabase_stub.sql`. **Không chạy file giả lập này trên Supabase thật.** Stub không có Auth / Storage / Realtime thật, nên migration mới phải thử thêm trên Supabase local.
@@ -50,8 +52,8 @@ PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54
   PGURL=postgres://postgres:postgres@localhost:5432/postgres bash tests/backend/run.sh
 ```
 
-- **Kết quả gần nhất (10/12/2026, nhánh `feature/ket-noi-email`):** `SEED=large` (sau khi sửa D-18): 379/379 kiểm tra SQL, 20/20 kịch bản end-to-end (giảng viên đọc hàng đợi 3,0 giây), nạp đủ 56.081 bài (81 bài của bộ demo + 56.000 bài sinh thêm), khoảng 7.700 kết nối. `SEED=none`: 379/379, 20/20; gửi thử email kết nối thật (UC1 yêu cầu, UC2 lời mời, UC3 từ chối) qua Mailpit của Supabase local: đúng người nhận To / Bcc / Reply-To, gọi lại không gửi trùng.
-- **Kết quả trước (08/12/2026, `SEED=large`, sau S-08):** 350/350 kiểm tra SQL, 19/19 kịch bản end-to-end (kịch bản giảng viên đọc hàng đợi không lọc dưới 8 giây; bỏ bản sửa S-08 thì hỏng: 29,6 giây); nạp bộ large khoảng 1 phút (56.046 bài, khoảng 7.710 kết nối; số kết nối lệch nhẹ giữa các lần nạp vì mốc thời gian tính theo `now()`). Migration đã chạy sạch trên Supabase local thật, kèm thử đăng nhập 4 vai trò, Storage, Realtime và ứng dụng Next (mục 20, S-xx).
+- **Kết quả gần nhất (10/12/2026, nhánh `fix/ton-dong-muc-21` dựng trên `develop` sau PR #12, #13, #15):** 427/427 kiểm tra SQL; 22/22 kịch bản end-to-end với `SEED=none` và với `SEED=large` (18 giây; nạp bộ large cần sửa D-20). Tìm theo đầu từ (D-03) trên bộ large: trang đầu của "h" 0,14 ms, đếm 45.668 bài khớp 25 ms, "nguy" 22 ms. Migration `20261210000002`–`05` **chưa chạy trên Supabase local thật**, chỉ chạy trên database thử của hai bộ test.
+- **Kết quả trước (10/12/2026, nhánh `feature/ket-noi-email`):** `SEED=large` (sau khi sửa D-18): 379/379 kiểm tra SQL, 20/20 kịch bản end-to-end (giảng viên đọc hàng đợi 3,0 giây), nạp đủ 56.081 bài (81 bài của bộ demo + 56.000 bài sinh thêm), khoảng 7.700 kết nối. `SEED=none`: 379/379, 20/20; gửi thử email kết nối thật (UC1 yêu cầu, UC2 lời mời, UC3 từ chối) qua Mailpit của Supabase local: đúng người nhận To / Bcc / Reply-To, gọi lại không gửi trùng.
 - **Tài khoản thử** (`supabase/tests/local/10_test_accounts.sql`, `tests/backend/harness.ts`):
 
 | Mã | Vai trò | Đặc điểm |
@@ -60,7 +62,7 @@ PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54
 | A2 | student | Email ngoài trường, không có MSSV |
 | C, C2 | company | |
 | L | lecturer | Nâng quyền bằng SQL |
-| Q | admin | Nâng quyền bằng SQL |
+| Q | admin | Nâng quyền bằng SQL; dùng cho kịch bản Quản trị tài khoản (L-13) |
 | X | student | Đăng ký với `role: 'admin'` → bị hạ thành student |
 
 - Viết test SQL: `test.ok(điều_kiện, mô_tả)`, `test.err(câu_lệnh, SQLSTATE_mong_đợi, mô_tả)`; giả đăng nhập bằng `select test.login('A'); set role authenticated;`.
@@ -77,7 +79,7 @@ PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54
 - Chưa điền biến Supabase thì web không dùng các bộ này mà chạy dữ liệu giả của frontend (`src/api/mock`).
 
 **Tài khoản** (mật khẩu chung `12345678`)
-- **Bộ demo** (có trong cả ba bộ): SV trưởng nhóm có kết nối `24521981@gm.uit.edu.vn`; SV khác `s-van@gm.uit.edu.vn`, `s-huy@gm.uit.edu.vn`, `s-minhanh@gm.uit.edu.vn`, `s-duy@gm.uit.edu.vn`, …; GV `hoangltb@uit.edu.vn`, `lehoangnam@uit.edu.vn`; DN `contact@tma.vn`, `contact@mbb.vn`, `contact@kms.vn`, `contact@zalo.vn`, `contact@technova.vn`, `contact@vng.vn`, `quan.tran@fsoft.com.vn`. Không có tài khoản quản trị.
+- **Bộ demo** (có trong cả ba bộ): SV trưởng nhóm có kết nối `24521981@gm.uit.edu.vn`; SV khác `s-van@gm.uit.edu.vn`, `s-huy@gm.uit.edu.vn`, `s-minhanh@gm.uit.edu.vn`, `s-duy@gm.uit.edu.vn`, …; GV `hoangltb@uit.edu.vn`, `lehoangnam@uit.edu.vn`; DN `contact@tma.vn`, `contact@mbb.vn`, `contact@kms.vn`, `contact@zalo.vn`, `contact@technova.vn`, `contact@vng.vn`, `quan.tran@fsoft.com.vn`. Bộ demo của Supabase không có quản trị viên (dùng `quantri@uit-connect.test` của bộ small / large, hoặc nâng quyền một tài khoản bằng SQL như mục 4 bước 7). Chế độ dữ liệu mẫu của frontend có quản trị viên `admin@uit.edu.vn` (L-13; tự thêm vào bộ nhớ trình duyệt cũ khi tải trang).
 - **Bộ small / large** thêm tài khoản sinh tự động, đều dùng tên miền dành riêng `.test` (không gửi được thư tới người thật): quản trị `quantri@uit-connect.test`; GV `gv001@uit-connect.test`… (small: gv001–gv006, large: gv001–gv060); DN `dn0001@dn.uit-connect.test`… (dn0001–dn0024 / dn0001–dn1500); SV `<MSSV>@sv.uit-connect.test` (180 / 20.000).
 - MSSV dạng `<khóa>52<số thứ tự từ 5000>`: small gồm khóa 22–25, 45 SV mỗi khóa (`22525000`, `23525000`, …); large gồm khóa 21–25, mỗi khóa `xx525000`–`xx528999`. Tên người, DN, nhóm trong small / large là tên tự đặt.
 - GV nào cũng thấy hàng đợi duyệt bài. Có một báo cáo spam đang mở (một trưởng nhóm gửi 5–6 yêu cầu trong vài phút) cho GV / quản trị.
