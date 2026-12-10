@@ -175,6 +175,22 @@ const FIXES: Record<string, Partial<{ groupId: string; createdBy: string; proble
 
 /* ------------------------------------------------------------------ dữ liệu */
 
+// D-18: id trùng trong mock sinh hai dòng cùng khóa chính (vd hai bài toán `p-defect`) → báo lỗi ngay khi sinh
+const UNIQUE_IDS: [string, { id: string }[]][] = [
+  ['tài khoản', [...mock.students, ...mock.companies, ...mock.lecturers]],
+  ['nhóm', mock.groups],
+  ['bài đăng', [...mock.problems, ...mock.products]],
+  ['kết nối', mock.connections],
+  ['thông báo', mock.notifications],
+]
+for (const [kind, rows] of UNIQUE_IDS) {
+  const seen = new Set<string>()
+  for (const r of rows) {
+    if (seen.has(r.id)) fail(r.id, `trùng id ${kind}`)
+    seen.add(r.id)
+  }
+}
+
 const users = new Table('auth.users', [
   'instance_id', 'id', 'aud', 'role', 'email', 'encrypted_password', 'email_confirmed_at', 'raw_app_meta_data',
   'raw_user_meta_data', 'created_at', 'updated_at', 'confirmation_token', 'recovery_token', 'email_change_token_new',
