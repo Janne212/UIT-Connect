@@ -21,12 +21,14 @@ import {
   getProblem,
   getProblemState,
   incrementProblemViews,
+  isProblemSolved,
   listSimilarProblems,
 } from '@/api/problems'
 import {
   canRespondInvitation,
   findInvitationSync,
   findOpenConnectionSync,
+  findProblemSolutionSync,
   studentPartyName,
 } from '@/api/connections'
 import { getCompanySync } from '@/api/users'
@@ -46,6 +48,7 @@ import AttachmentList from './attachment-list'
 import OwnerEditAction from './owner-edit-action'
 import PostStatusBanner from './post-status-banner'
 import ProblemCardItem from './problem-card-item'
+import ProblemSolutionCard from './problem-solution-card'
 
 /** Trang chi tiết bài toán (Figma: 8. Chi tiết bài toán) */
 export default function ProblemDetailView({ id }: { id: string }) {
@@ -101,6 +104,8 @@ export default function ProblemDetailView({ id }: { id: string }) {
 
   const company = getCompanySync(problem.companyId)
   const state = getProblemState(problem)
+  // U-55: bài toán đã giải quyết: nhãn "Đã giải quyết" + khối kết quả (nhóm thực hiện, mô tả kết quả, sản phẩm hoàn thiện)
+  const solved = isProblemSolved(problem)
   const left = daysLeft(problem.deadline)
   // U-45: chế độ Supabase bộ nhớ đệm chỉ có kết nối của chính người xem, nên chỉ chủ bài mới đếm đúng; người khác
   // không hiện số (trước hiện số sai). Không đếm yêu cầu đã rút / hết hạn không ai phản hồi
@@ -171,6 +176,10 @@ export default function ProblemDetailView({ id }: { id: string }) {
       <Button fullWidth disabled>
         Bài toán chưa công khai
       </Button>
+    ) : solved ? (
+      <Button fullWidth disabled>
+        Bài toán đã được giải quyết
+      </Button>
     ) : state === 'expired' ? (
       <Button fullWidth disabled>
         Đã hết hạn
@@ -198,6 +207,7 @@ export default function ProblemDetailView({ id }: { id: string }) {
       />
       <DetailHero
         title={problem.title}
+        badge={solved ? 'Đã giải quyết' : undefined}
         coverUrl={problem.coverUrl}
         field={problem.field}
         seed={problem.id}
@@ -207,6 +217,7 @@ export default function ProblemDetailView({ id }: { id: string }) {
         date={formatDate(problem.postedAt)}
         tags={problem.tags}
       />
+      {solved && <ProblemSolutionCard solution={findProblemSolutionSync(problem.id)} signedIn={!!session} />}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px]">
         <DetailContentPanel
           sections={[
@@ -236,7 +247,7 @@ export default function ProblemDetailView({ id }: { id: string }) {
         <div className="flex flex-col gap-5">
           <JoinCard
             // U-45: hạn là hôm nay thì không ghi "Còn 0 ngày"
-            badge={state === 'expired' ? 'Đã hết hạn' : left === 0 ? 'Hạn chót hôm nay' : `Còn ${left} ngày`}
+            badge={solved ? 'Đã giải quyết' : state === 'expired' ? 'Đã hết hạn' : left === 0 ? 'Hạn chót hôm nay' : `Còn ${left} ngày`}
             details={[
               { label: 'Hình thức', value: problem.collaboration },
               { label: 'Thời hạn', value: formatDate(problem.deadline) },

@@ -571,8 +571,6 @@ const deliver = (v: Viewer, userId: string, id: string) => deliverConnectionMail
 export async function sendConnectionRequestAction(input: {
   problemId: string; productId?: string; mode?: 'individual' | 'group'; groupId?: string
   idea?: string; message?: string; mail?: MailIn | null; deferMail?: boolean
-  /** U-51: thời hạn phản hồi (ngày) người gửi chọn; thiếu thì lấy mặc định của SystemSetting. Service kiểm tra thuộc các lựa chọn */
-  ttlDays?: number
 }): Promise<BridgeResult<SendResult>> {
   return run(async (v) => {
     const me = requireUser(v, 'student', 'company')
@@ -606,7 +604,7 @@ export async function sendConnectionRequestAction(input: {
         technicalProposal: idea.data.idea,
       }
     }
-    const parsed = createConnectionSchema.safeParse({ ...payload, ttlDays: input.ttlDays ?? ttl.defaultDays })
+    const parsed = createConnectionSchema.safeParse({ ...payload, ttlDays: ttl.defaultDays }) // U-54: cố định 7 ngày kể từ ngày gửi
     if (!parsed.success) return zodFail(parsed.error)
     const res = await conn.createConnectionRequest(v.db, { id: me.id, role: me.role }, parsed.data, ttl.options)
     if (!res?.ok || !res.id) return { ok: false, error: res?.error ?? 'Có lỗi xảy ra, vui lòng thử lại' }

@@ -39,6 +39,7 @@ import { CONNECTION_CANCEL_REASONS, CONNECTION_REJECT_REASONS, CONNECTION_STATUS
 import { useDbVersion } from '@/hooks/use-api'
 import { formatDate } from '@/lib/format'
 import type { Attachment, Connection, ConnectionMail, Session } from '@/types'
+import AttachmentList from '@/features/marketplace/components/attachment-list'
 import CompleteConnectionModal from './complete-connection-modal'
 import { infoRows, RichText } from './connection-helpers'
 import EditRequestModal from './edit-request-modal'
@@ -399,10 +400,18 @@ export default function ConnectionDetailModal({
                       />
                     ))}
                   </p>
-                  <p className="mt-1">
-                    <strong>Bàn giao:</strong> {c.completion.deliverable}
-                  </p>
+                  {c.completion.deliverable && (
+                    <p className="mt-1">
+                      <strong>Bàn giao:</strong> {c.completion.deliverable}
+                    </p>
+                  )}
                   {c.completion.result && <p>{c.completion.result}</p>}
+                  {/* U-55: tệp sản phẩm hoàn thiện doanh nghiệp gửi kèm khi hoàn thành */}
+                  {c.completion.deliverableFile && (
+                    <div className="mt-2">
+                      <AttachmentList items={[c.completion.deliverableFile]} signedIn />
+                    </div>
+                  )}
                   {c.completion.comment && (
                     <p className="mt-1 text-text-2 italic">“{c.completion.comment}”</p>
                   )}
