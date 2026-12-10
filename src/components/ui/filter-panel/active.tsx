@@ -5,6 +5,7 @@ import Button from '../button/button'
 import Tag from '../badge/tag'
 import FormField from '../formfield/formfield'
 import SearchInput from '../input/search'
+import MultiSelect from '../input/multi-select'
 import Select, { type SelectOption } from '../input/select'
 
 export interface FilterSelect {
@@ -12,6 +13,17 @@ export interface FilterSelect {
   label: string
   options: SelectOption[]
   placeholder: string
+  /** U-19: chọn nhiều giá trị (giá trị là mảng) */
+  multiple?: boolean
+}
+
+export type FilterValue = string | string[]
+
+/** Một bộ lọc đã áp dụng; value có khi bộ lọc chọn nhiều (mỗi giá trị một thẻ, bỏ từng giá trị) */
+export interface AppliedFilter {
+  key: string
+  label: string
+  value?: string
 }
 
 export interface FilterPanelProps {
@@ -20,11 +32,11 @@ export interface FilterPanelProps {
   searchPlaceholder?: string
   /** 4 ô chọn: Lĩnh vực, Kỹ năng, Trạng thái/Phân loại, Sắp xếp */
   selects: FilterSelect[]
-  values: Record<string, string>
-  onValueChange: (key: string, value: string) => void
+  values: Record<string, FilterValue>
+  onValueChange: (key: string, value: FilterValue) => void
   /** Các bộ lọc ĐÃ áp dụng (hiện thành thẻ có nút x ở dòng "Đang lọc") */
-  appliedLabels: { key: string; label: string }[]
-  onRemoveApplied: (key: string) => void
+  appliedLabels: AppliedFilter[]
+  onRemoveApplied: (key: string, value?: string) => void
   onApply: () => void
   className?: string
 }
@@ -68,14 +80,25 @@ export default function FilterPanel({
       <div className="mt-3 hidden gap-3 sm:grid sm:grid-cols-2 lg:grid-cols-4">
         {selects.map((s) => (
           <FormField key={s.key} label={s.label} htmlFor={`filter-${s.key}`}>
-            <Select
-              id={`filter-${s.key}`}
-              inputSize="sm"
-              placeholder={s.placeholder}
-              options={s.options}
-              value={values[s.key] ?? ''}
-              onChange={(e) => onValueChange(s.key, e.target.value)}
-            />
+            {s.multiple ? (
+              <MultiSelect
+                id={`filter-${s.key}`}
+                inputSize="sm"
+                placeholder={s.placeholder}
+                options={s.options}
+                value={asArray(values[s.key])}
+                onChange={(v) => onValueChange(s.key, v)}
+              />
+            ) : (
+              <Select
+                id={`filter-${s.key}`}
+                inputSize="sm"
+                placeholder={s.placeholder}
+                options={s.options}
+                value={typeof values[s.key] === 'string' ? (values[s.key] as string) : ''}
+                onChange={(e) => onValueChange(s.key, e.target.value)}
+              />
+            )}
           </FormField>
         ))}
       </div>
@@ -86,7 +109,12 @@ export default function FilterPanel({
             <span className="text-caption text-muted">Chưa áp dụng bộ lọc nào</span>
           ) : (
             appliedLabels.map((a) => (
-              <Tag key={a.key} variant="active" size="md" onRemove={() => onRemoveApplied(a.key)}>
+              <Tag
+                key={a.value === undefined ? a.key : `${a.key}:${a.value}`}
+                variant="active"
+                size="md"
+                onRemove={() => onRemoveApplied(a.key, a.value)}
+              >
                 {a.label}
               </Tag>
             ))
@@ -99,3 +127,5 @@ export default function FilterPanel({
     </form>
   )
 }
+
+const asArray = (v: FilterValue | undefined) => (Array.isArray(v) ? v : v ? [v] : [])

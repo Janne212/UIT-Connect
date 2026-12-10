@@ -1,48 +1,52 @@
 import type { ReactNode } from 'react'
+import { defaultBanner } from '@/lib/default-images'
+import FadeImage from '../fade-image/fade-image'
 
 export interface CardCoverProps {
-  /** Ảnh bìa; không có thì dùng nền xanh nhạt như Figma */
+  /** Ảnh bìa; không có thì dùng ảnh bìa mặc định theo lĩnh vực (U-14) */
   src?: string
   alt?: string
+  /** Lĩnh vực của bài: chọn ảnh bìa mặc định hợp chủ đề */
+  field?: string
+  /** Id bài: lĩnh vực lạ thì chọn ảnh mặc định cố định theo id */
+  seed?: string
   /** Huy hiệu góc trái (lĩnh vực / khoa) */
   leftBadge?: ReactNode
   /** Huy hiệu góc phải (trạng thái / loại) */
   rightBadge?: ReactNode
   /** Làm xám (bài đã hết hạn) */
   muted?: boolean
-  /** card = 95px (thẻ trong danh sách) | hero = 110px (trang chi tiết) | showcase = 120px (trang chủ) */
-  variant?: 'card' | 'hero' | 'showcase'
-  /** Chữ giữa ảnh (thẻ trang chủ: "[ẢNH BUỔI BÀN GIAO / SẢN PHẨM]") */
+  /** card = 95px (thẻ trong danh sách) | hero = 110px (trang chi tiết) | showcase = 120px (trang chủ) | fill = theo khung cha */
+  variant?: 'card' | 'hero' | 'showcase' | 'fill'
+  /** (Cũ) chữ giữa ảnh khi chưa có ảnh — nay đã có ảnh bìa mặc định nên không hiện nữa */
   placeholder?: string
   className?: string
 }
 
-const heights = { card: 'h-[95px]', hero: 'h-[110px]', showcase: 'h-[120px]' }
+const heights = { card: 'h-[95px]', hero: 'h-[110px] sm:h-[140px]', showcase: 'h-[120px]', fill: 'h-full' }
 
 /** Phần ảnh bìa phía trên các thẻ nội dung */
 export default function CardCover({
   src,
   alt = '',
+  field,
+  seed,
   leftBadge,
   rightBadge,
   muted = false,
   variant = 'card',
-  placeholder,
   className = '',
 }: CardCoverProps) {
+  const image = src || defaultBanner(field, seed)
   return (
-    <div
-      className={`relative overflow-hidden ${heights[variant]} ${
-        src ? '' : variant === 'hero' ? 'bg-cover-placeholder' : muted ? 'bg-line-2' : 'bg-brand-softer'
-      } ${className}`}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      {src && <img src={src} alt={alt} className="h-full w-full object-cover" />}
-      {!src && placeholder && (
-        <span className="absolute inset-0 flex items-center justify-center text-caption tracking-wide text-muted uppercase">
-          {placeholder}
-        </span>
-      )}
+    <div className={`relative overflow-hidden bg-brand-softer ${heights[variant]} ${className}`}>
+      {/* U-35: ảnh hiện dần khi tải xong */}
+      <FadeImage
+        src={image}
+        alt={src ? alt : ''}
+        loading="lazy"
+        className={`h-full w-full object-cover ${muted ? 'opacity-70 grayscale' : ''}`}
+      />
       {leftBadge && <div className="absolute top-3 left-3">{leftBadge}</div>}
       {rightBadge && <div className="absolute top-3 right-3">{rightBadge}</div>}
     </div>

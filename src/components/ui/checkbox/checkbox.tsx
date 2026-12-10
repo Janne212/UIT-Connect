@@ -30,7 +30,7 @@ const Checkbox = forwardRef<HTMLInputElement, CheckboxProps>(function Checkbox(
           name="check"
           size={12}
           strokeWidth={3}
-          className="pointer-events-none absolute inset-0 m-auto text-white opacity-0 peer-checked:opacity-100"
+          className="pointer-events-none absolute inset-0 m-auto text-on-brand opacity-0 peer-checked:opacity-100"
         />
       </span>
       {label && <span className="text-small leading-5 text-text-2">{label}</span>}

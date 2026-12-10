@@ -5,6 +5,7 @@ import { pushNotification } from './notifications'
 import { BACKEND } from './backend/config'
 import { act, call, refresh, remember } from './backend/client'
 import { attachToPost } from './backend/upload'
+import { storeMockFiles } from './mock/files'
 import { evict, prime } from './mock/db'
 import {
   createProblemAction,
@@ -35,6 +36,8 @@ export interface ProblemFilters {
   sort?: 'newest' | 'oldest' | 'views'
   /** Lọc nhanh theo nhiều lĩnh vực (chip "Đang lọc") */
   fields?: string[]
+  /** U-19: nhiều kỹ năng (bài có ít nhất một kỹ năng trong danh sách) */
+  skills?: string[]
 }
 
 /** Một trang kết quả tìm bài toán công khai (phân trang ở server: dữ liệu thật có thể hàng chục nghìn bài) */
@@ -57,7 +60,7 @@ export async function listProblems(filters: ProblemFilters = {}): Promise<Proble
   if (BACKEND) return (await searchProblems(filters, 1, 60)).items
   const db = read()
   let items = db.problems.filter((p) => p.status === 'approved')
-  const { query = '', field, skill, state, sort = 'newest', fields = [] } = filters
+  const { query = '', field, skill, state, sort = 'newest', fields = [], skills = [] } = filters
   items = items.filter((p) => {
     // U-07: tìm cả theo tên doanh nghiệp
     const company = db.companies.find((c) => c.id === p.companyId)
@@ -66,6 +69,7 @@ export async function listProblems(filters: ProblemFilters = {}): Promise<Proble
   if (field) items = items.filter((p) => p.field === field)
   if (fields.length) items = items.filter((p) => fields.includes(p.field))
   if (skill) items = items.filter((p) => p.skills.includes(skill) || p.tags.includes(skill))
+  if (skills.length) items = items.filter((p) => skills.some((s) => p.skills.includes(s) || p.tags.includes(s)))
   if (state) items = items.filter((p) => getProblemState(p) === state)
   items = [...items].sort((a, b) =>
     sort === 'views'
@@ -173,6 +177,8 @@ export async function createProblem(companyId: string, input: ProblemInput) {
     return newId
   }
   const id = newId('p')
+  // U-22: lưu nội dung tệp đính kèm vào IndexedDB, bài chỉ giữ id + tên tệp
+  const attachments = await storeMockFiles(input.attachments)
   write((db) => {
     db.problems.unshift({
       id,
@@ -183,6 +189,7 @@ export async function createProblem(companyId: string, input: ProblemInput) {
       status: 'pending',
       review: { submitCount: 1, submittedAt: todayISO() },
       ...fromInput(input),
+      attachments,
     })
   })
   return delay(id, 300)
@@ -203,11 +210,12 @@ export async function updateProblem(id: string, input: ProblemInput, resubmit = 
     }
     return id
   }
+  const attachments = await storeMockFiles(input.attachments)
   write((db) => {
     const p = db.problems.find((x) => x.id === id)
     if (!p) return
     const wasPending = p.status === 'pending'
-    Object.assign(p, fromInput(input))
+    Object.assign(p, fromInput(input), { attachments })
     p.status = 'pending'
     p.review = {
       submitCount: wasPending ? p.review.submitCount : p.review.submitCount + 1,

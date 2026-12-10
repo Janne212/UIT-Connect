@@ -17,6 +17,10 @@ export interface ProductCardProps {
   tags: string[]
   date: string
   coverUrl?: string
+  /** Lĩnh vực: chọn ảnh bìa mặc định (U-14) */
+  field?: string
+  /** U-16: thẻ đứng (grid) hoặc hàng ngang (list) */
+  layout?: 'grid' | 'list'
   className?: string
 }
 
@@ -32,12 +36,15 @@ export default function ProductCard({
   tags,
   date,
   coverUrl,
+  field,
+  layout = 'grid',
   className,
 }: ProductCardProps) {
   return (
     <ContentCardShell
       href={href}
       className={className}
+      layout={layout}
       mobileBadges={
         <>
           <StatusBadge tone="neutral" className="h-5 px-1.5 text-[9px]">
@@ -51,8 +58,12 @@ export default function ProductCard({
       cover={
         <CardCover
           src={coverUrl}
+          field={field}
+          seed={href}
+          variant={layout === 'list' ? 'fill' : 'card'}
           leftBadge={<StatusBadge tone="category">{faculty}</StatusBadge>}
-          rightBadge={<StatusBadge tone="info">{kindLabel}</StatusBadge>}
+          // U-29: huy hiệu trên ảnh bìa: nền trắng chữ đậm / nền xanh đậm chữ trắng (trước: xanh nhạt chữ xanh)
+          rightBadge={<StatusBadge tone="solid">{kindLabel}</StatusBadge>}
         />
       }
       ownerName={groupName}

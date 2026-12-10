@@ -4,6 +4,7 @@ import { useState } from 'react'
 import PageContainer from '@/components/shared/page-container/page-container'
 import LinkButton from '@/components/ui/button/link-button'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import ProfileHero from '@/components/ui/pagehero/profile'
 import ProfileSidebarCard, { SidebarRepresentative } from '@/components/ui/card/profile-sidebar'
 import { contactHref } from '@/components/ui/card/profile-contact'
@@ -27,11 +28,19 @@ export default function CompanyProfileView({
   const { session } = useSession()
   const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
-  const { data: company, loading } = useApi(() => getCompany(id), [id])
+  const { data: company, loading, error, reload } = useApi(() => getCompany(id), [id])
   const isOwner = session?.role === 'company' && session.userId === id
   const problems = useApi(() => listProblemsByCompany(id, !isOwner), [id, isOwner])
 
   if (loading && company === undefined) return <DetailSkeleton />
+  // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
+  if (error && company === undefined) {
+    return (
+      <PageContainer>
+        <LoadError onRetry={reload} retrying={loading} />
+      </PageContainer>
+    )
+  }
   if (!company) {
     return (
       <PageContainer>
@@ -44,10 +53,10 @@ export default function CompanyProfileView({
     )
   }
 
-  const base = `/profiles/company/${id}`
   const rep = company.representative
   return (
-    <PageContainer className="flex flex-col gap-6">
+    // U-35: tải xong thì nội dung hiện dần (trước: khung chờ đổi sang nội dung cái rụp)
+    <PageContainer className="flex animate-fade-in flex-col gap-6">
       <ProfileHero
         name={company.name}
         subtitle={company.tagline}
@@ -85,8 +94,8 @@ export default function CompanyProfileView({
         </ProfileSidebarCard>
         <ProfileTabs
           tabs={[
-            { key: 'intro', label: 'Giới thiệu', href: base },
-            { key: 'problems', label: 'Bài toán', href: `${base}/problems` },
+            { key: 'intro', label: 'Giới thiệu' },
+            { key: 'problems', label: 'Bài toán' },
           ]}
           activeKey={tab}
           onTabChange={(k) => {

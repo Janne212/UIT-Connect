@@ -8,7 +8,9 @@ export default function AuthFormFrame({ title, children }: { title: string; chil
       <div className="w-full max-w-[440px]">
         <Link href="/" className="mb-8 inline-flex lg:hidden" aria-label="UIT Connect - Trang chủ">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo.svg" alt="UIT Connect" className="h-9 w-auto" />
+          <img src="/logo.svg" alt="UIT Connect" className="h-9 w-auto dark:hidden" />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/logo-white.svg" alt="UIT Connect" className="hidden h-9 w-auto dark:block" />
         </Link>
         <h1 className="mb-5 text-[26px] leading-9">{title}</h1>
         {children}

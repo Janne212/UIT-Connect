@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useCallback, useId, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../icon/icon'
-import { dropdownItemClass, dropdownPanelClass, useFloating } from './use-floating'
+import { dropdownItemClass, dropdownMotion, dropdownPanelClass, useFloating } from './use-floating'
+import { usePresence } from '@/hooks/use-presence'
 
 export interface MenuItem {
   key: string
@@ -31,6 +32,8 @@ export interface MenuProps {
  */
 export default function Menu({ items, label = 'Thêm thao tác', trigger, className = '' }: MenuProps) {
   const [open, setOpen] = useState(false)
+  // U-35: giữ khung thêm một lúc khi đóng để chạy hiệu ứng đóng
+  const panel = usePresence(open, 160)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const id = useId()
@@ -58,7 +61,7 @@ export default function Menu({ items, label = 'Thêm thao tác', trigger, classN
       >
         {trigger ?? <Icon name="more-vertical" size={17} />}
       </button>
-      {open &&
+      {panel.mounted &&
         createPortal(
           <div
             ref={panelRef}
@@ -70,7 +73,7 @@ export default function Menu({ items, label = 'Thêm thao tác', trigger, classN
                 ? { top: style.top, left: style.left, maxHeight: style.maxHeight }
                 : { visibility: 'hidden' }
             }
-            className={`${dropdownPanelClass} min-w-[190px]`}
+            className={`${dropdownPanelClass} ${dropdownMotion(panel.closing)} min-w-[190px]`}
           >
             {items.map((item) =>
               item.href ? (

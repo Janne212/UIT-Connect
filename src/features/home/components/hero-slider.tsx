@@ -1,27 +1,57 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import Icon from '@/components/ui/icon/icon'
 import { HERO_SLIDES } from '@/constants/home'
 
 const INTERVAL = 4000
 
-/** Khung ảnh chạy ở hero: tự chuyển ảnh, tới ảnh cuối thì quay lại ảnh đầu. Bấm chấm để chuyển. */
+/**
+ * Khung ảnh chạy ở hero: tự chuyển ảnh, tới ảnh cuối thì quay lại ảnh đầu. Bấm chấm để chuyển.
+ * U-25: 5 ảnh; nút mũi tên trong khung tròn ở hai bên để xem ảnh trước / sau (vòng tròn: trước ảnh đầu là ảnh cuối).
+ * Bấm tay thì đếm lại thời gian tự chạy từ đầu. Rê chuột / Tab vào khung thì tạm dừng để xem kỹ.
+ * U-32: mũi tên nhỏ và nhẹ hơn (32 px, nền trong mờ, bóng mảnh); rê chuột vào khung thì mới rõ hẳn.
+ */
 export default function HeroSlider() {
   const [index, setIndex] = useState(0)
   const [paused, setPaused] = useState(false)
+  // Đổi mỗi lần bấm tay để đặt lại bộ đếm tự chạy
+  const [manual, setManual] = useState(0)
+  const count = HERO_SLIDES.length
 
   useEffect(() => {
     if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const id = setInterval(() => setIndex((i) => (i + 1) % HERO_SLIDES.length), INTERVAL)
+    const id = setInterval(() => setIndex((i) => (i + 1) % count), INTERVAL)
     return () => clearInterval(id)
-  }, [paused])
+  }, [paused, manual, count])
+
+  const go = (next: number) => {
+    setIndex(((next % count) + count) % count)
+    setManual((n) => n + 1)
+  }
+
+  const arrow = (dir: 1 | -1) => (
+    <button
+      type="button"
+      onClick={() => go(index + dir)}
+      aria-label={dir === 1 ? 'Ảnh sau' : 'Ảnh trước'}
+      className={`absolute top-1/2 z-[1] grid size-8 -translate-y-1/2 place-items-center rounded-full bg-white/60 text-ink opacity-75 shadow-[0_2px_8px_rgb(15_23_42/0.16)] backdrop-blur-sm transition-[background-color,opacity,scale] duration-200 group-hover:opacity-100 hover:scale-105 hover:bg-white/90 focus-visible:opacity-100 active:scale-95 ${
+        dir === 1 ? 'right-2.5' : 'left-2.5'
+      }`}
+    >
+      <Icon name={dir === 1 ? 'chevron-right' : 'chevron-left'} size={16} strokeWidth={2.2} />
+    </button>
+  )
 
   return (
     <div
-      className="relative h-full min-h-[240px] overflow-hidden rounded-card border border-brand/40 bg-brand-softer"
+      className="group relative h-full min-h-[240px] overflow-hidden rounded-card border border-brand/40 bg-brand-softer"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
       aria-roledescription="carousel"
+      aria-label="Ảnh giới thiệu"
     >
       {HERO_SLIDES.map((s, i) => (
         // eslint-disable-next-line @next/next/no-img-element
@@ -30,9 +60,13 @@ export default function HeroSlider() {
           src={s.src}
           alt={s.alt}
           aria-hidden={i !== index}
-          className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-700 ${i === index ? 'opacity-100' : 'opacity-0'}`}
+          className={`absolute inset-0 h-full w-full object-cover transition-[opacity,scale] duration-700 ${
+            i === index ? 'scale-100 opacity-100' : 'scale-105 opacity-0'
+          }`}
         />
       ))}
+      {arrow(-1)}
+      {arrow(1)}
       <div
         className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-1.5"
         role="tablist"
@@ -44,9 +78,9 @@ export default function HeroSlider() {
             type="button"
             role="tab"
             aria-selected={i === index}
-            aria-label={`Ảnh ${i + 1}`}
-            onClick={() => setIndex(i)}
-            className={`h-1.5 rounded-pill transition-all duration-300 ${i === index ? 'w-5 bg-white' : 'w-1.5 bg-white/60 hover:bg-white/80'}`}
+            aria-label={`Ảnh ${i + 1} / ${count}`}
+            onClick={() => go(i)}
+            className={`h-1.5 rounded-pill transition-all duration-300 ${i === index ? 'w-5 bg-on-brand' : 'w-1.5 bg-on-brand/60 hover:bg-on-brand/80'}`}
           />
         ))}
       </div>

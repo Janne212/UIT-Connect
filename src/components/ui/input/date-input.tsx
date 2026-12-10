@@ -3,7 +3,8 @@
 import { useCallback, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../icon/icon'
-import { dropdownPanelClass, useFloating } from '../menu/use-floating'
+import { dropdownMotion, dropdownPanelClass, useFloating } from '../menu/use-floating'
+import { usePresence } from '@/hooks/use-presence'
 import { inputBaseClass, inputSizeClass, inputStateClass, type InputSize } from './text'
 
 export interface DateInputProps {
@@ -47,6 +48,8 @@ export default function DateInput({
   const selected = parseISO(value)
   const minDate = parseISO(min)
   const [open, setOpen] = useState(false)
+  // U-35: giữ khung thêm một lúc khi đóng để chạy hiệu ứng đóng
+  const panel = usePresence(open, 160)
   const [view, setView] = useState(() => {
     const base = selected ?? new Date()
     return new Date(base.getFullYear(), base.getMonth(), 1)
@@ -114,7 +117,7 @@ export default function DateInput({
           className={`shrink-0 text-text-3 transition-transform duration-150 ${open ? 'rotate-180' : ''}`}
         />
       </button>
-      {open &&
+      {panel.mounted &&
         createPortal(
           <div
             ref={panelRef}
@@ -125,7 +128,7 @@ export default function DateInput({
                 ? { top: style.top, left: style.left, maxHeight: style.maxHeight }
                 : { visibility: 'hidden' }
             }
-            className={`${dropdownPanelClass} w-[272px] !p-2.5`}
+            className={`${dropdownPanelClass} ${dropdownMotion(panel.closing)} w-[272px] !p-2.5`}
           >
             <div className="mb-2 flex items-center justify-between">
               <button
@@ -165,7 +168,7 @@ export default function DateInput({
                     className={[
                       'h-8 rounded-[6px] text-body transition-colors disabled:cursor-not-allowed disabled:opacity-30',
                       isSelected
-                        ? 'bg-brand font-semibold text-white'
+                        ? 'bg-brand font-semibold text-on-brand'
                         : `hover:bg-brand-softer hover:text-brand ${inMonth ? 'text-text' : 'text-muted'}`,
                       isToday && !isSelected
                         ? 'font-semibold text-brand ring-1 ring-brand/40 ring-inset'

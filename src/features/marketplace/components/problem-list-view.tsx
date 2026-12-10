@@ -1,7 +1,9 @@
 'use client'
 
+import { useEffect } from 'react'
 import EmptyState from '@/components/ui/empty-state/empty-state'
-import FilterPanel from '@/components/ui/filter-panel/active'
+import LoadError from '@/components/ui/empty-state/load-error'
+import FilterPanel, { type AppliedFilter } from '@/components/ui/filter-panel/active'
 import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
@@ -19,47 +21,60 @@ import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import CardGridSkeleton from './card-grid-skeleton'
 import ProblemCardItem from './problem-card-item'
+import ResultsBar, { useListLayout } from './results-bar'
 import { useMarketplaceFilters } from './use-marketplace-filters'
 
 const SELECTS = [
-  { key: 'field', label: 'Lĩnh vực', options: FIELD_OPTIONS, placeholder: 'Tất cả lĩnh vực' },
-  { key: 'skill', label: 'Kỹ năng', options: SKILL_OPTIONS, placeholder: 'Tất cả kỹ năng' },
+  // U-19: Lĩnh vực và Kỹ năng chọn được nhiều giá trị
+  { key: 'fields', label: 'Lĩnh vực', options: FIELD_OPTIONS, placeholder: 'Tất cả lĩnh vực', multiple: true },
+  { key: 'skills', label: 'Kỹ năng', options: SKILL_OPTIONS, placeholder: 'Tất cả kỹ năng', multiple: true },
   { key: 'state', label: 'Trạng thái', options: PROBLEM_STATE_OPTIONS, placeholder: 'Tất cả trạng thái' },
   { key: 'sort', label: 'Sắp xếp', options: SORT_OPTIONS, placeholder: 'Mới nhất' },
 ]
 
+const INITIAL: { fields: string[]; skills: string[]; state: string; sort: string } = {
+  fields: [],
+  skills: [],
+  state: '',
+  sort: '',
+}
+
 /** Trang Danh sách bài toán (Figma: 6) */
 export default function ProblemListView() {
   const { session } = useSession()
-  const f = useMarketplaceFilters({ field: '', skill: '', state: '', sort: '' })
-  const { data, loading } = useApi(
+  const f = useMarketplaceFilters(INITIAL)
+  const [layout, setLayout] = useListLayout()
+  // D-14: resetOnChange - đổi bộ lọc / trang thì không hiện danh sách và tổng số trang của lần tìm trước
+  const { data, loading, error, reload } = useApi(
     () =>
       searchProblems(
         {
-        query: f.applied.query,
-        field: f.applied.field,
-        skill: f.applied.skill,
-        state: f.applied.state as ProblemFilters['state'],
-        sort: (f.applied.sort || 'newest') as ProblemFilters['sort'],
-      },
+          query: f.applied.query,
+          fields: f.applied.fields,
+          skills: f.applied.skills,
+          state: f.applied.state as ProblemFilters['state'],
+          sort: (f.applied.sort || 'newest') as ProblemFilters['sort'],
+        },
         f.page,
         PAGE_SIZE,
       ),
     [f.applied, f.page],
+    { resetOnChange: true },
   )
   // Phân trang ở server (dữ liệu thật có thể hàng chục nghìn bài): data = { items, total } của trang đang xem
   const total = data?.total ?? 0
-  const paged = {
-    items: data?.items ?? [],
-    total,
-    page: f.page,
-    totalPages: Math.max(1, Math.ceil(total / PAGE_SIZE)),
-  }
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  const { setPage } = f
+
+  // D-14: kết quả ít đi (bài vừa bị gỡ, trang cũ không còn) thì lùi về trang cuối có dữ liệu
+  useEffect(() => {
+    if (data && f.page > totalPages) setPage(totalPages)
+  }, [data, f.page, totalPages, setPage])
 
   const appliedLabels = [
     f.applied.query && { key: 'query', label: `“${f.applied.query}”` },
-    f.applied.field && { key: 'field', label: f.applied.field },
-    f.applied.skill && { key: 'skill', label: f.applied.skill },
+    ...f.appliedList('fields'),
+    ...f.appliedList('skills'),
     f.applied.state && {
       key: 'state',
       label: PROBLEM_STATE_OPTIONS.find((o) => o.value === f.applied.state)?.label ?? '',
@@ -68,7 +83,7 @@ export default function ProblemListView() {
       key: 'sort',
       label: SORT_OPTIONS.find((o) => o.value === f.applied.sort)?.label ?? '',
     },
-  ].filter(Boolean) as { key: string; label: string }[]
+  ].filter(Boolean) as AppliedFilter[]
 
   return (
     <PageContainer className="flex flex-col gap-6">
@@ -78,19 +93,35 @@ export default function ProblemListView() {
           can(session?.role, 'createProblem') && <AddButton href="/forms/problem" label="Thêm bài toán mới" />
         }
       />
-      <FilterPanel
-        query={f.query}
-        onQueryChange={f.setQuery}
-        selects={SELECTS}
-        values={f.draft}
-        onValueChange={f.setDraftValue}
-        appliedLabels={appliedLabels}
-        onRemoveApplied={f.removeApplied}
-        onApply={f.apply}
-      />
-      {loading && !data ? (
-        <CardGridSkeleton />
-      ) : paged.total === 0 ? (
+      <div className="flex flex-col gap-4">
+        <FilterPanel
+          query={f.query}
+          onQueryChange={f.setQuery}
+          selects={SELECTS}
+          values={f.draft}
+          onValueChange={f.setDraftValue}
+          appliedLabels={appliedLabels}
+          onRemoveApplied={f.removeApplied}
+          onApply={f.apply}
+        />
+        {!error && (
+          <ResultsBar
+            page={f.page}
+            pageSize={PAGE_SIZE}
+            total={data?.total}
+            loading={loading}
+            itemLabel="bài đăng"
+            layout={layout}
+            onLayoutChange={setLayout}
+          />
+        )}
+      </div>
+      {error && !data ? (
+        // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện như "Không tìm thấy"
+        <LoadError onRetry={reload} retrying={loading} />
+      ) : loading && !data ? (
+        <CardGridSkeleton count={layout === 'list' ? 4 : 6} />
+      ) : total === 0 ? (
         <EmptyState
           variant="card"
           icon="search"
@@ -99,19 +130,23 @@ export default function ProblemListView() {
         />
       ) : (
         <>
-          <div className="grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-            {paged.items.map((p) => (
-              <ProblemCardItem key={p.id} problem={p} />
+          <div
+            key={layout}
+            className={
+              layout === 'list'
+                ? 'flex flex-col gap-3 sm:gap-4'
+                : 'grid gap-3 sm:grid-cols-2 sm:gap-5 lg:grid-cols-3'
+            }
+          >
+            {(data?.items ?? []).map((p, i) => (
+              // U-35: thẻ hiện lần lượt (tải xong, đổi trang / bộ lọc / dạng hiển thị); `grid` để thẻ cao bằng ô
+              <div key={p.id} className="grid animate-rise-in" style={{ animationDelay: `${Math.min(i, 8) * 55}ms` }}>
+                <ProblemCardItem problem={p} layout={layout} />
+              </div>
             ))}
           </div>
-          <Pagination
-            page={paged.page}
-            totalPages={paged.totalPages}
-            onPageChange={f.setPage}
-            totalItems={paged.total}
-            pageSize={PAGE_SIZE}
-            itemLabel="bài đăng"
-          />
+          {/* U-16: dòng "Hiển thị…" đã chuyển lên dưới ô tìm kiếm; ở đây chỉ còn các nút trang */}
+          <Pagination page={f.page} totalPages={totalPages} onPageChange={f.setPage} />
         </>
       )}
     </PageContainer>

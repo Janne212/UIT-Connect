@@ -7,7 +7,14 @@ import { getProblemState } from '@/api/problems'
 import { daysLeft, formatDate } from '@/lib/format'
 
 /** Thẻ bài toán: lấy dữ liệu Problem -> ChallengeCard */
-export default function ProblemCardItem({ problem }: { problem: Problem }) {
+export default function ProblemCardItem({
+  problem,
+  layout = 'grid',
+}: {
+  problem: Problem
+  /** U-16: thẻ đứng hoặc hàng ngang */
+  layout?: 'grid' | 'list'
+}) {
   const company = getCompanySync(problem.companyId)
   return (
     <ChallengeCard
@@ -22,6 +29,7 @@ export default function ProblemCardItem({ problem }: { problem: Problem }) {
       state={getProblemState(problem)}
       daysLeft={daysLeft(problem.deadline)}
       coverUrl={problem.coverUrl}
+      layout={layout}
     />
   )
 }

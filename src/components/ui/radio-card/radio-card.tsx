@@ -45,7 +45,7 @@ export default function RadioCard({
       <span
         aria-hidden="true"
         className={`mt-0.5 size-4 shrink-0 rounded-full border-[1.5px] transition-all peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40 ${
-          checked ? 'border-brand bg-brand shadow-[inset_0_0_0_3px_#fff]' : 'border-line-strong bg-white'
+          checked ? 'border-brand bg-brand shadow-[inset_0_0_0_3px_var(--color-white)]' : 'border-line-strong bg-white'
         }`}
       />
       <span className="min-w-0">

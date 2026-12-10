@@ -5,6 +5,7 @@ import PageContainer from '@/components/shared/page-container/page-container'
 import MemberCard from '@/components/ui/card/member'
 import ContentCardGrid from '@/components/ui/content-card-grid/grp-product'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import MemberCarouselControls from '@/components/ui/member-carousel-controls/member-carousel-controls'
 import GroupProfileHero from '@/components/ui/pagehero/grp-profile'
 import Pagination from '@/components/ui/pagination/pagination'
@@ -21,12 +22,20 @@ const PRODUCTS_PER_PAGE = 6
 
 /** Hồ sơ nhóm công khai (Figma: 14. Hồ sơ nhóm) */
 export default function GroupProfileView({ id }: { id: string }) {
-  const { data: group, loading } = useApi(() => getGroup(id), [id])
+  const { data: group, loading, error, reload } = useApi(() => getGroup(id), [id])
   const products = useApi(() => listProductsByGroup(id), [id])
   const [memberPage, setMemberPage] = useState(1)
   const [productPage, setProductPage] = useState(1)
 
   if (loading && group === undefined) return <DetailSkeleton />
+  // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
+  if (error && group === undefined) {
+    return (
+      <PageContainer>
+        <LoadError onRetry={reload} retrying={loading} />
+      </PageContainer>
+    )
+  }
   if (!group) {
     return (
       <PageContainer>
@@ -44,7 +53,8 @@ export default function GroupProfileView({ id }: { id: string }) {
   const short = group.name.replace(/^Nhóm\s+/i, '')
 
   return (
-    <PageContainer className="flex flex-col gap-8">
+    // U-35: tải xong thì nội dung hiện dần
+    <PageContainer className="flex animate-fade-in flex-col gap-8">
       <GroupProfileHero
         name={group.name}
         memberCount={group.members.length}

@@ -4,6 +4,7 @@ import { delay, evict, newId, prime, read, todayISO, write } from './mock/db'
 import { BACKEND } from './backend/config'
 import { act, call, refresh, remember } from './backend/client'
 import { attachToPost } from './backend/upload'
+import { storeMockFiles } from './mock/files'
 import {
   createProductAction,
   deletePostAction,
@@ -20,6 +21,8 @@ export interface ProductFilters {
   kind?: ProductKind | ''
   sort?: 'newest' | 'oldest' | 'views'
   fields?: string[]
+  /** U-19: nhiều kỹ năng / công nghệ (sản phẩm có ít nhất một trong danh sách) */
+  skills?: string[]
 }
 
 /** Một trang kết quả tìm sản phẩm công khai (phân trang ở server) */
@@ -41,7 +44,7 @@ export async function searchProducts(
 export async function listProducts(filters: ProductFilters = {}): Promise<Product[]> {
   if (BACKEND) return (await searchProducts(filters, 1, 60)).items
   const db = read()
-  const { query = '', field, skill, kind, sort = 'newest', fields = [] } = filters
+  const { query = '', field, skill, kind, sort = 'newest', fields = [], skills = [] } = filters
   let items = db.products.filter((p) => p.status === 'approved')
   items = items.filter((p) => {
     // U-07: tìm cả theo tên nhóm và tên sinh viên đứng tên (sản phẩm cá nhân: chính người đăng, U-03)
@@ -52,6 +55,7 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
   if (field) items = items.filter((p) => p.field === field)
   if (fields.length) items = items.filter((p) => fields.includes(p.field))
   if (skill) items = items.filter((p) => p.tech.includes(skill))
+  if (skills.length) items = items.filter((p) => skills.some((s) => p.tech.includes(s)))
   if (kind) items = items.filter((p) => p.kind === kind)
   items = [...items].sort((a, b) =>
     sort === 'views'
@@ -165,6 +169,8 @@ export async function createProduct(input: ProductInput) {
     return newId
   }
   const id = newId('pr')
+  // U-22: lưu nội dung tệp đính kèm vào IndexedDB, bài chỉ giữ id + tên tệp
+  const attachments = await storeMockFiles(input.attachments)
   write((db) => {
     db.products.unshift({
       id,
@@ -178,6 +184,7 @@ export async function createProduct(input: ProductInput) {
       status: 'pending',
       review: { submitCount: 1, submittedAt: todayISO() },
       ...fromInput(input),
+      attachments,
     })
   })
   return delay(id, 300)
@@ -194,11 +201,12 @@ export async function updateProduct(id: string, input: ProductInput, resubmit = 
     }
     return id
   }
+  const attachments = await storeMockFiles(input.attachments)
   write((db) => {
     const p = db.products.find((x) => x.id === id)
     if (!p) return
     const wasPending = p.status === 'pending'
-    Object.assign(p, fromInput(input))
+    Object.assign(p, fromInput(input), { attachments })
     p.status = 'pending'
     p.review = {
       submitCount: wasPending ? p.review.submitCount : p.review.submitCount + 1,

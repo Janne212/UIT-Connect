@@ -23,7 +23,7 @@ export default function ProjectShowcaseCard({
 }: ProjectShowcaseCardProps) {
   return (
     <article className="card-hover flex h-full flex-col overflow-hidden rounded-card border border-line bg-white shadow-card">
-      <CardCover variant="showcase" src={coverUrl} placeholder="[Ảnh buổi bàn giao / sản phẩm]" />
+      <CardCover variant="showcase" src={coverUrl} seed={title} />
       <div className="flex flex-1 flex-col p-5">
         <div className="flex items-center justify-between gap-3">
           <span className="flex min-w-0 items-center gap-2 text-caption text-text-2">

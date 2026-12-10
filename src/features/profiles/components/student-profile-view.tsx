@@ -4,6 +4,7 @@ import { useState } from 'react'
 import PageContainer from '@/components/shared/page-container/page-container'
 import LinkButton from '@/components/ui/button/link-button'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import ProfileHero from '@/components/ui/pagehero/profile'
 import ProfileSidebarCard, {
   SidebarAchievement,
@@ -32,12 +33,20 @@ export default function StudentProfileView({
   const { session } = useSession()
   const [tab, setTab] = useState(initialTab)
   const [query, setQuery] = useState('')
-  const { data: student, loading } = useApi(() => getStudent(id), [id])
+  const { data: student, loading, error, reload } = useApi(() => getStudent(id), [id])
   const groups = useApi(() => listMyGroups(id), [id])
   const isOwner = session?.role === 'student' && session.userId === id
   const products = useApi(() => listProductsByStudent(id, !isOwner), [id, isOwner])
 
   if (loading && student === undefined) return <DetailSkeleton />
+  // D-02: đọc lỗi (mất mạng, server lỗi) thì báo lỗi + Thử lại, không báo "Không tìm thấy"
+  if (error && student === undefined) {
+    return (
+      <PageContainer>
+        <LoadError onRetry={reload} retrying={loading} />
+      </PageContainer>
+    )
+  }
   if (!student) {
     return (
       <PageContainer>
@@ -50,9 +59,9 @@ export default function StudentProfileView({
     )
   }
 
-  const base = `/profiles/student/${id}`
   return (
-    <PageContainer className="flex flex-col gap-6">
+    // U-35: tải xong thì nội dung hiện dần (trước: khung chờ đổi sang nội dung cái rụp)
+    <PageContainer className="flex animate-fade-in flex-col gap-6">
       <ProfileHero
         name={student.name}
         subtitle={`${student.faculty} · Khóa ${student.cohort}`}
@@ -116,8 +125,8 @@ export default function StudentProfileView({
         </div>
         <ProfileTabs
           tabs={[
-            { key: 'intro', label: 'Giới thiệu', href: base },
-            { key: 'products', label: 'Sản phẩm', href: `${base}/products` },
+            { key: 'intro', label: 'Giới thiệu' },
+            { key: 'products', label: 'Sản phẩm' },
           ]}
           activeKey={tab}
           onTabChange={(k) => {

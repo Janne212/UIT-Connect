@@ -35,7 +35,8 @@ export interface MockDB {
   notifications: AppNotification[]
 }
 
-const STORAGE_KEY = 'uit-connect:mock-db:v2'
+// U-16: v3 - dữ liệu mẫu có thêm bài (đổi khóa để trình duyệt đã lưu bản cũ nạp lại dữ liệu mới)
+const STORAGE_KEY = 'uit-connect:mock-db:v3'
 
 function createSeed(): MockDB {
   if (BACKEND) {

@@ -79,11 +79,11 @@ export type Snapshot = {
 }
 
 export type ProblemFiltersIn = {
-  query?: string; field?: string; fields?: string[]; skill?: string; state?: 'open' | 'connected' | 'expired' | ''
+  query?: string; field?: string; fields?: string[]; skill?: string; skills?: string[]; state?: 'open' | 'connected' | 'expired' | ''
   sort?: 'newest' | 'oldest' | 'views'
 }
 export type ProductFiltersIn = {
-  query?: string; field?: string; fields?: string[]; skill?: string; kind?: 'project' | 'product' | 'paper' | ''
+  query?: string; field?: string; fields?: string[]; skill?: string; skills?: string[]; kind?: 'project' | 'product' | 'paper' | ''
   sort?: 'newest' | 'oldest' | 'views'
 }
 const pageArgs = (page: number, pageSize: number) => ({

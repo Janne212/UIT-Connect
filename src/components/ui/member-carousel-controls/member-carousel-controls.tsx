@@ -26,7 +26,7 @@ export default function MemberCarouselControls({
         aria-label="Thành viên trước"
         disabled={page <= 1}
         onClick={() => onChange(page - 1)}
-        className={`${btn} bg-brand text-white hover:bg-brand-hover`}
+        className={`${btn} bg-brand text-on-brand hover:bg-brand-hover`}
       >
         <Icon name="chevron-left" size={14} />
       </button>
@@ -35,7 +35,7 @@ export default function MemberCarouselControls({
         aria-label="Thành viên tiếp theo"
         disabled={page >= totalPages}
         onClick={() => onChange(page + 1)}
-        className={`${btn} bg-brand text-white hover:bg-brand-hover`}
+        className={`${btn} bg-brand text-on-brand hover:bg-brand-hover`}
       >
         <Icon name="chevron-right" size={14} />
       </button>

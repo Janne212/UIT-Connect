@@ -9,7 +9,14 @@ import { PRODUCT_KIND_LABEL } from '@/constants/options'
 import { formatDate } from '@/lib/format'
 
 /** Thẻ sản phẩm: lấy dữ liệu Product -> ProductCard */
-export default function ProductCardItem({ product }: { product: Product }) {
+export default function ProductCardItem({
+  product,
+  layout = 'grid',
+}: {
+  product: Product
+  /** U-16: thẻ đứng hoặc hàng ngang */
+  layout?: 'grid' | 'list'
+}) {
   // sản phẩm của nhóm -> tên nhóm; sản phẩm cá nhân (U-03, không có nhóm) -> tên sinh viên đăng
   const ownerName = product.groupId
     ? (getGroupSync(product.groupId)?.name ?? 'Nhóm sinh viên')
@@ -26,6 +33,8 @@ export default function ProductCardItem({ product }: { product: Product }) {
       tags={product.tech}
       date={formatDate(product.postedAt)}
       coverUrl={product.coverUrl}
+      field={product.field}
+      layout={layout}
     />
   )
 }

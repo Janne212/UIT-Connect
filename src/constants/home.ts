@@ -1,5 +1,4 @@
 import type { IconName } from '@/components/ui/icon/icon'
-import type { AvatarTone } from '@/components/ui/avatar/avatar'
 
 /** Nội dung tĩnh của trang chủ (Figma: 1. Trang giới thiệu) */
 
@@ -14,30 +13,107 @@ export const PLATFORM_STATS = [
   { value: '128', label: 'Bài toán doanh nghiệp sẵn sàng' },
   { value: '340', label: 'Dự án hoàn thiện của sinh viên UIT' },
   { value: '96', label: 'Kết nối được khởi tạo và hoàn thành' },
-  { value: '7', label: 'Khoa tham gia hợp tác cùng doanh nghiệp' },
+  // U-28: 6 khoa của trường (khớp mục "Năng lực theo từng khoa")
+  { value: '6', label: 'Khoa tham gia hợp tác cùng doanh nghiệp' },
 ]
 
 /**
  * Doanh nghiệp đối tác (dải logo tự chạy).
  * Logo đặt ở public/images/partners/ đúng tên file trong logoUrl (xuất từ Figma, PNG/SVG nền trong suốt).
  * Chưa có file thì tự hiện chữ viết tắt.
+ * U-26: rê chuột (hoặc Tab tới) một logo thì dải dừng lại và hiện khung thông tin: lĩnh vực hợp tác chính (chọn ảnh
+ * minh họa), số kết nối, số dự án hoàn thành, một thành tựu tiêu biểu. Số liệu là nội dung mẫu của trang giới thiệu.
  */
 export const PARTNERS = [
-  { name: 'FPT Software', initials: 'FPT', since: '2023', logoUrl: '/images/partners/fpt.png' },
-  { name: 'VNG Corporation', initials: 'VNG', since: '2022', logoUrl: '/images/partners/vng.png' },
-  { name: 'TMA Solutions', initials: 'TMA', since: '2024', logoUrl: '/images/partners/tma.png' },
-  { name: 'KMS Technology', initials: 'KMS', since: '2024', logoUrl: '/images/partners/kms.png' },
-  { name: 'MB Bank', initials: 'MB', since: '2025', logoUrl: '/images/partners/mbbank.png' },
-  { name: 'Zalo Group', initials: 'Z', since: '2025', logoUrl: '/images/partners/zalo.png' },
-  { name: 'MoMo', initials: 'MoMo', since: '2024', logoUrl: '/images/partners/momo.png' },
-  { name: 'Viettel', initials: 'VT', since: '2023', logoUrl: '/images/partners/viettel.png' },
+  {
+    name: 'FPT Software',
+    initials: 'FPT',
+    since: '2023',
+    logoUrl: '/images/partners/fpt.png',
+    field: 'Trí tuệ nhân tạo',
+    connections: 18,
+    completed: 11,
+    highlight: 'Tiếp nhận pipeline OCR trích xuất hóa đơn của nhóm sinh viên vào quy trình kế toán nội bộ.',
+  },
+  {
+    name: 'VNG Corporation',
+    initials: 'VNG',
+    since: '2022',
+    logoUrl: '/images/partners/vng.png',
+    field: 'Dữ liệu & Phân tích',
+    connections: 14,
+    completed: 9,
+    highlight: 'Dùng mô hình dự báo tải máy chủ game theo giờ để chủ động tăng giảm tài nguyên.',
+  },
+  {
+    name: 'TMA Solutions',
+    initials: 'TMA',
+    since: '2024',
+    logoUrl: '/images/partners/tma.png',
+    field: 'Hệ nhúng & IoT',
+    connections: 12,
+    completed: 7,
+    highlight: 'Đưa ứng dụng quản lý kho bằng mã QR vào vận hành sau 10 tuần hợp tác.',
+  },
+  {
+    name: 'KMS Technology',
+    initials: 'KMS',
+    since: '2024',
+    logoUrl: '/images/partners/kms.png',
+    field: 'Web / Mobile',
+    connections: 9,
+    completed: 5,
+    highlight: 'Công cụ sinh kịch bản kiểm thử từ user story rút ngắn thời gian chuẩn bị kiểm thử hồi quy.',
+  },
+  {
+    name: 'MB Bank',
+    initials: 'MB',
+    since: '2025',
+    logoUrl: '/images/partners/mbbank.png',
+    field: 'An toàn thông tin',
+    connections: 7,
+    completed: 4,
+    highlight: 'Mô hình chấm điểm rủi ro giao dịch giảm đáng kể số cảnh báo sai cho đội vận hành.',
+  },
+  {
+    name: 'Zalo Group',
+    initials: 'Z',
+    since: '2025',
+    logoUrl: '/images/partners/zalo.png',
+    field: 'Trí tuệ nhân tạo',
+    connections: 6,
+    completed: 3,
+    highlight: 'Thử nghiệm trợ lý trả lời tiếng Việt cho trung tâm hỗ trợ khách hàng.',
+  },
+  {
+    name: 'MoMo',
+    initials: 'MoMo',
+    since: '2024',
+    logoUrl: '/images/partners/momo.png',
+    field: 'Dữ liệu & Phân tích',
+    connections: 10,
+    completed: 6,
+    highlight: 'Phân nhóm khách hàng theo hành vi thanh toán cho chiến dịch ưu đãi thử nghiệm.',
+  },
+  {
+    name: 'Viettel',
+    initials: 'VT',
+    since: '2023',
+    logoUrl: '/images/partners/viettel.png',
+    field: 'Hệ nhúng & IoT',
+    connections: 15,
+    completed: 8,
+    highlight: 'Dashboard phát hiện sớm trạm phát sóng suy giảm chất lượng cho đội kỹ thuật khu vực.',
+  },
 ]
 
-/** Ảnh trong khung trình chiếu ở hero (ảnh tạm, thay bằng ảnh thật cùng tên file) */
+/** Ảnh trong khung trình chiếu ở hero (ảnh tạm, thay bằng ảnh thật cùng tên file). U-25: 5 ảnh */
 export const HERO_SLIDES = [
   { src: '/images/hero/slide-1.svg', alt: 'Kết nối giữa doanh nghiệp và nhóm sinh viên' },
   { src: '/images/hero/slide-2.svg', alt: 'Buổi bàn giao sản phẩm' },
   { src: '/images/hero/slide-3.svg', alt: 'Thành tích của sinh viên UIT' },
+  { src: '/images/hero/slide-4.svg', alt: 'Giảng viên duyệt bài đăng trước khi công khai' },
+  { src: '/images/hero/slide-5.svg', alt: 'Theo dõi tiến độ dự án theo từng mốc' },
 ]
 
 export const SHOWCASE_PROJECTS = [
@@ -119,6 +195,49 @@ export const TESTIMONIALS = [
     role: 'Quản lý Dữ liệu, MB Bank',
     initials: 'PH',
   },
+  // U-27: thêm nhận xét (tên tự đặt), xem qua lại bằng nút mũi tên như "Dự án hợp tác đã hoàn thành"
+  {
+    quote:
+      'Các bạn viết kiểm thử tự động rất kỹ, tài liệu bàn giao rõ tới mức đội chúng tôi vận hành được ngay mà không cần hỏi lại.',
+    name: 'Lê Gia Bảo',
+    role: 'Kỹ sư trưởng, KMS Technology',
+    initials: 'LB',
+  },
+  {
+    quote:
+      'Nhóm đặt câu hỏi đúng trọng tâm về người dùng và đề xuất nhiều ý tưởng mà đội sản phẩm của chúng tôi chưa nghĩ tới.',
+    name: 'Võ Thu Hà',
+    role: 'Trưởng phòng Sản phẩm, MoMo',
+    initials: 'VH',
+  },
+  {
+    quote:
+      'Tiến độ được cập nhật đều đặn theo từng mốc trên nền tảng, nên chúng tôi luôn biết nhóm đang ở đâu và cần hỗ trợ gì.',
+    name: 'Đặng Quốc Việt',
+    role: 'Chuyên gia Hạ tầng, Viettel',
+    initials: 'ĐV',
+  },
+  {
+    quote:
+      'Mô hình dự báo của nhóm chạy ổn định trên dữ liệu thật. Hai thành viên sau đó đã nhận lời mời thực tập tại công ty.',
+    name: 'Huỳnh Mai Anh',
+    role: 'Quản lý Kỹ thuật, VNG Corporation',
+    initials: 'HA',
+  },
+  {
+    quote:
+      'Sinh viên UIT có nền tảng toán và thuật toán chắc, làm quen công cụ mới nhanh và không ngại thử nhiều hướng giải.',
+    name: 'Bùi Thanh Tùng',
+    role: 'Trưởng nhóm AI, Zalo Group',
+    initials: 'BT',
+  },
+  {
+    quote:
+      'UIT Connect giúp chúng tôi gặp đúng những nhóm có năng lực từ sớm, trước cả mùa tuyển dụng chính thức.',
+    name: 'Phan Ngọc Trâm',
+    role: 'Giám đốc Nhân sự, TMA Solutions',
+    initials: 'PT',
+  },
 ]
 
 export const ACHIEVEMENTS = [
@@ -172,69 +291,68 @@ export const ACHIEVEMENTS = [
   },
 ]
 
+/**
+ * U-28: 6 khoa của trường, logo và website chính thức (đối chiếu ngày 08/12/2026: ce.uit.edu.vn chuyển sang
+ * fce.uit.edu.vn, fit.uit.edu.vn chuyển sang ise.uit.edu.vn). Logo tải từ website của từng khoa, lưu ở
+ * public/images/faculties/. Logo màu trắng (darkLogo) đặt trên nền xanh đậm. Tổng số sản phẩm = 340 (ô "340+").
+ */
 export const FACULTIES: {
   code: string
   name: string
   description: string
   productCount: number
-  tone: AvatarTone
-  countClass: string
+  logo: string
+  website: string
+  darkLogo?: boolean
 }[] = [
   {
     code: 'CS',
     name: 'Khoa học Máy tính',
     description: 'Trí tuệ nhân tạo, học máy, thị giác máy tính',
     productCount: 86,
-    tone: 'brand',
-    countClass: 'text-brand',
+    logo: '/images/faculties/cs.png',
+    website: 'https://cs.uit.edu.vn',
   },
   {
     code: 'SE',
-    name: 'Kỹ thuật Phần mềm',
+    name: 'Công nghệ Phần mềm',
     description: 'Quy trình phát triển, kiểm thử, ứng dụng web và di động',
     productCount: 74,
-    tone: 'brand',
-    countClass: 'text-brand',
+    logo: '/images/faculties/se.png',
+    website: 'https://se.uit.edu.vn',
   },
   {
     code: 'IS',
     name: 'Hệ thống Thông tin',
-    description: 'Phân tích dữ liệu, hệ thống doanh nghiệp, BI',
-    productCount: 52,
-    tone: 'success',
-    countClass: 'text-success',
+    description: 'Phân tích dữ liệu, hệ thống doanh nghiệp, thương mại điện tử',
+    productCount: 56,
+    logo: '/images/faculties/is.png',
+    website: 'https://httt.uit.edu.vn',
+    darkLogo: true,
   },
   {
     code: 'NC',
     name: 'Mạng máy tính & Truyền thông',
     description: 'An toàn thông tin, hạ tầng mạng, điện toán đám mây',
-    productCount: 48,
-    tone: 'brand',
-    countClass: 'text-brand',
+    productCount: 52,
+    logo: '/images/faculties/nc.png',
+    website: 'https://nc.uit.edu.vn',
   },
   {
-    code: 'FCE',
+    code: 'CE',
     name: 'Kỹ thuật Máy tính',
-    description: 'Hệ nhúng, IoT, robot và cảm biến',
-    productCount: 35,
-    tone: 'accent',
-    countClass: 'text-accent-text',
+    description: 'Hệ nhúng, IoT, vi mạch và robot',
+    productCount: 41,
+    logo: '/images/faculties/ce.png',
+    website: 'https://fce.uit.edu.vn',
   },
   {
-    code: 'FIT',
-    name: 'Công nghệ Thông tin',
-    description: 'Ứng dụng CNTT trong giáo dục, y tế, hành chính',
-    productCount: 29,
-    tone: 'brand',
-    countClass: 'text-brand',
-  },
-  {
-    code: 'TL',
-    name: 'Thiết kế Vi mạch & Phần cứng',
-    description: 'Thiết kế vi mạch, tối ưu công suất, kiểm chứng',
-    productCount: 16,
-    tone: 'neutral',
-    countClass: 'text-[#7c3aed]',
+    code: 'ISE',
+    name: 'Khoa học và Kỹ thuật Thông tin',
+    description: 'Khoa học dữ liệu, công nghệ thông tin, ứng dụng liên ngành',
+    productCount: 31,
+    logo: '/images/faculties/ise.png',
+    website: 'https://ise.uit.edu.vn',
   },
 ]
 
@@ -246,7 +364,7 @@ export const HOW_IT_WORKS: { title: string; description: string; icon: IconName 
   },
   {
     title: 'Đăng nội dung',
-    description: 'Doanh nghiệp đăng bài toán, sinh viên đăng project, product hoặc paper.',
+    description: 'Doanh nghiệp đăng bài toán, sinh viên đăng dự án, sản phẩm hoặc bài báo khoa học.',
     icon: 'file-plus',
   },
   {

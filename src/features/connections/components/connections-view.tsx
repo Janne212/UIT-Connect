@@ -1,10 +1,11 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import PageContainer from '@/components/shared/page-container/page-container'
 import LinkButton from '@/components/ui/button/link-button'
 import EmptyState from '@/components/ui/empty-state/empty-state'
+import LoadError from '@/components/ui/empty-state/load-error'
 import ConnectionListItem from '@/components/ui/list-item/connection'
 import ListPanel from '@/components/ui/list-panel/connection'
 import PageSectionHeader from '@/components/ui/pagehero/section'
@@ -17,7 +18,6 @@ import {
   getDirection,
   listMyConnections,
   studentPartyName,
-  type ConnectionTab,
 } from '@/api/connections'
 import { read } from '@/api/mock/db'
 import { CONNECTION_STATUS } from '@/constants/options'
@@ -28,13 +28,41 @@ import ConnectionDetailModal from './connection-detail-modal'
 
 const PER_PAGE = 6
 
-const TABS: { key: ConnectionTab; label: string }[] = [
-  { key: 'all', label: 'Tất cả' },
-  { key: 'sent', label: 'Yêu cầu' },
-  { key: 'received', label: 'Lời mời' },
-  { key: 'active', label: 'Triển khai' },
-  { key: 'other', label: 'Khác' },
-]
+/**
+ * U-21: 3 tab theo vòng đời kết nối (trước đây 5 tab Tất cả / Yêu cầu / Lời mời / Triển khai / Khác):
+ * - Chờ phản hồi: yêu cầu chưa được trả lời, lọc thêm "Gửi tới bạn" / "Bạn đã gửi"
+ * - Đang triển khai: kết nối đã được chấp nhận, đang theo dõi tiến độ
+ * - Đã kết thúc: hoàn thành, hoặc dừng (từ chối, đã rút, hết hạn, đã hủy)
+ */
+type MainTab = 'pending' | 'active' | 'other'
+type SubFilter = 'all' | 'received' | 'sent' | 'completed' | 'stopped'
+
+const SUB_FILTERS: Record<MainTab, { key: SubFilter; label: string }[]> = {
+  pending: [
+    { key: 'all', label: 'Tất cả' },
+    { key: 'received', label: 'Gửi tới bạn' },
+    { key: 'sent', label: 'Bạn đã gửi' },
+  ],
+  active: [],
+  other: [
+    { key: 'all', label: 'Tất cả' },
+    { key: 'completed', label: 'Hoàn thành' },
+    { key: 'stopped', label: 'Đã dừng' },
+  ],
+}
+
+function TabLabel({ children, count }: { children: ReactNode; count: number }) {
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {children}
+      {count > 0 && (
+        <span className="rounded-full bg-brand-soft px-1.5 text-[11px] leading-[18px] font-bold text-brand tabular-nums">
+          {count}
+        </span>
+      )}
+    </span>
+  )
+}
 
 /** Trang Tiến trình kết nối (Figma: 19 + empty) - dùng chung cho sinh viên và doanh nghiệp */
 export default function ConnectionsView() {
@@ -44,12 +72,25 @@ export default function ConnectionsView() {
   const router = useRouter()
   const pathname = usePathname()
   const toast = useToast()
-  const [tab, setTab] = useState<ConnectionTab>('all')
+  // null = người dùng chưa chọn tab: tự mở tab có việc cần làm (xem defaultTab bên dưới)
+  const [picked, setPicked] = useState<MainTab | null>(null)
+  const [sub, setSub] = useState<SubFilter>('all')
   const [query, setQuery] = useState('')
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState<string | null>(null)
   const [openTab, setOpenTab] = useState<'desc' | 'progress' | undefined>()
-  const { data, loading } = useApi(() => listMyConnections(session, tab, query), [tab, query, session.userId])
+  const hydrated = useHydrated()
+  const stats = hydrated
+    ? connectionStats(session)
+    : { total: 0, pending: 0, pendingReceived: 0, active: 0, avgProgress: 0, completed: 0, excellent: 0 }
+  const ended = stats.total - stats.pending - stats.active
+  const defaultTab: MainTab =
+    stats.pendingReceived > 0 ? 'pending' : stats.active > 0 ? 'active' : stats.pending > 0 ? 'pending' : ended > 0 ? 'other' : 'pending'
+  const tab = picked ?? defaultTab
+  const { data, loading, error, reload } = useApi(
+    () => listMyConnections(session, tab, query),
+    [tab, query, session.userId],
+  )
 
   // U-01: bấm thông báo kết nối -> /connections?open=<id>[&tab=progress|description] -> mở luôn popup của kết nối đó.
   // Đợi danh sách tải xong (chế độ BACKEND: kết nối mới có trong bộ nhớ đệm), chạy lại mỗi khi tham số đổi (đang ở
@@ -78,12 +119,44 @@ export default function ConnectionsView() {
     else void getConnection(openParam).then((c) => show(!!c), () => show(false))
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openParam, tabParam, data])
-  const hydrated = useHydrated()
-  const stats = hydrated
-    ? connectionStats(session)
-    : { total: 0, pending: 0, pendingReceived: 0, active: 0, avgProgress: 0, completed: 0, excellent: 0 }
-  const paged = paginate(data ?? [], page, PER_PAGE)
   const isCompany = session.role === 'company'
+  const all = data ?? []
+  const subMatch = (c: (typeof all)[number], key: SubFilter) =>
+    key === 'all' ||
+    (key === 'received' && getDirection(c, session) === 'received') ||
+    (key === 'sent' && getDirection(c, session) === 'sent') ||
+    (key === 'completed' && c.status === 'completed') ||
+    (key === 'stopped' && c.status !== 'completed')
+  const subFilters = SUB_FILTERS[tab]
+  const activeSub = subFilters.some((f) => f.key === sub) ? sub : 'all'
+  const paged = paginate(
+    all.filter((c) => subMatch(c, activeSub)),
+    page,
+    PER_PAGE,
+  )
+  const tabs = [
+    { key: 'pending', label: <TabLabel count={stats.pending}>Chờ phản hồi</TabLabel> },
+    { key: 'active', label: <TabLabel count={stats.active}>Đang triển khai</TabLabel> },
+    { key: 'other', label: <TabLabel count={ended}>Đã kết thúc</TabLabel> },
+  ]
+  const empty = query
+    ? { title: 'Không tìm thấy kết nối', description: 'Thử tìm bằng tiêu đề, mã kết nối hoặc tên đối tác khác.' }
+    : tab === 'active'
+      ? {
+          title: 'Chưa có kết nối đang triển khai',
+          description: 'Khi một yêu cầu được chấp nhận, kết nối chuyển sang đây để hai bên theo dõi tiến độ.',
+        }
+      : tab === 'other'
+        ? {
+            title: 'Chưa có kết nối đã kết thúc',
+            description: 'Kết nối hoàn thành, bị từ chối, đã rút, hết hạn hoặc đã hủy được lưu lại ở đây.',
+          }
+        : {
+            title: 'Không có yêu cầu đang chờ',
+            description: isCompany
+              ? 'Khám phá các sản phẩm sinh viên phù hợp và gửi yêu cầu để bắt đầu kết nối.'
+              : 'Khám phá các bài toán phù hợp và gửi yêu cầu để bắt đầu kết nối.',
+          }
   const db = read()
 
   return (
@@ -122,10 +195,11 @@ export default function ConnectionsView() {
         ]}
       />
       <ListPanel
-        tabs={TABS}
+        tabs={tabs}
         activeTab={tab}
         onTabChange={(k) => {
-          setTab(k as ConnectionTab)
+          setPicked(k as MainTab)
+          setSub('all')
           setPage(1)
         }}
         search={query}
@@ -146,21 +220,49 @@ export default function ConnectionsView() {
           )
         }
       >
-        {loading && !data ? (
+        {subFilters.length > 0 && all.length > 0 && (
+          <div role="group" aria-label="Lọc thêm" className="flex flex-wrap gap-2 border-b border-line-2 px-4 py-2.5 sm:px-5">
+            {subFilters.map((f) => {
+              const count = all.filter((c) => subMatch(c, f.key)).length
+              const on = f.key === activeSub
+              return (
+                <button
+                  key={f.key}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => {
+                    setSub(f.key)
+                    setPage(1)
+                  }}
+                  className={`inline-flex h-7 items-center gap-1.5 rounded-full border px-3 text-caption font-semibold transition-colors ${
+                    on
+                      ? 'border-brand bg-brand-soft text-brand'
+                      : 'border-line bg-white text-text-2 hover:border-brand hover:text-brand'
+                  }`}
+                >
+                  {f.label}
+                  <span className="tabular-nums opacity-70">{count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        {error && !data ? (
+          // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện như danh sách rỗng
+          <LoadError variant="plain" onRetry={reload} retrying={loading} />
+        ) : loading && !data ? (
           <div className="h-48 animate-pulse bg-surface-2/50" />
         ) : paged.total === 0 ? (
           <EmptyState
             icon="link"
-            title={query ? 'Không tìm thấy kết nối' : 'Chưa có yêu cầu kết nối'}
-            description={
-              isCompany
-                ? 'Khám phá các sản phẩm sinh viên phù hợp và gửi yêu cầu để bắt đầu kết nối.'
-                : 'Khám phá các bài toán phù hợp và gửi yêu cầu để bắt đầu kết nối.'
-            }
+            title={empty.title}
+            description={empty.description}
             action={
-              <LinkButton href={isCompany ? '/products' : '/problems'}>
-                {isCompany ? 'Khám phá sản phẩm' : 'Khám phá bài toán'}
-              </LinkButton>
+              tab === 'pending' && !query ? (
+                <LinkButton href={isCompany ? '/products' : '/problems'}>
+                  {isCompany ? 'Khám phá sản phẩm' : 'Khám phá bài toán'}
+                </LinkButton>
+              ) : undefined
             }
           />
         ) : (

@@ -110,7 +110,8 @@ export type RegisterInput = {
   website?: string
 }
 
-// C-02: nhận mọi email. C-04 (thay C-03): đăng ký xong giữ phiên Supabase vừa tạo, trình duyệt vào thẳng trang hồ sơ.
+// C-02: nhận mọi email. C-04 (thay C-03): đăng ký xong giữ phiên Supabase vừa tạo, trình duyệt vào thẳng trang chính
+// của vai trò (U-11: SV /problems, DN /products; trước là trang hồ sơ).
 // Project bật xác nhận email thì Supabase không trả phiên: confirm = true, trình duyệt về /?registered=confirm.
 export async function registerAction(input: RegisterInput): Promise<BridgeResult<{ confirm: boolean; session: Session | null }>> {
   const supabase = await createClient()
