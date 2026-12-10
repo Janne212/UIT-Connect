@@ -1,5 +1,6 @@
 import type { Group } from '@/types'
 import { normalize } from '@/lib/format'
+import { GROUP_MAX_MEMBERS } from '@/lib/constants'
 import { ApiError } from './errors'
 import { delay, newId, prime, read, todayISO, write } from './mock/db'
 import { pushNotification } from './notifications'
@@ -91,8 +92,24 @@ export async function createGroup(studentId: string, name: string, description: 
   return delay(id)
 }
 
+/**
+ * U-50: nhóm đủ GROUP_MAX_MEMBERS thành viên thì không nhận thêm (mời: tính cả lời mời đang chờ, để không mời quá số chỗ).
+ * Chế độ Supabase chỉ kiểm theo bộ nhớ đệm (database chưa có ràng buộc, docs/TRANG-THAI.md mục 21).
+ */
+function ensureGroupHasRoom(g: Group | null | undefined, countInvites: boolean) {
+  if (!g) return
+  const taken = g.members.length + (countInvites ? g.invites.length : 0)
+  if (taken >= GROUP_MAX_MEMBERS)
+    throw new ApiError(
+      countInvites && g.members.length < GROUP_MAX_MEMBERS
+        ? `Nhóm đã đủ ${GROUP_MAX_MEMBERS} thành viên (tính cả lời mời đang chờ). Thu hồi bớt lời mời để mời người khác.`
+        : `Nhóm đã đủ ${GROUP_MAX_MEMBERS} thành viên.`,
+    )
+}
+
 /** Chấp nhận lời mời -> trở thành thành viên */
 export async function acceptGroupInvite(groupId: string, studentId: string) {
+  ensureGroupHasRoom(getGroupSync(groupId), false)
   if (BACKEND) return act(respondGroupInviteAction(groupId, true))
   write((db) => {
     const g = db.groups.find((x) => x.id === groupId)
@@ -130,6 +147,7 @@ export async function declineGroupInvite(groupId: string, studentId: string) {
 
 /** Trưởng nhóm mời thành viên */
 export async function inviteToGroup(groupId: string, studentId: string, invitedBy: string) {
+  ensureGroupHasRoom(getGroupSync(groupId), true)
   if (BACKEND) return act(teamMemberAction('invite', groupId, studentId))
   write((db) => {
     const g = db.groups.find((x) => x.id === groupId)
@@ -223,6 +241,7 @@ export async function joinGroupByCode(code: string, studentId: string) {
   const g = read().groups.find((x) => x.inviteCode && x.inviteCode.toUpperCase() === code.trim().toUpperCase())
   if (!g) throw new ApiError('Mã tham gia không đúng hoặc đã bị tắt.', 'code')
   if (!g.members.some((m) => m.studentId === studentId)) {
+    ensureGroupHasRoom(g, false)
     write((db) => {
       db.groups.find((x) => x.id === g.id)?.members.push({ studentId, role: 'member', joinedAt: todayISO() })
     })

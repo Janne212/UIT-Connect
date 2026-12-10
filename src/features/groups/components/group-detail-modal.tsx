@@ -29,6 +29,7 @@ import {
 import { searchStudents, getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
 import { PRODUCT_KIND_LABEL } from '@/constants/options'
+import { GROUP_MAX_MEMBERS } from '@/lib/constants'
 import { useApi, useDbVersion } from '@/hooks/use-api'
 import { matches, timeAgo } from '@/lib/format'
 import type { Session } from '@/types'
@@ -96,6 +97,8 @@ export default function GroupDetailModal({
   const origin = typeof window === 'undefined' ? '' : window.location.origin
   const inviteLink = `${origin}/groups/join?code=${group.inviteCode}`
   const othersInGroup = group.members.length > 1
+  // U-50: tối đa GROUP_MAX_MEMBERS thành viên; lời mời đang chờ cũng giữ chỗ
+  const seatsLeft = GROUP_MAX_MEMBERS - group.members.length - group.invites.length
   const actionName = memberAction ? (getStudentSync(memberAction.studentId)?.name ?? 'thành viên') : ''
 
   const changeTab = (t: string) => {
@@ -119,7 +122,9 @@ export default function GroupDetailModal({
         <div className="min-w-0 flex-1">
           <p className="font-heading text-heading font-bold text-ink">{group.name}</p>
           <p className="text-body text-text-2">{group.type}</p>
-          <p className="text-body font-medium text-brand">{group.members.length} thành viên</p>
+          <p className="text-body font-medium text-brand">
+            {group.members.length} / {GROUP_MAX_MEMBERS} thành viên
+          </p>
         </div>
         <Menu
           items={[
@@ -269,7 +274,7 @@ export default function GroupDetailModal({
                       <Button
                         size="xs"
                         variant="outline"
-                        disabled={!leader || busy.includes(`invite:${s.id}`)}
+                        disabled={!leader || seatsLeft <= 0 || busy.includes(`invite:${s.id}`)}
                         onClick={async () => {
                           const ok = await perform(
                             `invite:${s.id}`,
@@ -286,10 +291,18 @@ export default function GroupDetailModal({
                 )}
               </ul>
             )}
-            {!leader && (
+            {!leader ? (
               <p className="rounded-control bg-surface px-4 py-2.5 text-small text-text-2">
                 Chỉ Trưởng nhóm được mời thành viên mới.
               </p>
+            ) : (
+              seatsLeft <= 0 && (
+                <p className="rounded-control bg-warning-soft px-4 py-2.5 text-small text-warning">
+                  {group.members.length >= GROUP_MAX_MEMBERS
+                    ? `Nhóm đã đủ ${GROUP_MAX_MEMBERS} thành viên, không mời thêm được.`
+                    : `Nhóm còn ${GROUP_MAX_MEMBERS - group.members.length} chỗ nhưng đã có ${group.invites.length} lời mời đang chờ. Thu hồi bớt lời mời để mời người khác.`}
+                </p>
+              )
             )}
             <div>
               <p className="mb-2 text-body font-semibold text-text">Liên kết</p>

@@ -104,3 +104,10 @@ export const CONNECTION_BUCKET = 'connection-attachments';
 export const DEFAULT_POST_MAX_MB = 10;
 export const DEFAULT_CONNECTION_MAX_MB = 20;
 export const PAGE_SIZE = 12;
+// U-50: nhóm có tối đa 10 thành viên. Hiện chỉ kiểm ở giao diện + src/api (chế độ dữ liệu mẫu chặn hẳn); database chưa
+// có ràng buộc (docs/TRANG-THAI.md mục 21): khi thêm SystemSetting `team_max_members` thì đọc từ đó, giá trị này là dự phòng
+export const GROUP_MAX_MEMBERS = 10;
+// U-51: lựa chọn thời hạn phản hồi yêu cầu kết nối, dự phòng khi chưa đọc được SystemSetting
+// (connection_ttl_options_days, connection_default_ttl_days); chế độ Supabase lấy giá trị thật lúc tải dữ liệu của tôi
+export const CONNECTION_TTL_OPTIONS_DAYS = [3, 7, 14, 30];
+export const CONNECTION_TTL_DEFAULT_DAYS = 7;
