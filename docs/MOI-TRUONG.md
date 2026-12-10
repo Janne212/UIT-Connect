@@ -50,7 +50,7 @@ PSQL_DOCKER=uitc-pg POSTGREST_DOCKER=1 POSTGREST_DB_HOST=host.docker.internal:54
   PGURL=postgres://postgres:postgres@localhost:5432/postgres bash tests/backend/run.sh
 ```
 
-- **Kết quả gần nhất (10/12/2026, `SEED=none`, nhánh `feature/ket-noi-email`):** 379/379 kiểm tra SQL, 20/20 kịch bản end-to-end; gửi thử email kết nối thật (UC1 yêu cầu, UC2 lời mời, UC3 từ chối) qua Mailpit của Supabase local: đúng người nhận To / Bcc / Reply-To, gọi lại không gửi trùng. Chưa chạy được với bộ mock: `supabase/seed/01_demo.sql` có hai bài toán trùng id (D-18) nên mọi lệnh nạp seed dừng ở `Post_pkey`.
+- **Kết quả gần nhất (10/12/2026, nhánh `feature/ket-noi-email`):** `SEED=large` (sau khi sửa D-18): 379/379 kiểm tra SQL, 20/20 kịch bản end-to-end (giảng viên đọc hàng đợi 3,0 giây), nạp đủ 56.081 bài (81 bài của bộ demo + 56.000 bài sinh thêm), khoảng 7.700 kết nối. `SEED=none`: 379/379, 20/20; gửi thử email kết nối thật (UC1 yêu cầu, UC2 lời mời, UC3 từ chối) qua Mailpit của Supabase local: đúng người nhận To / Bcc / Reply-To, gọi lại không gửi trùng.
 - **Kết quả trước (08/12/2026, `SEED=large`, sau S-08):** 350/350 kiểm tra SQL, 19/19 kịch bản end-to-end (kịch bản giảng viên đọc hàng đợi không lọc dưới 8 giây; bỏ bản sửa S-08 thì hỏng: 29,6 giây); nạp bộ large khoảng 1 phút (56.046 bài, khoảng 7.710 kết nối; số kết nối lệch nhẹ giữa các lần nạp vì mốc thời gian tính theo `now()`). Migration đã chạy sạch trên Supabase local thật, kèm thử đăng nhập 4 vai trò, Storage, Realtime và ứng dụng Next (mục 20, S-xx).
 - **Tài khoản thử** (`supabase/tests/local/10_test_accounts.sql`, `tests/backend/harness.ts`):
 

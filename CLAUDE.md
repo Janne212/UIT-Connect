@@ -29,7 +29,7 @@ Số mục đánh liên tục qua các file, nên "mục 13.3" luôn chỉ đún
 - **Sản phẩm:** nền tảng kết nối bài toán của doanh nghiệp với project / product / paper của sinh viên UIT; giảng viên duyệt bài đăng.
 - **Công nghệ:** Next.js 16 (App Router, Turbopack, chặn route ở `src/proxy.ts`), React 19, TypeScript, Zod 4; Supabase (PostgreSQL 17, RLS, RPC, trigger, pg_cron, Storage, Realtime, Custom Access Token Hook); PostgREST 12.
 - **Hai chế độ chạy**, chọn theo biến môi trường (`BACKEND` trong `src/api/backend/config.ts`; `isSupabaseConfigured()` trong `src/lib/supabase/proxy.ts`):
-  - **Dữ liệu mẫu** (chưa có `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`): dữ liệu giả trong trình duyệt (`src/api/mock`, localStorage `uit-connect:mock-db:v3`), cookie phiên giả, thanh đổi vai trò dev (`src/components/shared/dev-role-switcher/`).
+  - **Dữ liệu mẫu** (chưa có `NEXT_PUBLIC_SUPABASE_URL` + `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`): dữ liệu giả trong trình duyệt (`src/api/mock`, localStorage `uit-connect:mock-db:v4`), cookie phiên giả, thanh đổi vai trò dev (`src/components/shared/dev-role-switcher/`).
   - **Supabase** (có cả hai biến): `src/api/*.ts` gọi lớp nối (mục 7), đăng nhập bằng Supabase Auth, quyền do RLS quyết định.
 
 | Lệnh | Việc |
