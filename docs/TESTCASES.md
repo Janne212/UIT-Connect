@@ -30,7 +30,7 @@ Task Description xếp chức năng theo **màu chữ** = giai đoạn phát tri
 
 | GĐ | Màu | Chức năng (Task Description) | Mã nhóm TC | Hiện thực |
 |---|---|---|---|---|
-| **1 · Cốt lõi** | Đỏ | Đăng nhập account (kèm quên mật khẩu, điều hướng theo vai trò, chặn route) | `LOGIN` | Có (thiếu trang `/reset-password` L-12; Google/Apple L-14) |
+| **1 · Cốt lõi** | Đỏ | Đăng nhập account (kèm quên mật khẩu, điều hướng theo vai trò, chặn route) | `LOGIN` | Có (trang `/reset-password` có từ L-12; Google/Apple L-14) |
 | 1 | Đỏ | Tạo / thêm project / product / paper | `PC` | Có |
 | 1 | Đỏ | Tạo / thêm bài toán của doanh nghiệp | `PB` | Có |
 | 1 | Đỏ | Gửi yêu cầu kết nối 2 chiều (cửa sổ confirm, đính kèm proposal) | `CN` | Có |
@@ -293,8 +293,7 @@ Database test **riêng** (không chạy trên database dev / project thật): `u
 |---|---|---|
 | Sai mật khẩu 5 lần → khóa 15 phút | Chỉ có giới hạn tần suất của Supabase (30 lần / 5 phút / IP) | `TC-LOGIN-13` |
 | Không thao tác 30 phút → tự đăng xuất | Phiên tự làm mới, không có hết hạn do không thao tác | `TC-LO-05` |
-| Trang nhập mật khẩu mới sau khi bấm link khôi phục | Chưa có `/reset-password` (L-12) | `TC-LOGIN-19`, `TC-LOGIN-20` |
-| Nhóm tối đa 10 thành viên | Không giới hạn | `TC-TM-16` |
+| Nhóm tối đa 10 thành viên | Chỉ chặn ở giao diện và `src/api` (U-50); database chưa chặn, gọi thẳng lớp nối vẫn mời được | `TC-TM-16` |
 | Xóa bài đã duyệt = "Yêu cầu xóa" + lý do, GV xem xét | Người quản lý xóa mềm trực tiếp | `TC-DA-06` |
 | Chủ bài toán thấy danh sách nhóm / project đã đề xuất ngay trên trang bài | Danh sách đề xuất nằm ở `/connections` | `TC-BD-05` |
 | Dashboard GV có các kết nối và trạng thái | View `ConnectionDashboard` có, giao diện chưa có | `TC-RV-16` |
@@ -333,7 +332,7 @@ Acceptance criteria: đúng thông tin → vào màn hình theo vai trò; sai �
 | TC-LOGIN-16 | Quên mật khẩu | Unit | Functional · Tự động | Phân vùng tương đương | — | `abc`, `abc@`, `24520001@gm.uit.edu.vn` | `forgotPasswordSchema.safeParse` | 2 giá trị đầu: "Email không hợp lệ"; giá trị 3 hợp lệ | | |
 | TC-LOGIN-17 | Quên mật khẩu | Integration | Security · Tự động | Phân vùng tương đương | A đã đăng ký; hộp thư local (Mailpit / Inbucket) trống | (a) email A; (b) `khongco@x.com` | Gọi `requestPasswordResetAction` cho (a), (b) | Hai lần trả **cùng một câu** (không lộ email nào đã đăng ký); chỉ hộp thư A nhận 1 thư có link `/auth/confirm?token_hash=…&type=recovery` | | |
 | TC-LOGIN-18 | Link khôi phục hết hạn | Integration | Functional · Thủ công | Giá trị biên | Đã gửi link khôi phục cho A (`otp_expiry = 900` giây) | Mở link ở phút 14 và (link mới) ở phút 16 | Mở link trên trình duyệt | Phút 14: phiên khôi phục hợp lệ, chuyển tiếp trang đặt mật khẩu; phút 16: chuyển `/forgot-password?error=expired`, có thông báo và cho yêu cầu lại | | |
-| TC-LOGIN-19 | Đặt mật khẩu mới | E2E | UAT · Thủ công | Giá trị biên | Mở link khôi phục còn hạn | Mật khẩu mới 7 ký tự, rồi `MatKhau@2026` (12 ký tự), nhập lại khớp | Nhập trên trang đặt mật khẩu mới | 7 ký tự → "Mật khẩu tối thiểu 8 ký tự"; 12 ký tự → cập nhật, về Đăng nhập; đăng nhập bằng mật khẩu cũ bị từ chối, mật khẩu mới vào được. *(Trang `/reset-password` chưa có — L-12)* | | |
+| TC-LOGIN-19 | Đặt mật khẩu mới | E2E | UAT · Thủ công | Giá trị biên | Mở link khôi phục còn hạn | Mật khẩu mới 7 ký tự, rồi `MatKhau@2026` (12 ký tự), nhập lại khớp | Nhập trên trang đặt mật khẩu mới | 7 ký tự → "Mật khẩu tối thiểu 8 ký tự"; 12 ký tự → cập nhật, về Đăng nhập; đăng nhập bằng mật khẩu cũ bị từ chối, mật khẩu mới vào được (L-12) | | |
 | TC-LOGIN-20 | Token khôi phục dùng 1 lần | Integration | Security · Thủ công | Đoán lỗi | Đã đặt lại mật khẩu thành công bằng link X | Mở lại đúng link X | Mở link lần 2 | Bị từ chối (`/forgot-password?error=expired` hoặc `/login?error=confirm`), không tạo phiên mới | | |
 | TC-LOGIN-21 | Chưa có tài khoản | E2E | Functional · Thủ công | Phân vùng tương đương | Chưa đăng nhập | — | Ở `/login` bấm liên kết **Đăng ký** | Chuyển tới `/register/student` (có công tắc sang Doanh nghiệp) | | |
 | TC-LOGIN-22 | Xem giới thiệu website | E2E | Functional · Tự động | Phân vùng tương đương | Chưa đăng nhập | — | Mở `/` | Hiện trang giới thiệu (slider, thành tích sinh viên, đối tác của UIT) có nút **Đăng nhập** và **Đăng ký**; không có mục chỉ dành cho người đã đăng nhập (Tiến trình kết nối, Thêm bài) | | |
@@ -613,7 +612,7 @@ Acceptance criteria: trưởng nhóm tìm theo MSSV / tên, chọn → sinh viê
 | TC-TM-13 | Giải tán nhóm | Integration | Data · Tự động | Bảng quyết định | Nhóm N9 chỉ còn D; (a) không có kết nối; (b) có yêu cầu pending | D rời nhóm | Gọi `leaveGroupAction` | (a) nhóm bị xóa mềm, mã tham gia tắt, lời mời đang chờ thành `revoked`; (b) "Nhóm còn yêu cầu kết nối đang chờ hoặc kết nối đang triển khai, chưa thể giải tán" | | |
 | TC-TM-14 | Đổi vai trò trực tiếp | Integration | Security · Tự động | Đoán lỗi | Phiên A | UPDATE `TeamMember.member_role='leader'` cho B | Gọi PostgREST | "Dùng transfer_team_leadership() để chuyển quyền trưởng nhóm"; vẫn đúng 1 trưởng nhóm | | |
 | TC-TM-15 | Tìm sinh viên để mời | Integration | Security · Tự động | Phân vùng tương đương | B tên "Trần Bình", MSSV 24520002 | `"tran binh"`, `"24520002"`, email đúng của B, `"2452"` | Gọi `search_students` | 3 truy vấn đầu trả B; `"2452"` không trả B (MSSV khớp đúng); kết quả không chứa email | | |
-| TC-TM-16 | Số thành viên tối đa | Integration | UAT · Tự động | Giá trị biên | N1 có 10 thành viên `active` | Mời người thứ 11 | Gọi `teamMemberAction(invite)` | Theo Requirement: bị chặn kèm thông báo đạt số tối đa; ở 9 thành viên mời được. *(Chưa giới hạn — A.10)* | | |
+| TC-TM-16 | Số thành viên tối đa | Integration | UAT · Tự động | Giá trị biên | N1 có 10 thành viên `active` | Mời người thứ 11 | Gọi `teamMemberAction(invite)` | Theo Requirement: bị chặn kèm thông báo đạt số tối đa; ở 9 thành viên mời được. *(Giao diện chặn từ U-50; database chưa chặn nên gọi thẳng `teamMemberAction` vẫn Fail — A.10)* | | |
 | TC-TM-17 | Mời trên giao diện | E2E | Functional · Thủ công | Phân vùng tương đương | Đăng nhập A; D có tài khoản | Tìm "24520004" | `/groups` → mở N1 → tab **Mời tham gia** → **Mời**; đăng nhập D → `/groups?tab=invites` → **Đồng ý** | D xuất hiện trong danh sách thành viên N1; nút Mời bị khóa khi đang gửi (S-07); thông báo nổi báo kết quả | | |
 | TC-TM-18 | Liên kết mời | E2E | Functional · Thủ công | Phân vùng tương đương | N1 bật mã | `/groups/join?code=UIT-3F9A1B2C` | Đăng nhập E, mở liên kết, xác nhận | E vào N1; liên kết được tạo theo địa chỉ trang đang chạy (T-08) | | |
 
@@ -910,7 +909,7 @@ Mỗi acceptance criteria của Requirement v0 / Task Description có ít nhất
 | Xem giới thiệu | Khách vào web thấy trang giới thiệu, có Đăng nhập / Đăng ký | LOGIN-22, SM-01 | — |
 | Đăng ký | Hợp lệ → tạo tài khoản; email tồn tại → báo, không tạo; thiếu / sai định dạng → báo lỗi; mật khẩu ≥ 8; hồ sơ trống | RG-01…RG-17, UT-16 | Ô xác nhận mật khẩu (RG-18) |
 | Đăng nhập | Đúng → vào theo vai trò; sai → câu chung; chưa đăng nhập → về Đăng nhập rồi quay lại trang cũ | LOGIN-01…LOGIN-12, LOGIN-14, LOGIN-15, LOGIN-21, SC-10 | Khóa sau 5 lần sai (LOGIN-13) |
-| Quên mật khẩu | Gửi link; link còn hạn + mật khẩu hợp lệ → cập nhật; hết hạn → báo, cho yêu cầu lại; token dùng 1 lần | LOGIN-16…LOGIN-20, ML-05 | Trang `/reset-password` (LOGIN-19) |
+| Quên mật khẩu | Gửi link; link còn hạn + mật khẩu hợp lệ → cập nhật; hết hạn → báo, cho yêu cầu lại; token dùng 1 lần | LOGIN-16…LOGIN-20, ML-05 | |
 | Điều hướng theo vai trò | GV → dashboard; SV / DN → HomePage | LOGIN-08, LOGIN-11, LOGIN-12, LOGIN-23 | — |
 | Đăng xuất | Hỏi xác nhận; xác nhận → hủy phiên về trang chủ; Quay lại → đóng; Back / URL riêng tư → đăng nhập lại | LO-01…LO-04, LO-06 | Tự đăng xuất 30 phút (LO-05) |
 | HomePage, mục Bài toán / Sản phẩm | Danh sách bài đã duyệt (tiêu đề, ngày, chủ bài), chọn thẻ → chi tiết, rỗng → trạng thái rỗng | SR-11, SR-12, SR-15…SR-18, PC-09 | — |

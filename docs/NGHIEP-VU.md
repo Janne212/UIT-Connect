@@ -176,6 +176,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 - Trưởng nhóm phải chuyển quyền trước khi rời, trừ khi chỉ còn một mình: khi đó rời được và **nhóm giải tán** (xóa mềm, tắt mã tham gia, thu hồi lời mời đang chờ). Chặn giải tán khi nhóm còn yêu cầu đang chờ hoặc kết nối đang triển khai (T-07).
 - Chỉ mời được tài khoản SV; lời mời hết hạn sau `team_invite_ttl_days`. Danh sách lời mời của frontend chỉ hiện lời mời đang chờ, chưa hết hạn (L-31; database giữ dòng `declined` để lưu lịch sử và mời lại).
 - Liên kết mời `/groups/join?code=…` tạo theo địa chỉ trang đang chạy (T-08).
+- Nhóm tối đa **10 thành viên** (U-50): mời khi thành viên đang hoạt động + lời mời đang chờ < 10; nhận lời mời, vào bằng mã khi thành viên < 10. Hiện chỉ kiểm ở giao diện và `src/api/groups.ts` (`GROUP_MAX_MEMBERS`); database chưa chặn, việc còn lại ở `docs/TRANG-THAI.md` mục 21 "U-50 (Supabase)".
 
 ### 13.5 Mốc tiến độ
 
@@ -215,7 +216,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 18 | Tổng giải ngân các mốc ≤ kinh phí bài toán | `tg_milestone_before` |
 | 19 | Hủy kết nối đang triển khai phải có `Attachment` loại `termination_agreement` | `tg_cr_before_update` (L-16) |
 | 20 | Tệp: MIME thuộc `post_attachment_allowed_mime` (tệp bài đăng, L-11) hoặc `attachment_allowed_mime` (tệp kết nối); dung lượng ≤ hạn mức theo loại; thuộc đúng 1 bài hoặc 1 kết nối; là tệp **hoặc** liên kết; đường dẫn nằm trong thư mục của đúng bài / kết nối | `tg_attachment_before`, `ck_att_*`, service |
-| 21 | Thời hạn phản hồi kết nối thuộc `connection_ttl_options_days` (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
+| 21 | Thời hạn phản hồi kết nối thuộc `connection_ttl_options_days`, người gửi chọn ở ô **Hạn phản hồi** của popup tạo kết nối, mặc định `connection_default_ttl_days` (U-51) (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
 | 22 | Đánh giá kết nối chỉ khi đã hoàn thành, mỗi bên 1 lần; phía DN bắt buộc (qua `complete_connection`), phía SV tùy chọn | `tg_review_conn_before`, `uq_review_side` |
 | 23 | Người dùng chỉ đổi được `read_at` của thông báo | `tg_notification_guard` |
 | 24 | Tên nhóm không trùng (không phân biệt hoa thường, có / không dấu) | `uq_team_name_active` |
