@@ -1,5 +1,5 @@
 // Dòng database -> Connection / AppNotification của frontend (src/types). Hàm thuần.
-import type { AppNotification, Connection, NotificationTone } from '@/types'
+import type { AppNotification, Connection, ConnectionMail, NotificationTone } from '@/types'
 import { CONNECTION_PHASE_STAGE } from '@/lib/constants'
 import { dateVN } from '@/lib/time'
 import type { NotificationType } from '@/types/backend'
@@ -23,7 +23,8 @@ export function toConnection(c: ConnectionRow, companyOwnerId = c.Company?.owner
     id: c.id,
     target: byProduct ? 'product' : 'problem',
     problemId: c.problem_id ?? undefined,
-    productId: byProduct ? c.item_id ?? undefined : undefined,
+    // C-05: lời mời của doanh nghiệp theo bài toán cũng ghi sản phẩm được mời (item_id)
+    productId: c.item_id ?? undefined,
     companyId: companyOwnerId,
     student: c.team_id ? { groupId: c.team_id } : { studentId: c.applicant_id ?? undefined },
     initiator: c.direction === 'team_to_company' ? 'student' : 'company',
@@ -32,7 +33,9 @@ export function toConnection(c: ConnectionRow, companyOwnerId = c.Company?.owner
     context: c.context_goal ?? c.message ?? '',
     proposal: c.technical_proposal ?? '',
     resources: lines(c.resources_support),
-    attachment: proposal ? { name: proposal.file_name ?? proposal.label ?? 'Đề xuất', size: formatSize(proposal.size_bytes) } : undefined,
+    attachment: proposal
+      ? { id: proposal.id, name: proposal.file_name ?? proposal.label ?? 'Đề xuất', size: formatSize(proposal.size_bytes) }
+      : undefined,
     status: (expired ? 'rejected' : c.status) as Connection['status'],
     stage: c.phase ? CONNECTION_PHASE_STAGE[c.phase] : 1,
     progress: c.phase === 'closing' ? 100 : progress,
@@ -52,6 +55,20 @@ export function toConnection(c: ConnectionRow, companyOwnerId = c.Company?.owner
             comment: companyReview?.comment ?? '',
           }
         : undefined,
+    message: c.message ?? undefined,
+    teamInfo: c.team_info ?? undefined,
+    mails: (c.ConnectionMail ?? [])
+      .map((m) => ({
+        id: m.id,
+        kind: m.kind,
+        senderId: m.sender_id,
+        body: m.body,
+        recipientIds: m.recipient_ids,
+        status: m.status === 'sent' || m.status === 'failed' ? m.status : 'pending',
+        sentAt: m.sent_at ?? undefined,
+        createdAt: m.created_at,
+      }) satisfies ConnectionMail)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
   }
 }
 

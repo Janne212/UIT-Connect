@@ -93,7 +93,8 @@ Nguồn: `HUONG-DAN-GITHUB.md`, file này **chỉ có trên nhánh `main`** (đ�
 |---|---|---|
 | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | client + server | Có cả hai → chế độ Supabase; để trống → dữ liệu mẫu |
 | `NEXT_PUBLIC_SITE_URL` | server | Ghép link trong email (`/auth/confirm`). Local: `https://localhost:3000`, **không có `/` ở cuối** (code ghép `${URL}/auth/confirm`) |
-| `SUPABASE_SECRET_KEY` | chỉ server | Bỏ qua RLS, dành cho `src/lib/supabase/admin.ts` (chưa nơi nào dùng). **Không bao giờ** có tiền tố `NEXT_PUBLIC_` |
+| `SUPABASE_SECRET_KEY` | chỉ server | Bỏ qua RLS, dành cho `src/lib/supabase/admin.ts` (hiện chỉ bộ gửi email kết nối dùng, C-06). **Không bao giờ** có tiền tố `NEXT_PUBLIC_` |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | chỉ server | Email kết nối (C-06, `src/lib/mail/`). Local: Mailpit `127.0.0.1:54325`. Để trống thì email giữ "Chờ gửi" |
 | `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | chỉ server | UCAI (mục 18) |
 | `PGURL`, `POSTGREST_BIN`, `TEST_JWT_SECRET`, `SEED`, `PSQL_DOCKER`, `POSTGREST_DOCKER`, `POSTGREST_DB_HOST`, `REUSE_DB` | khi test | Mục 5 |
 
@@ -143,7 +144,8 @@ Thông báo mới: Supabase Realtime ─► src/components/shared/providers/real
 | `src/server/actions/*` | Server Action dùng FormData của giai đoạn 1, **không còn nơi nào import** (D-01) | Thêm code mới |
 | `src/lib/supabase/server.ts` | Client phía server mang phiên người dùng (cookie) | Import vào Client Component |
 | `src/lib/supabase/client.ts` | Client trình duyệt, **chỉ** tải tệp lên Storage và nghe Realtime | Đọc / ghi bảng |
-| `src/lib/supabase/admin.ts` | Client secret key, bỏ qua RLS; chưa nơi nào dùng | Dùng khi chưa kiểm tra quyền admin hoặc ngoài job có `CRON_SECRET` |
+| `src/lib/supabase/admin.ts` | Client secret key, bỏ qua RLS; chỉ `src/lib/mail/connection-mail.ts` dùng (C-06) | Dùng khi chưa kiểm tra quyền admin, ngoài job có `CRON_SECRET` và ngoài bộ gửi email kết nối |
+| `src/lib/mail/` | Gửi email của thao tác kết nối qua SMTP (nodemailer); email đọc bằng phiên người gửi trước khi dùng secret key | Trả địa chỉ email về trình duyệt; ném lỗi làm hỏng thao tác chính |
 | `src/lib/supabase/proxy.ts` | Làm mới phiên Supabase mỗi request | Chặn route (việc của `src/proxy.ts` + `src/constants/roles.ts`) |
 | `src/lib/queries/*` | Hàm đọc; lỗi thì `throw error` | Ghi dữ liệu |
 | `src/lib/services/*` | Hàm ghi; trả `ActionState`, không ném lỗi | `redirect`, `revalidatePath` |
@@ -285,6 +287,7 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 | `20261208000003_post_owner_search.sql` | U-07: tìm theo tên DN / nhóm / sinh viên (`Post.search_owner` gộp vào `search_tsv`) |
 | `20261208000004_catalog_read_performance.sql` | S-06: tách policy ghi `FOR ALL` của `PostTag`, `PostContentItem`, `ItemMember`, `CompanyTag` thành INSERT / UPDATE / DELETE; index `ix_post_catalog_time`, `ix_post_catalog_views` |
 | `20261208000005_review_queue_performance.sql` | S-08: index `ix_post_recent_update` cho danh sách bài đã chốt của trang Duyệt bài; `review_read` tính `is_staff()` một lần cho cả truy vấn |
+| `20261210000001_connection_mail.sql` | UC1–UC3 (C-05, C-06): bảng `ConnectionMail` (email kèm thao tác kết nối), `ConnectionRequest.team_info`, lời mời của DN gắn bài toán + sản phẩm, `discard_connection_request` |
 
 1. Chạy theo thứ tự tên file trên database **trống**; mỗi file là một giao dịch.
 2. `0001`, `0002` là bản chép nguyên văn của nhóm: **không sửa**. Sửa lỗi bằng migration mới thay thế hàm, ghi rõ lỗi, mã FLAW và cách sửa ở đầu file. `supabase/migrations/` là nguồn duy nhất của schema; file gốc ngoài repo không chạy lên database nữa.
@@ -310,7 +313,8 @@ Bản đầy đủ, kèm nơi kiểm tra từng luật: `docs/NGHIEP-VU.md` mụ
 - **Người quản lý bài** (`app.owns_post`): bài toán → người đăng; sản phẩm của nhóm → trưởng nhóm **hiện tại**; sản phẩm cá nhân (`team_id` null) → người đăng. "Trưởng nhóm" luôn tính tại thời điểm thao tác.
 - **Bài đăng:** tạo bài sinh lượt duyệt `pending` (hạn `review_sla_days`) → GV / admin `approved` hoặc `rejected` (bắt buộc lý do + ghi chú); quá hạn → `expired` (frontend hiện "Bị từ chối"). Sửa bài đã duyệt / đang ẩn → lượt mới `pending`. Ẩn (`hidden_at`) và xóa mềm (`deleted_at`) độc lập với duyệt; bài chờ duyệt chưa có kết nối thì xóa hẳn (`delete_pending_post`). Danh mục công khai: `approved`, không ẩn, không xóa.
 - **Kết nối:** `pending` → bên nhận chấp nhận → `in_progress` (giai đoạn `proposal_review` → DN phê duyệt → `execution`: phía SV báo lần lượt 4 mốc 25/50/75/100 → `closing`) → DN gọi `complete_connection` (bắt buộc 1–5 sao) → `completed`. Kết thúc khác: `rejected`, `withdrawn` (bên gửi rút), `expired` (cron), `cancelled` (bắt buộc lý do + biên bản `termination_agreement`). Trạng thái cuối không đổi được; không gia hạn kết nối.
-- **Chiều kết nối:** SV gửi = `team_to_company`, DN gửi = `company_to_team`. Kết nối theo sản phẩm: `problem_id` null, `item_id` có, `company_id` bắt buộc, chỉ DN gửi. Với nhóm, chỉ trưởng nhóm gửi, chấp nhận, hủy và báo mốc.
+- **Chiều kết nối:** SV gửi = `team_to_company`, DN gửi = `company_to_team`. Kết nối theo sản phẩm: `problem_id` null, `item_id` có, `company_id` bắt buộc, chỉ DN gửi. Giao diện DN mời chủ sản phẩm vào một bài toán của mình (`problem_id` + `item_id`, C-05). Với nhóm, chỉ trưởng nhóm gửi, chấp nhận, hủy và báo mốc.
+- **Email kết nối (C-06):** yêu cầu (UC1), lời mời (UC2), đồng ý / từ chối lời mời (UC3) kèm email người dùng viết, lưu ở `ConnectionMail`, server gửi qua SMTP sau thao tác; email lỗi không hủy thao tác, người gửi bấm Gửi lại.
 - **Giới hạn:** mỗi bài toán 1 kết nối đang thực hiện; mỗi SV 1 kết nối đang thực hiện; mỗi nhóm / SV 1 yêu cầu đang chờ cho cùng bài toán. Không giới hạn số đề xuất; cron quét spam (≥ `spam_max_requests` yêu cầu trong `spam_window_minutes` phút).
 - **Nhóm:** đúng 1 trưởng nhóm đang hoạt động, đổi bằng `transfer_team_leadership`; người cuối cùng rời thì nhóm giải tán; tên nhóm không trùng (không phân biệt hoa thường, có / không dấu).
 - **Thông báo** chỉ tạo qua `app.notify()`; `link_path` do `app.notification_link` tính theo route frontend; thông báo mới đẩy qua Realtime.

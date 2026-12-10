@@ -14,4 +14,5 @@ export const FIELD_ALIAS: Record<string, string> = {
   post_type: 'kind',
   'tag_names.fields': 'field',
   'tag_names.techs': 'skills',
+  recipientIds: 'recipients',
 }

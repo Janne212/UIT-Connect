@@ -270,6 +270,78 @@ export type Database = {
           },
         ]
       }
+      ConnectionMail: {
+        Row: {
+          attempts: number
+          body: string
+          connection_id: string
+          created_at: string
+          error: string | null
+          id: string
+          kind: Database['public']['Enums']['ConnectionMailKind']
+          recipient_ids: string[]
+          sender_id: string
+          sent_at: string | null
+          status: Database['public']['Enums']['EmailStatus']
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          body: string
+          connection_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind: Database['public']['Enums']['ConnectionMailKind']
+          recipient_ids: string[]
+          sender_id: string
+          sent_at?: string | null
+          status?: Database['public']['Enums']['EmailStatus']
+        }
+        Update: {
+          attempts?: number
+          body?: string
+          connection_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          kind?: Database['public']['Enums']['ConnectionMailKind']
+          recipient_ids?: string[]
+          sender_id?: string
+          sent_at?: string | null
+          status?: Database['public']['Enums']['EmailStatus']
+        }
+        Relationships: [
+          {
+            foreignKeyName: 'ConnectionMail_connection_id_fkey'
+            columns: ['connection_id']
+            isOneToOne: false
+            referencedRelation: 'ConnectionDashboard'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'ConnectionMail_connection_id_fkey'
+            columns: ['connection_id']
+            isOneToOne: false
+            referencedRelation: 'ConnectionProgress'
+            referencedColumns: ['connection_id']
+          },
+          {
+            foreignKeyName: 'ConnectionMail_connection_id_fkey'
+            columns: ['connection_id']
+            isOneToOne: false
+            referencedRelation: 'ConnectionRequest'
+            referencedColumns: ['id']
+          },
+          {
+            foreignKeyName: 'ConnectionMail_sender_id_fkey'
+            columns: ['sender_id']
+            isOneToOne: false
+            referencedRelation: 'Profile'
+            referencedColumns: ['id']
+          },
+        ]
+      }
       ConnectionMilestone: {
         Row: {
           completed_at: string | null
@@ -433,6 +505,7 @@ export type Database = {
           started_at: string | null
           status: Database['public']['Enums']['ConnectionStatus']
           team_id: string | null
+          team_info: string | null
           technical_proposal: string | null
           updated_at: string
         }
@@ -469,6 +542,7 @@ export type Database = {
           started_at?: string | null
           status?: Database['public']['Enums']['ConnectionStatus']
           team_id?: string | null
+          team_info?: string | null
           technical_proposal?: string | null
           updated_at?: string
         }
@@ -504,6 +578,7 @@ export type Database = {
           started_at?: string | null
           status?: Database['public']['Enums']['ConnectionStatus']
           team_id?: string | null
+          team_info?: string | null
           technical_proposal?: string | null
           updated_at?: string
         }
@@ -1806,6 +1881,13 @@ export type Database = {
             referencedRelation: 'PortfolioItem'
             referencedColumns: ['id', 'team_id']
           },
+          {
+            foreignKeyName: 'fk_cr_item_id'
+            columns: ['item_id']
+            isOneToOne: false
+            referencedRelation: 'PortfolioItem'
+            referencedColumns: ['id']
+          },
         ]
       }
       ConnectionProgress: {
@@ -1868,6 +1950,7 @@ export type Database = {
       create_portfolio_item: { Args: { p: Json }; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }
       delete_pending_post: { Args: { p_post: string }; Returns: string[] }
+      discard_connection_request: { Args: { p_id: string }; Returns: undefined }
       get_team_join_code: { Args: { p_team: string }; Returns: string }
       increment_post_view: { Args: { p_post: string }; Returns: undefined }
       join_team_by_code: { Args: { p_code: string }; Returns: string }
@@ -1925,6 +2008,7 @@ export type Database = {
       ApplicantType: 'team' | 'individual'
       AttachmentKind: 'post_file' | 'proposal' | 'deliverable' | 'termination_agreement' | 'handover_photo'
       CollaborationType: 'research_funded' | 'research_unfunded' | 'internship' | 'other'
+      ConnectionMailKind: 'request' | 'accept' | 'reject'
       ConnectionPhase: 'proposal_review' | 'execution' | 'closing'
       ConnectionStatus:
         'pending' | 'expired' | 'rejected' | 'withdrawn' | 'in_progress' | 'cancelled' | 'completed'
@@ -2089,6 +2173,7 @@ export const Constants = {
       ApplicantType: ['team', 'individual'],
       AttachmentKind: ['post_file', 'proposal', 'deliverable', 'termination_agreement', 'handover_photo'],
       CollaborationType: ['research_funded', 'research_unfunded', 'internship', 'other'],
+      ConnectionMailKind: ['request', 'accept', 'reject'],
       ConnectionPhase: ['proposal_review', 'execution', 'closing'],
       ConnectionStatus: [
         'pending',

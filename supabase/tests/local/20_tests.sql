@@ -1264,3 +1264,169 @@ reset role;
 select test.login('D'); set role authenticated;
 select test.ok((select count(*) from public."PostReview" where post_id = test.id('PJ')) = 0, 'S-08: người ngoài nhóm không đọc được lượt duyệt');
 reset role;
+
+-- ================================================================ 23. KẾT NỐI KÈM EMAIL (UC1–UC3, C-05, C-06)
+-- Dữ liệu riêng: nhóm M (M1 trưởng nhóm, M2 thành viên) có sản phẩm PMT; M3 có sản phẩm cá nhân PMI (đã duyệt) và
+-- PMX (chờ duyệt); bài toán PM, PM2 của C2
+insert into auth.users (id, email, raw_user_meta_data) values
+  ('aaaaaaaa-0000-4000-8000-0000000000b1', '24520101@gm.uit.edu.vn', '{"full_name":"Sinh viên M1","role":"student"}'),
+  ('aaaaaaaa-0000-4000-8000-0000000000b2', '24520102@gm.uit.edu.vn', '{"full_name":"Sinh viên M2","role":"student"}'),
+  ('aaaaaaaa-0000-4000-8000-0000000000b3', '24520103@gm.uit.edu.vn', '{"full_name":"Sinh viên M3","role":"student"}');
+select test.remember('M1', 'aaaaaaaa-0000-4000-8000-0000000000b1');
+select test.remember('M2', 'aaaaaaaa-0000-4000-8000-0000000000b2');
+select test.remember('M3', 'aaaaaaaa-0000-4000-8000-0000000000b3');
+select test.login('M1'); set role authenticated;
+do $$ declare v uuid; begin
+  insert into public."StudentTeam" (name, description, created_by, team_type)
+  values ('Nhóm thử email kết nối (test)', 'Nhóm dùng để thử email kết nối', test.id('M1'), 'Nhóm dự án') returning id into v;
+  perform test.remember('TEAM_M', v);
+end $$;
+insert into public."TeamMember" (team_id, profile_id, membership_status, invited_by) values (test.id('TEAM_M'), test.id('M2'), 'invited', test.id('M1'));
+select test.remember('PMT', public.create_portfolio_item(jsonb_build_object(
+  'post_type', 'product', 'team_id', test.id('TEAM_M'), 'title', 'Sản phẩm nhóm thử email',
+  'summary', 'Sản phẩm của nhóm dùng để thử email', 'description', repeat('Mô tả sản phẩm nhóm thử email. ', 3))));
+reset role;
+select test.login('M2'); set role authenticated;
+update public."TeamMember" set membership_status = 'active' where team_id = test.id('TEAM_M') and profile_id = test.id('M2');
+reset role;
+select test.login('M3'); set role authenticated;
+select test.remember('PMI', public.create_portfolio_item(jsonb_build_object(
+  'post_type', 'product', 'title', 'Sản phẩm cá nhân thử email',
+  'summary', 'Sản phẩm cá nhân dùng để thử email', 'description', repeat('Mô tả sản phẩm cá nhân thử email. ', 3))));
+select test.remember('PMX', public.create_portfolio_item(jsonb_build_object(
+  'post_type', 'product', 'title', 'Sản phẩm cá nhân chờ duyệt',
+  'summary', 'Sản phẩm cá nhân chưa được duyệt', 'description', repeat('Mô tả sản phẩm cá nhân chờ duyệt. ', 3))));
+reset role;
+select test.login('C2'); set role authenticated;
+select test.remember('PM', public.create_business_problem(jsonb_build_object(
+  'title', 'Bài toán thử email kết nối', 'summary', 'Bài toán dùng để thử email kết nối',
+  'description', repeat('Mô tả bài toán thử email kết nối. ', 3), 'collaboration_type', 'other',
+  'deadline_on', (app.today_vn() + 20)::text)));
+select test.remember('PM2', public.create_business_problem(jsonb_build_object(
+  'title', 'Bài toán thử lời mời thứ hai', 'summary', 'Bài toán dùng để thử lời mời của doanh nghiệp',
+  'description', repeat('Mô tả bài toán thử lời mời. ', 3), 'collaboration_type', 'other',
+  'deadline_on', (app.today_vn() + 20)::text)));
+reset role;
+select test.login('L'); set role authenticated;
+select public.review_post(test.id('PM'), 'approve');
+select public.review_post(test.id('PM2'), 'approve');
+select public.review_post(test.id('PMT'), 'approve');
+select public.review_post(test.id('PMI'), 'approve');
+reset role;
+
+-- UC1: trưởng nhóm gửi yêu cầu, email cho doanh nghiệp kèm bản sao cho thành viên
+select test.login('M1'); set role authenticated;
+select test.remember('CR_M1', gen_random_uuid());
+insert into public."ConnectionRequest" (id, problem_id, applicant_type, team_id, direction, requested_by, message, technical_proposal)
+values (test.id('CR_M1'), test.id('PM'), 'team', test.id('TEAM_M'), 'team_to_company', test.id('M1'),
+        'Kính gửi doanh nghiệp, nhóm muốn tham gia bài toán', 'Ý tưởng triển khai của nhóm');
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids) values (test.id('CR_M1'), 'request', test.id('M1'), 'Email gửi cả người ngoài kết nối', array[test.id('C2'), test.id('A')])$$,
+                '23514', 'C-06: người nhận email phải thuộc kết nối');
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids) values (test.id('CR_M1'), 'request', test.id('M1'), 'Email chỉ gửi nội bộ nhóm', array[test.id('M2')])$$,
+                '23514', 'C-06: email yêu cầu phải gửi tới bên nhận');
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids, status) values (test.id('CR_M1'), 'request', test.id('M1'), 'Tự đánh dấu đã gửi email', array[test.id('C2')], 'sent')$$,
+                '42501', 'C-06: client không tự ghi trạng thái gửi email');
+insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids)
+values (test.id('CR_M1'), 'request', test.id('M1'), 'Kính gửi doanh nghiệp, nhóm muốn tham gia bài toán',
+        array[test.id('C2'), test.id('M2'), test.id('M2')]);
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids) values (test.id('CR_M1'), 'request', test.id('M1'), 'Gửi email yêu cầu lần thứ hai', array[test.id('C2')])$$,
+                '23505', 'C-06: mỗi kết nối chỉ có một email yêu cầu');
+reset role;
+select test.ok((select status = 'pending' and attempts = 0 and sent_at is null and cardinality(recipient_ids) = 2
+                  from public."ConnectionMail" where connection_id = test.id('CR_M1') and kind = 'request'),
+               'C-06 (UC1): lưu email chờ gửi, bỏ người nhận trùng');
+select test.login('M2'); set role authenticated;
+select test.ok((select count(*) from public."ConnectionMail" where connection_id = test.id('CR_M1')) = 1,
+               'C-06: thành viên nhóm đọc được email của kết nối');
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids) values (test.id('CR_M1'), 'accept', test.id('M2'), 'Thành viên gửi email đồng ý', array[test.id('C2')])$$,
+                '42501', 'C-06: chỉ người vừa phản hồi yêu cầu được gửi email phản hồi');
+reset role;
+select test.login('A'); set role authenticated;
+select test.ok((select count(*) from public."ConnectionMail" where connection_id = test.id('CR_M1')) = 0,
+               'C-06: người ngoài kết nối không đọc được email');
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids) values (test.id('CR_M1'), 'request', test.id('M1'), 'Giả danh người gửi email', array[test.id('C2')])$$,
+                '42501', 'C-06: không gửi email dưới tên người khác');
+reset role;
+
+-- C-05 (UC2): doanh nghiệp mời chủ sản phẩm vào bài toán của mình; bên nhận lấy theo sản phẩm
+select test.login('C2'); set role authenticated;
+select test.remember('CR_M2', gen_random_uuid());
+insert into public."ConnectionRequest" (id, problem_id, item_id, applicant_type, direction, requested_by, message)
+values (test.id('CR_M2'), test.id('PM'), test.id('PMI'), 'team', 'company_to_team', test.id('C2'), 'Doanh nghiệp mời bạn tham gia bài toán thử email');
+insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids)
+values (test.id('CR_M2'), 'request', test.id('C2'), 'Doanh nghiệp mời bạn tham gia bài toán thử email', array[test.id('M3')]);
+select test.remember('CR_M3', gen_random_uuid());
+insert into public."ConnectionRequest" (id, problem_id, item_id, applicant_type, direction, requested_by, message)
+values (test.id('CR_M3'), test.id('PM2'), test.id('PMT'), 'team', 'company_to_team', test.id('C2'), 'Doanh nghiệp mời nhóm tham gia bài toán thứ hai');
+select test.err($$insert into public."ConnectionRequest" (problem_id, item_id, applicant_type, direction, requested_by, message) values (test.id('PM'), test.id('PMT'), 'team', 'company_to_team', test.id('C2'), 'Mời nhóm đã gửi yêu cầu tới bài toán')$$,
+                '23505', 'C-05: nhóm đã có yêu cầu đang chờ với bài toán thì không mời trùng');
+select test.err($$insert into public."ConnectionRequest" (problem_id, item_id, applicant_type, direction, requested_by, message) values (test.id('PM2'), test.id('PMX'), 'team', 'company_to_team', test.id('C2'), 'Mời bằng sản phẩm chưa duyệt')$$,
+                '23514', 'C-05: chỉ mời qua sản phẩm đã duyệt');
+reset role;
+select test.login('C'); set role authenticated;
+select test.err($$insert into public."ConnectionRequest" (problem_id, item_id, applicant_type, direction, requested_by, message) values (test.id('PM2'), test.id('PMI'), 'team', 'company_to_team', test.id('C'), 'Mời bằng bài toán của người khác')$$,
+                '42501', 'C-05: chỉ doanh nghiệp đăng bài toán được mời');
+reset role;
+select test.ok((select applicant_type = 'individual' and applicant_id = test.id('M3') and team_id is null and item_id = test.id('PMI')
+                  from public."ConnectionRequest" where id = test.id('CR_M2')), 'C-05: lời mời qua sản phẩm cá nhân gửi tới chính sinh viên');
+select test.ok((select applicant_type = 'team' and team_id = test.id('TEAM_M') and applicant_id is null
+                  from public."ConnectionRequest" where id = test.id('CR_M3')), 'C-05: lời mời qua sản phẩm của nhóm gửi tới nhóm sở hữu');
+select test.ok((select title from public."Notification" where recipient_id = test.id('M3') and connection_id = test.id('CR_M2')
+                   and type = 'connection_received') = 'Lời mời kết nối từ doanh nghiệp', 'C-05: sinh viên nhận thông báo lời mời');
+
+-- UC3: đồng ý (kèm thông tin nhóm) / từ chối lời mời, kèm email phản hồi
+select test.login('M3'); set role authenticated;
+select test.err($$update public."ConnectionRequest" set team_info = 'Ghi thông tin khi chưa đồng ý' where id = test.id('CR_M2')$$,
+                '23514', 'UC3: thông tin nhóm chỉ ghi khi đồng ý lời mời');
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids) values (test.id('CR_M2'), 'accept', test.id('M3'), 'Đồng ý khi chưa phản hồi', array[test.id('C2')])$$,
+                '42501', 'UC3: chưa phản hồi thì chưa gửi được email đồng ý');
+update public."ConnectionRequest" set status = 'in_progress', team_info = 'Sinh viên M3, sản phẩm cá nhân thử email' where id = test.id('CR_M2');
+insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids)
+values (test.id('CR_M2'), 'accept', test.id('M3'), 'Em đồng ý tham gia và sẽ liên hệ doanh nghiệp trong 3 ngày', array[test.id('C2')]);
+reset role;
+select test.ok((select status = 'in_progress' and responded_by = test.id('M3') and team_info = 'Sinh viên M3, sản phẩm cá nhân thử email'
+                  from public."ConnectionRequest" where id = test.id('CR_M2')), 'UC3: đồng ý lời mời kèm thông tin nhóm');
+select test.login('C2'); set role authenticated;
+select test.ok((select count(*) from public."ConnectionMail" where connection_id = test.id('CR_M2')) = 2,
+               'C-06: doanh nghiệp đọc được email mời và email đồng ý');
+select test.err($$update public."ConnectionMail" set status = 'sent', sent_at = now() where connection_id = test.id('CR_M2')$$,
+                '42501', 'C-06: client không sửa được trạng thái gửi email');
+select test.err($$update public."ConnectionRequest" set team_info = 'Doanh nghiệp sửa thông tin nhóm' where id = test.id('CR_M2')$$,
+                '23514', 'UC3: không sửa thông tin nhóm sau khi đã đồng ý');
+reset role;
+select test.login('M2'); set role authenticated;
+select test.err($$update public."ConnectionRequest" set status = 'rejected', reason_option_id = test.reason('connection_rejection','resource_mismatch'), reason_note = 'Thành viên từ chối thay nhóm' where id = test.id('CR_M3')$$,
+                '42501', 'UC3: thành viên thường không từ chối lời mời thay nhóm');
+reset role;
+select test.login('M1'); set role authenticated;
+update public."ConnectionRequest" set status = 'rejected', reason_option_id = test.reason('connection_rejection','resource_mismatch'),
+       reason_note = 'Nhóm chưa sắp xếp được nhân lực' where id = test.id('CR_M3');
+select test.err($$insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids) values (test.id('CR_M3'), 'reject', test.id('M1'), 'Email từ chối chỉ gửi nội bộ', array[test.id('M2')])$$,
+                '23514', 'C-06: email phản hồi phải gửi tới bên còn lại');
+insert into public."ConnectionMail" (connection_id, kind, sender_id, body, recipient_ids)
+values (test.id('CR_M3'), 'reject', test.id('M1'), 'Nhóm xin phép từ chối lời mời lần này', array[test.id('C2'), test.id('M2')]);
+reset role;
+select test.ok((select kind = 'reject' and sender_id = test.id('M1') and status = 'pending'
+                  from public."ConnectionMail" where connection_id = test.id('CR_M3')), 'UC3: trưởng nhóm từ chối kèm email');
+
+-- UC1: tải proposal lỗi -> người gửi gỡ hẳn yêu cầu vừa tạo (giống S-04)
+select test.login('M2'); set role authenticated;
+select test.err($$select public.discard_connection_request(test.id('CR_M1'))$$, '42501', 'UC1: chỉ người gửi gỡ được yêu cầu vừa tạo');
+reset role;
+select test.login('C2'); set role authenticated;
+select test.err($$select public.discard_connection_request(test.id('CR_M2'))$$, '23514', 'UC1: không gỡ được yêu cầu đã được phản hồi');
+reset role;
+select test.logout();
+update public."ConnectionRequest" set created_at = now() - interval '1 hour' where id = test.id('CR_M1');
+select test.login('M1'); set role authenticated;
+select test.err($$select public.discard_connection_request(test.id('CR_M1'))$$, '23514', 'UC1: chỉ gỡ được yêu cầu vừa tạo (15 phút)');
+reset role;
+select test.logout();
+update public."ConnectionRequest" set created_at = now() where id = test.id('CR_M1');
+select test.login('M1'); set role authenticated;
+select public.discard_connection_request(test.id('CR_M1'));
+reset role;
+select test.ok(not exists (select 1 from public."ConnectionRequest" where id = test.id('CR_M1'))
+               and not exists (select 1 from public."ConnectionMail" where connection_id = test.id('CR_M1'))
+               and not exists (select 1 from public."Notification" where link_path like '%' || test.id('CR_M1') || '%'),
+               'UC1: gỡ yêu cầu vừa tạo xóa luôn email và thông báo của bên nhận');
