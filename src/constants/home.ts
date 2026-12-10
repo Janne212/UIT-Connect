@@ -327,7 +327,9 @@ export const ACHIEVEMENTS = [
 /**
  * U-28: 6 khoa của trường, logo và website chính thức (đối chiếu ngày 08/12/2026: ce.uit.edu.vn chuyển sang
  * fce.uit.edu.vn, fit.uit.edu.vn chuyển sang ise.uit.edu.vn). Logo tải từ website của từng khoa, lưu ở
- * public/images/faculties/. Logo màu trắng (darkLogo) đặt trên nền xanh đậm. Tổng số sản phẩm = 340 (ô "340+").
+ * public/images/faculties/. Tổng số sản phẩm = 340 (ô "340+").
+ * U-53: chỉ giữ logo của khoa, mọi logo trên nền trắng như nhau: NC, ISE bỏ phần logo trường dính kèm (NC: logo trường
+ * bên trái; ISE: chữ "20" kỷ niệm có logo trường), IS đổi logo trắng sang xanh đậm (trước đặt riêng trên nền xanh).
  * U-41: productCount chỉ dùng ở chế độ BACKEND; chế độ dữ liệu mẫu đếm sản phẩm đã duyệt theo khoa.
  */
 export const FACULTIES: {
@@ -337,7 +339,6 @@ export const FACULTIES: {
   productCount: number
   logo: string
   website: string
-  darkLogo?: boolean
 }[] = [
   {
     code: 'CS',
@@ -362,7 +363,6 @@ export const FACULTIES: {
     productCount: 56,
     logo: '/images/faculties/is.png',
     website: 'https://httt.uit.edu.vn',
-    darkLogo: true,
   },
   {
     code: 'NC',
