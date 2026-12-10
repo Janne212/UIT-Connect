@@ -105,6 +105,7 @@ export default function ConnectionDetailModal({
     const conn = read().connections.find((x) => x.id === connectionId)
     setTab(initialTab ?? (conn?.status === 'in_progress' ? 'progress' : 'desc'))
     setDialog(null)
+    setCancelDraft(null)
     setCancelFiles([])
   }, [connectionId, initialTab])
 
@@ -132,7 +133,15 @@ export default function ConnectionDetailModal({
     menu.push({ key: 'withdraw', label: 'Rút yêu cầu', danger: true, onSelect: () => setDialog('withdraw') })
   }
   if (c.status === 'in_progress' && canAct) {
-    menu.push({ key: 'cancel', label: 'Hủy kết nối', danger: true, onSelect: () => setDialog('cancel') })
+    menu.push({
+      key: 'cancel',
+      label: 'Hủy kết nối',
+      danger: true,
+      onSelect: () => {
+        setCancelDraft(null)
+        setDialog('cancel')
+      },
+    })
   }
 
   /* ---------- Nút dưới cùng ---------- */
@@ -426,7 +435,16 @@ export default function ConnectionDetailModal({
                 )
               }
               onRejectProposal={() => setDialog('reject-proposal')}
-              onReport={() => perform('progress', () => reportProgress(c.id, session))}
+              // U-45: trước báo tiến độ xong không báo gì, lỗi cũng không báo
+              onReport={() =>
+                perform(
+                  'progress',
+                  () => reportProgress(c.id, session),
+                  c.progress >= 100
+                    ? 'Đã hoàn tất giai đoạn Thực hiện. Doanh nghiệp sẽ nghiệm thu và đánh giá.'
+                    : `Đã báo cáo đạt ${Math.min(100, c.progress + 25)}% tiến độ.`,
+                )
+              }
               onComplete={() => setDialog('complete')}
               busy={busy === 'approve' || busy === 'progress'}
             />
@@ -469,6 +487,8 @@ export default function ConnectionDetailModal({
         notePlaceholder="Nêu cụ thể để nhóm sinh viên và nhà trường rút kinh nghiệm…"
         requiredMessage="Phải nhập lý do và đính kèm biên bản thì mới hủy được kết nối"
         confirmLabel="Xác nhận hủy kết nối"
+        // U-45: quay lại từ bước xác nhận thì giữ lý do, ghi chú đã nhập (trước bị xóa trắng)
+        initial={cancelDraft}
         extraValid={cancelFiles.length > 0}
         extra={
           <FormField label="Đính kèm biên bản/thỏa thuận dừng hợp tác" required>
@@ -503,9 +523,12 @@ export default function ConnectionDetailModal({
             'Đã hủy kết nối.',
             'info',
           )
-          // lỗi: quay lại popup hủy kết nối (giữ biên bản đã chọn)
+          // lỗi thì quay lại form lý do (giữ nội dung đã nhập) để thử lại
           setDialog(ok ? null : 'cancel')
-          if (ok) setCancelFiles([])
+          if (ok) {
+            setCancelDraft(null)
+            setCancelFiles([])
+          }
         }}
       />
 
@@ -514,13 +537,14 @@ export default function ConnectionDetailModal({
         open={dialog === 'withdraw'}
         onClose={() => setDialog(null)}
         title="Rút yêu cầu kết nối"
-        message="Yêu cầu sẽ bị xoá và bên nhận không thể phản hồi nữa. Bạn có chắc không?"
+        message="Yêu cầu sẽ bị xóa và bên nhận không thể phản hồi nữa. Bạn có chắc không?"
         confirmLabel="Rút yêu cầu"
         loading={busy === 'withdraw'}
         onConfirm={async () => {
           const ok = await perform('withdraw', () => withdrawConnection(c.id, session), 'Đã rút yêu cầu kết nối.', 'info')
+          if (!ok) return
           setDialog(null)
-          if (ok) onClose()
+          onClose()
         }}
       />
 

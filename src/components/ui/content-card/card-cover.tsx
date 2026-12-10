@@ -37,13 +37,18 @@ export default function CardCover({
   variant = 'card',
   className = '',
 }: CardCoverProps) {
-  const image = src || defaultBanner(field, seed)
+  const banner = defaultBanner(field, seed)
   return (
-    <div className={`relative overflow-hidden bg-brand-softer ${heights[variant]} ${className}`}>
-      {/* U-35: ảnh hiện dần khi tải xong */}
+    // U-39: ảnh đang tải thì khung hiện vệt sáng chạy qua (khung chờ), tải xong thì thôi
+    <div
+      className={`relative overflow-hidden bg-brand-softer has-[>img:not([data-loaded])]:skeleton ${heights[variant]} ${className}`}
+    >
+      {/* U-35: ảnh hiện dần khi tải xong. U-39: ảnh bìa lỗi thì dùng ảnh mặc định, vẫn lỗi thì hiện "Ảnh bìa" */}
       <FadeImage
-        src={image}
+        src={src || banner}
+        fallbackSrc={src ? banner : undefined}
         alt={src ? alt : ''}
+        label={alt || 'Ảnh bìa'}
         loading="lazy"
         className={`h-full w-full object-cover ${muted ? 'opacity-70 grayscale' : ''}`}
       />

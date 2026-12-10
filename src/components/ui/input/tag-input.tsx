@@ -37,7 +37,8 @@ export default function TagInput({
 }: TagInputProps) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
-  const [active, setActive] = useState(0)
+  // U-45: -1 = chưa chọn gợi ý nào bằng phím mũi tên / chuột, Enter thêm đúng chữ đã gõ
+  const [active, setActive] = useState(-1)
   const boxRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const panelRef = useRef<HTMLUListElement>(null)
@@ -56,7 +57,7 @@ export default function TagInput({
     if (!tag || value.includes(tag) || full) return
     onChange([...value, tag])
     setText('')
-    setActive(0)
+    setActive(-1)
   }
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
@@ -69,7 +70,11 @@ export default function TagInput({
       setActive((i) => Math.max(0, i - 1))
     } else if (e.key === 'Enter' || e.key === ',') {
       e.preventDefault()
-      add(open && filtered[active] && (text === '' || e.key === 'Enter') ? filtered[active] : text)
+      // U-45: trước đây Enter luôn lấy gợi ý đầu tiên, gõ "AI" thành "AI ứng dụng". Giờ chỉ lấy gợi ý
+      // khi đã chọn bằng mũi tên / chuột; chữ gõ trùng một gợi ý (khác hoa thường, dấu) thì dùng tên gợi ý.
+      const picked = e.key === 'Enter' && open ? filtered[active] : undefined
+      const exact = suggestions.find((s) => normalize(s) === normalize(text.trim()))
+      add(picked ?? exact ?? text)
     } else if (e.key === 'Backspace' && !text && value.length) {
       onChange(value.slice(0, -1))
     }
@@ -87,7 +92,7 @@ export default function TagInput({
             key={t}
             variant="active"
             onRemove={() => onChange(value.filter((x) => x !== t))}
-            removeLabel={`Xoá ${t}`}
+            removeLabel={`Xóa ${t}`}
           >
             {t}
           </Tag>
@@ -99,7 +104,7 @@ export default function TagInput({
           disabled={full}
           onChange={(e) => {
             setText(e.target.value)
-            setActive(0)
+            setActive(-1)
             if (suggestions.length) setOpen(true)
           }}
           onFocus={() => suggestions.length && setOpen(true)}

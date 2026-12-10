@@ -67,6 +67,8 @@
   --color-on-accent: #0b1b4d; /* chữ trên nút cam */
   --color-overlay: #0b1b4d; /* lớp phủ sau popup, menu trượt: bg-overlay/30 */
   --color-page: #f4f7ff; /* nền trang */
+  --color-skeleton: #e6ecf5; /* U-39: khối khung chờ (skeleton) khi đang tải */
+  --color-skeleton-shine: #f8fafd; /* U-39: vệt sáng chạy qua khung chờ */
 
   /* ---- Trạng thái ---- */
   --color-danger: #b91c1c; /* chữ lỗi, dấu *, khung nhắc nhở */
@@ -151,6 +153,17 @@
   --animate-sun-glow: sun-glow 7s ease-in-out infinite alternate;
   --animate-sun-rays: sun-rays 150s linear infinite;
   --animate-logo-shine: logo-shine 900ms ease-out; /* vệt sáng quét qua logo khoa khi rê chuột (U-28) */
+  --animate-shimmer: shimmer 1.8s ease-in-out infinite; /* U-39: vệt sáng chạy ngang trên khung chờ */
+  --animate-float: float 7s ease-in-out infinite; /* U-43: ảnh giới thiệu ở trang chủ bồng bềnh lên xuống nhẹ */
+
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
 
   @keyframes logo-shine {
     0% {
@@ -317,6 +330,15 @@
       transform: none;
     }
   }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
   @keyframes dot-wave {
     0%,
     70%,
@@ -470,6 +492,26 @@
 }
 
 /* Hiệu ứng bóng đổ nhẹ khi rê chuột qua một khối (thẻ trên trang chủ, danh sách...) */
+/*
+ * U-39: khung chờ (Skeleton, src/components/ui/skeleton): khối màu nhạt giữ đúng chỗ nội dung sắp hiện, vệt sáng chạy
+ * ngang lặp lại (sáng -> mờ). Màu theo token nên giao diện tối tự đổi; người dùng bật "giảm chuyển động" thì đứng yên.
+ */
+@utility skeleton {
+  background-color: var(--color-skeleton);
+  background-image: linear-gradient(
+    100deg,
+    transparent 35%,
+    var(--color-skeleton-shine) 50%,
+    transparent 65%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: var(--animate-shimmer);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 @utility card-hover {
   /* U-35: dài hơn, đường cong êm (trước 200 ms ease) */
   transition:
@@ -584,6 +626,8 @@ html[data-theme='dark'] {
   --color-surface-2: #1b2648;
   --color-white: #141e3c;
   --color-page: #060a17;
+  --color-skeleton: #1f2b52;
+  --color-skeleton-shine: #2e3d6b;
 
   --color-on-brand: #ffffff;
   --color-on-accent: #0b1b4d;

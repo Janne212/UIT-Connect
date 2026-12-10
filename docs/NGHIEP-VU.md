@@ -87,7 +87,8 @@ Khách không ghi được gì: không cấp INSERT / UPDATE / DELETE và không
 
 | Route | Khách | SV | DN | GV |
 |---|:-:|:-:|:-:|:-:|
-| `/`, `/problems`, `/products` và trang chi tiết | ✓ | ✓ | ✓ | ✓ |
+| `/`, `/problems`, `/products` | ✓ | ✓ | ✓ | ✓ |
+| `/problems/[id]`, `/products/[id]` (U-42) | → login (bấm thẻ: popup mời đăng nhập) | ✓ | ✓ | ✓ |
 | `/profiles/*/[id]`, `/groups/[id]`, `/guides/*`, `/privacy`, `/terms` | ✓ | ✓ | ✓ | ✓ |
 | `/login`, `/register/*`, `/forgot-password` | ✓ | → trang chính | → trang chính | → trang chính |
 | `/profiles/student`, `/groups`, `/groups/join`, `/forms/product`, `/manage/student-posts`, `/settings/student` | → login | ✓ | → `/products` | → `/review` |
@@ -96,7 +97,7 @@ Khách không ghi được gì: không cấp INSERT / UPDATE / DELETE và không
 | `/review` | → login | → `/problems` | → `/products` | ✓ |
 | `/notifications` | → login | ✓ | ✓ | ✓ |
 
-Chưa đăng nhập bị chuyển tới `/login?next=…`; admin đi theo cột GV.
+Chưa đăng nhập bị chuyển tới `/login?next=…`; admin đi theo cột GV. Chi tiết bài toán / sản phẩm chỉ chặn khách ở giao diện (`childrenOnly` trong `PROTECTED_ROUTES`, U-42): database vẫn cho khách đọc bài đã duyệt (`post_read`, ma trận 12.4), lý do ở `docs/TRANG-THAI.md` mục 22.
 
 ## 13. Vòng đời trạng thái
 

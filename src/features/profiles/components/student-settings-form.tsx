@@ -14,6 +14,7 @@ import PageSectionHeader from '@/components/ui/pagehero/section'
 import ProfileSidebarCard, { SidebarAchievement } from '@/components/ui/card/profile-sidebar'
 import { useToast } from '@/components/ui/toast/toast'
 import { getStudentSync, updateStudent } from '@/api/users'
+import type { ApiError } from '@/api/errors'
 import { useAction, useDbVersion } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, isPhone, type Errors } from '@/lib/validate'
@@ -37,6 +38,9 @@ export default function StudentSettingsForm() {
     description: '',
   })
   const [errors, setErrors] = useState<Errors<Field>>({})
+  // U-45: chữ của ô Giới thiệu giữ nguyên như người dùng gõ (trước: mỗi phím gõ tách đoạn rồi cắt khoảng trắng ở cuối,
+  // nên không gõ được dấu cách / xuống dòng: "Tôi là" thành "Tôilà"). Tách đoạn khi lưu.
+  const [bioText, setBioText] = useState<string | null>(null)
   const save = useAction(updateStudent)
 
   // Nạp dữ liệu hiện tại (kể cả sau khi dữ liệu localStorage được nạp)
@@ -46,7 +50,14 @@ export default function StudentSettingsForm() {
   }, [session.userId, version])
 
   if (!form) return null
-  const set = <K extends keyof Student>(k: K, v: Student[K]) => setForm((f) => (f ? { ...f, [k]: v } : f))
+  const set = <K extends keyof Student>(k: K, v: Student[K]) => {
+    save.setError(null)
+    setForm((f) => (f ? { ...f, [k]: v } : f))
+  }
+  // U-45: lỗi từ server (trước: lưu lỗi thì không báo gì). Lỗi của ô có trên form thì hiện dưới ô đó
+  const apiError = save.error as ApiError | null
+  const err = (f: Field) => errors[f] ?? (apiError?.field === f ? apiError.message : undefined)
+  const apiFieldShown = !!apiError?.field && (['name', 'email', 'phone'] as string[]).includes(apiError.field)
 
   // Thêm vào danh sách (chưa lưu hồ sơ). Enter trong các ô này chỉ thêm, không gửi form.
   const addAchievement = () => {
@@ -77,7 +88,11 @@ export default function StudentSettingsForm() {
     if (hasErrors(next)) return
     const achievements = newAch.title.trim() ? [...form.achievements, newAch] : form.achievements
     const experiences = newExp.title.trim() ? [...form.experiences, newExp] : form.experiences
-    const res = await save.run(session.userId, { ...form, achievements, experiences })
+    const bio = (bioText ?? form.bio.join('\n\n'))
+      .split(/\n{2,}/)
+      .map((p) => p.trim())
+      .filter(Boolean)
+    const res = await save.run(session.userId, { ...form, bio, achievements, experiences })
     if (res) {
       toast.show('Đã lưu thông tin hồ sơ.')
       router.push(`/profiles/student/${session.userId}`)
@@ -105,7 +120,7 @@ export default function StudentSettingsForm() {
                       <SidebarAchievement {...a} />
                       <button
                         type="button"
-                        aria-label={`Xoá ${a.title}`}
+                        aria-label={`Xóa ${a.title}`}
                         onClick={() =>
                           set(
                             'achievements',
@@ -157,6 +172,11 @@ export default function StudentSettingsForm() {
             title="Thông tin sinh viên"
             footer={
               <>
+                {apiError && (
+                  <p role="alert" className="mr-auto self-center text-caption text-danger">
+                    {apiFieldShown ? 'Vui lòng kiểm tra lại các ô báo lỗi.' : apiError.message}
+                  </p>
+                )}
                 <Button variant="secondary" onClick={() => router.back()}>
                   Hủy
                 </Button>
@@ -166,13 +186,13 @@ export default function StudentSettingsForm() {
               </>
             }
           >
-            <FormField label="Họ và tên" htmlFor="name" error={errors.name}>
+            <FormField label="Họ và tên" htmlFor="name" error={err('name')}>
               <TextInput
                 id="name"
                 inputSize="sm"
                 value={form.name}
                 onChange={(e) => set('name', e.target.value)}
-                invalid={!!errors.name}
+                invalid={!!err('name')}
               />
             </FormField>
             <FormField label="Mô tả ngắn" htmlFor="headline">
@@ -184,24 +204,24 @@ export default function StudentSettingsForm() {
               />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">
-              <FormField label="Email" htmlFor="email" error={errors.email}>
+              <FormField label="Email" htmlFor="email" error={err('email')}>
                 <TextInput
                   id="email"
                   inputSize="sm"
                   type="email"
                   value={form.email}
                   onChange={(e) => set('email', e.target.value)}
-                  invalid={!!errors.email}
+                  invalid={!!err('email')}
                   placeholder="email@gmail.com"
                 />
               </FormField>
-              <FormField label="Số điện thoại" htmlFor="phone" error={errors.phone}>
+              <FormField label="Số điện thoại" htmlFor="phone" error={err('phone')}>
                 <TextInput
                   id="phone"
                   inputSize="sm"
                   value={form.phone}
                   onChange={(e) => set('phone', e.target.value)}
-                  invalid={!!errors.phone}
+                  invalid={!!err('phone')}
                   placeholder="+84"
                 />
               </FormField>
@@ -228,16 +248,11 @@ export default function StudentSettingsForm() {
               <Textarea
                 id="bio"
                 rows={6}
-                value={form.bio.join('\n\n')}
-                onChange={(e) =>
-                  set(
-                    'bio',
-                    e.target.value
-                      .split(/\n{2,}/)
-                      .map((p) => p.trim())
-                      .filter(Boolean),
-                  )
-                }
+                value={bioText ?? form.bio.join('\n\n')}
+                onChange={(e) => {
+                  save.setError(null)
+                  setBioText(e.target.value)
+                }}
                 placeholder="Tóm tắt định hướng nghiên cứu và phát triển ứng dụng của bạn."
               />
             </FormField>
@@ -276,7 +291,7 @@ export default function StudentSettingsForm() {
                   </div>
                   <button
                     type="button"
-                    aria-label={`Xoá ${x.title}`}
+                    aria-label={`Xóa ${x.title}`}
                     onClick={() =>
                       set(
                         'experiences',

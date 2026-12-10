@@ -128,12 +128,24 @@ export function can(role: Role | null | undefined, permission: Permission): bool
 /** Chỉ dành cho khách: đã đăng nhập thì chuyển về trang chủ của vai trò */
 export const GUEST_ONLY_ROUTES = ['/login', '/register', '/forgot-password']
 
+/** `exact`: chỉ đúng đường dẫn đó; `childrenOnly`: chỉ các trang con (`/problems/<id>`), không gồm chính `/problems` */
+interface RouteRule {
+  prefix: string
+  roles: Role[]
+  exact?: boolean
+  childrenOnly?: boolean
+}
+
 /**
  * Route cần đăng nhập và vai trò được vào.
  * Thứ tự quan trọng: route cụ thể đặt trước route chung.
- * Route không có ở đây = công khai (trang chủ, danh sách, chi tiết, hồ sơ công khai, hướng dẫn...).
+ * Route không có ở đây = công khai (trang chủ, danh sách bài, hồ sơ công khai, hướng dẫn...).
  */
-export const PROTECTED_ROUTES: { prefix: string; roles: Role[]; exact?: boolean }[] = [
+export const PROTECTED_ROUTES: RouteRule[] = [
+  // U-42: khách phải đăng nhập mới xem được chi tiết bài toán / sản phẩm (danh sách vẫn công khai). Chỉ chặn ở giao
+  // diện: database vẫn cho khách đọc bài đã duyệt (docs/TRANG-THAI.md mục 22)
+  { prefix: '/problems', roles: ['student', 'company', 'lecturer'], childrenOnly: true },
+  { prefix: '/products', roles: ['student', 'company', 'lecturer'], childrenOnly: true },
   { prefix: '/profiles/student', roles: ['student'], exact: true },
   { prefix: '/profiles/company', roles: ['company'], exact: true },
   { prefix: '/groups', roles: ['student'], exact: true },
@@ -151,6 +163,19 @@ export const PROTECTED_ROUTES: { prefix: string; roles: Role[]; exact?: boolean 
 
 export function findRouteRule(pathname: string) {
   return PROTECTED_ROUTES.find((r) =>
-    r.exact ? pathname === r.prefix : pathname === r.prefix || pathname.startsWith(r.prefix + '/'),
+    r.childrenOnly
+      ? pathname.startsWith(r.prefix + '/')
+      : r.exact
+        ? pathname === r.prefix
+        : pathname === r.prefix || pathname.startsWith(r.prefix + '/'),
   )
+}
+
+/**
+ * U-42: đường dẫn tới trang chi tiết bài toán / sản phẩm (khách bấm thì hiện popup mời đăng nhập; trang đăng nhập,
+ * đăng ký báo "để xem chi tiết bài đăng"). Nhận cả đường dẫn có `?…`, `#…`.
+ */
+export function isPostDetailPath(path: string | null | undefined): boolean {
+  const pathname = (path ?? '').split(/[?#]/)[0]
+  return /^\/(problems|products)\/[^/]+\/?$/.test(pathname)
 }

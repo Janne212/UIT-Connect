@@ -355,3 +355,70 @@ export interface AppNotification {
   read: boolean
   href?: string
 }
+
+/* ------------------------------------------------------------------ */
+/* Trang chủ (U-41)                                                    */
+/* ------------------------------------------------------------------ */
+
+/** Lượng dữ liệu của nền tảng: many = đã chạy lâu; few = dưới 10 bài đã duyệt; empty = chưa có bài nào */
+export type HomeScale = 'many' | 'few' | 'empty'
+
+/** Doanh nghiệp đã hợp tác (có kết nối đang thực hiện / đã hoàn thành) */
+export interface HomePartner {
+  name: string
+  initials: string
+  /** Năm bắt đầu đồng hành */
+  since: string
+  logoUrl?: string
+  /** Lĩnh vực hợp tác chính (chọn ảnh minh họa) */
+  field: string
+  /** Số kết nối đang thực hiện + đã hoàn thành */
+  connections: number
+  completed: number
+  /** Kết quả tiêu biểu với UIT */
+  highlight: string
+}
+
+/** Dự án hợp tác đã hoàn thành (kết nối hoàn thành được chấm 5 sao) */
+export interface HomeShowcase {
+  company: string
+  companyInitials: string
+  /** Thời gian thực hiện, ví dụ "10 tuần" */
+  duration: string
+  title: string
+  description: string
+  coverUrl?: string
+}
+
+export interface HomeTestimonial {
+  quote: string
+  name: string
+  role: string
+  initials: string
+}
+
+export interface HomeAchievement {
+  title: string
+  description: string
+  meta: string
+}
+
+export interface HomeData {
+  scale: HomeScale
+  stats: {
+    /** Bài toán đã duyệt còn mở (chưa hết hạn, chưa có kết nối) */
+    problems: number
+    /** Sản phẩm đã duyệt */
+    products: number
+    /** Kết nối đang thực hiện + đã hoàn thành */
+    connections: number
+    /** Số khoa (của mục "Năng lực theo từng khoa") đã có sản phẩm */
+    faculties: number
+  }
+  partners: HomePartner[]
+  showcase: HomeShowcase[]
+  testimonials: HomeTestimonial[]
+  achievements: HomeAchievement[]
+  /** Số sản phẩm đã duyệt theo mã khoa của mục "Năng lực theo từng khoa" */
+  facultyProducts: Record<string, number>
+}

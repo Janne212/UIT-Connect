@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import Icon from '../icon/icon'
 import { dropdownMotion, dropdownPanelClass, useFloating } from '../menu/use-floating'
 import { usePresence } from '@/hooks/use-presence'
+import { todayVN } from '@/lib/time'
 import { inputBaseClass, inputSizeClass, inputStateClass, type InputSize } from './text'
 
 export interface DateInputProps {
@@ -29,6 +30,8 @@ const parseISO = (s?: string) => {
   const m = s?.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   return m ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])) : null
 }
+// U-45: "hôm nay" theo giờ Việt Nam (quy tắc 10), không theo múi giờ của máy
+const todayDate = () => parseISO(todayVN())!
 
 /**
  * Ô chọn ngày dùng chung. Thay cho lịch mặc định của trình duyệt để cùng kiểu khung,
@@ -51,7 +54,7 @@ export default function DateInput({
   // U-35: giữ khung thêm một lúc khi đóng để chạy hiệu ứng đóng
   const panel = usePresence(open, 160)
   const [view, setView] = useState(() => {
-    const base = selected ?? new Date()
+    const base = selected ?? todayDate()
     return new Date(base.getFullYear(), base.getMonth(), 1)
   })
   const triggerRef = useRef<HTMLButtonElement>(null)
@@ -59,7 +62,7 @@ export default function DateInput({
   const close = useCallback(() => setOpen(false), [])
   const style = useFloating(open, triggerRef, panelRef, 'bottom-start', close, 380)
 
-  const todayISO = toISO(new Date())
+  const todayISO = todayVN()
 
   // 6 hàng x 7 ngày, tuần bắt đầu từ thứ Hai
   const days = useMemo(() => {
@@ -75,7 +78,7 @@ export default function DateInput({
   }
 
   const openPanel = () => {
-    const base = selected ?? new Date()
+    const base = selected ?? todayDate()
     setView(new Date(base.getFullYear(), base.getMonth(), 1))
     setOpen(true)
   }
@@ -190,8 +193,8 @@ export default function DateInput({
               </button>
               <button
                 type="button"
-                onClick={() => pick(new Date())}
-                disabled={!!minDate && new Date() < minDate}
+                onClick={() => pick(todayDate())}
+                disabled={!!min && todayISO < min}
                 className="rounded-[6px] px-2 py-1 text-caption font-semibold text-brand hover:bg-brand-softer disabled:opacity-40"
               >
                 Hôm nay

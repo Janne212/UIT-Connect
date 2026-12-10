@@ -121,7 +121,8 @@ export default function ProductListView() {
         // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện như "Không tìm thấy"
         <LoadError onRetry={reload} retrying={loading} />
       ) : loading && !data ? (
-        <CardGridSkeleton count={layout === 'list' ? 4 : 6} />
+        // U-39: khung chờ đúng dạng đang chọn (thẻ / danh sách)
+        <CardGridSkeleton count={layout === 'list' ? 4 : 6} layout={layout} />
       ) : total === 0 ? (
         <EmptyState
           variant="card"

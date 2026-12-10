@@ -1,0 +1,6 @@
+import DetailSkeleton from '@/features/marketplace/components/detail-skeleton'
+
+/** U-39: bấm sang trang là hiện ngay khung chờ (cùng khung với lúc trang tự tải dữ liệu), không phải chờ server */
+export default function Loading() {
+  return <DetailSkeleton />
+}

@@ -341,6 +341,28 @@ const icons = {
       <path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21" />
     </>
   ),
+  // U-39: ảnh không tải được; mất kết nối mạng
+  'image-off': (
+    <>
+      <path d="m2 2 20 20" />
+      <path d="M10.41 10.41a2 2 0 1 1-2.83-2.83" />
+      <path d="m13.5 13.5-7.5 7.5" />
+      <path d="m18 12 3 3" />
+      <path d="M3.59 3.59A2 2 0 0 0 3 5v14a2 2 0 0 0 2 2h14c.55 0 1.05-.22 1.41-.59" />
+      <path d="M21 15V5a2 2 0 0 0-2-2H9" />
+    </>
+  ),
+  'wifi-off': (
+    <>
+      <path d="M12 20h.01" />
+      <path d="M8.5 16.43a5 5 0 0 1 7 0" />
+      <path d="M5 12.86a10 10 0 0 1 5.17-2.69" />
+      <path d="M19 12.86a10 10 0 0 0-2-1.52" />
+      <path d="M2 8.82a15 15 0 0 1 4.18-2.64" />
+      <path d="M22 8.82a15 15 0 0 0-11.29-3.76" />
+      <path d="m2 2 20 20" />
+    </>
+  ),
 } satisfies Record<string, ReactNode>
 
 export type IconName = keyof typeof icons

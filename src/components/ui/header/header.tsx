@@ -2,11 +2,12 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../icon/icon'
 import TabBar, { type TabItem } from '../tabbar/tabbar'
 import { usePresence } from '@/hooks/use-presence'
+import { useEscapeLayer, useFocusTrap, useScrollLock } from '@/hooks/use-layer'
 
 export interface HeaderProps {
   /** Ảnh logo (đường dẫn). Không có thì hiện chữ brandText */
@@ -35,8 +36,10 @@ export interface HeaderProps {
 
 /**
  * Header - thanh đầu trang (guest / header_sv / header_dn / header_gv).
- * - Máy tính: logo | thanh điều hướng ở giữa | tài khoản.
- * - Điện thoại: nút ☰ + logo | tài khoản. Bấm ☰ mở menu trượt bên trái.
+ * - Máy tính (từ 1024 px): logo | thanh điều hướng ở giữa | tài khoản.
+ * - Điện thoại, máy tính bảng: nút ☰ + logo | tài khoản. Bấm ☰ mở menu trượt bên trái.
+ *   U-45: trước chuyển ở 768 px (md), từ 768 đến khoảng 950 px thanh điều hướng đè lên logo (khách: nút Đăng ký còn
+ *   tràn ra ngoài màn hình) vì thanh điều hướng cần khoảng 500 px.
  * Nội dung menu theo vai trò lấy từ src/constants/roles.ts (xem components/shared/site-header).
  */
 export default function Header({
@@ -56,16 +59,19 @@ export default function Header({
   const drawer = usePresence(open, 240)
   const pathname = usePathname()
 
+  const drawerRef = useRef<HTMLElement>(null)
+
   useEffect(() => setOpen(false), [pathname])
+  // U-45: dùng chung bộ Esc / khóa cuộn với popup (đóng menu không trả cuộn sai khi đang có popup khác); Tab đi vòng trong menu
+  useEscapeLayer(open, () => setOpen(false))
+  useScrollLock(open)
+  useFocusTrap(open, drawerRef)
   useEffect(() => {
     if (!open) return
-    const prev = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
-    document.addEventListener('keydown', onKey)
+    const prev = document.activeElement as HTMLElement | null
+    drawerRef.current?.focus()
     return () => {
-      document.body.style.overflow = prev
-      document.removeEventListener('keydown', onKey)
+      if (prev?.isConnected) prev.focus()
     }
   }, [open])
 
@@ -84,7 +90,7 @@ export default function Header({
 
   return (
     <header
-      className={`page-container flex h-[var(--header-h)] items-center justify-between gap-4 md:grid md:grid-cols-[1fr_auto_1fr] ${className}`}
+      className={`page-container flex h-[var(--header-h)] items-center justify-between gap-4 lg:grid lg:grid-cols-[1fr_auto_1fr] ${className}`}
     >
       <div className="flex items-center gap-2">
         {navItems.length > 0 && (
@@ -93,7 +99,7 @@ export default function Header({
             onClick={() => setOpen(true)}
             aria-label="Mở menu"
             aria-expanded={open}
-            className="-ml-2 inline-flex size-9 items-center justify-center rounded-lg text-ink hover:bg-white/70 md:hidden"
+            className="-ml-2 inline-flex size-9 items-center justify-center rounded-lg text-ink hover:bg-white/70 lg:hidden"
           >
             <Icon name="menu" size={20} />
           </button>
@@ -104,27 +110,30 @@ export default function Header({
       </div>
 
       {navItems.length > 0 ? (
-        <nav aria-label="Điều hướng chính" className="hidden md:block">
+        <nav aria-label="Điều hướng chính" className="hidden lg:block">
           <TabBar items={navItems} activeKey={activeKey} className="w-max shadow-card" />
         </nav>
       ) : (
-        <span className="hidden md:block" />
+        <span className="hidden lg:block" />
       )}
 
-      <div className="flex items-center justify-end gap-2.5 md:col-start-3">{rightSlot}</div>
+      <div className="flex items-center justify-end gap-2.5 lg:col-start-3">{rightSlot}</div>
 
       {/* Menu trượt cho điện thoại (vẽ ở <body> để không bị header giới hạn). U-35: đóng cũng trượt ra */}
       {drawer.mounted &&
         createPortal(
-          <div className={`fixed inset-0 z-50 md:hidden ${drawer.closing ? 'pointer-events-none' : ''}`}>
+          <div className={`fixed inset-0 z-50 lg:hidden ${drawer.closing ? 'pointer-events-none' : ''}`}>
             <div
               aria-hidden="true"
               className={`absolute inset-0 bg-overlay/30 ${drawer.closing ? 'animate-fade-out' : 'animate-fade-in'}`}
               onClick={() => setOpen(false)}
             />
             <nav
+              ref={drawerRef}
+              data-layer={open ? '' : undefined}
+              tabIndex={-1}
               aria-label="Điều hướng chính"
-              className={`absolute inset-y-0 left-0 flex w-[78%] max-w-[300px] flex-col bg-white shadow-modal ${
+              className={`absolute inset-y-0 left-0 outline-none flex w-[78%] max-w-[300px] flex-col bg-white shadow-modal ${
                 drawer.closing ? 'animate-drawer-out' : 'animate-drawer-in'
               }`}
             >

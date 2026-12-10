@@ -10,6 +10,8 @@ import NotificationListItem from '@/components/ui/list-item/notification'
 import ListPanel, { NotificationGroupLabel } from '@/components/ui/list-panel/notification'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
+import ListRowsSkeleton from '@/components/ui/skeleton/list-rows'
+import { useToast } from '@/components/ui/toast/toast'
 import { listNotifications, markAllNotificationsRead, markNotificationRead } from '@/api/notifications'
 import { useApi } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
@@ -46,20 +48,38 @@ export default function NotificationsView() {
   )
   const unread = (data ?? []).filter((n) => !n.read).length
   const paged = paginate(items, page, PER_PAGE)
+  const toast = useToast()
+  const [markingAll, setMarkingAll] = useState(false)
+  // D-15: trước không bắt lỗi (lỗi văng ra, không báo gì)
+  const markAll = async () => {
+    setMarkingAll(true)
+    try {
+      await markAllNotificationsRead(session.userId)
+    } catch (e) {
+      toast.show(e instanceof Error ? e.message : 'Chưa đánh dấu được, vui lòng thử lại', 'danger')
+    } finally {
+      setMarkingAll(false)
+    }
+  }
+  // U-45: đánh dấu đã đọc lỗi thì vẫn mở trang liên quan (trước: lỗi văng ra và không chuyển trang)
+  const open = async (id: string, href?: string) => {
+    try {
+      await markNotificationRead(id)
+    } catch {
+      // không chặn việc mở thông báo; lần sau vào trang Thông báo vẫn thấy chưa đọc
+    }
+    if (href) router.push(href)
+  }
 
   return (
     <PageContainer width="narrow" className="flex flex-col gap-6">
       <PageSectionHeader
         title="Thông báo"
         action={
-          <Button
-            variant="outline"
-            size="sm"
-            className="max-sm:hidden"
-            disabled={!unread}
-            onClick={() => markAllNotificationsRead(session.userId)}
-          >
-            Đánh dấu đã đọc tất cả
+          // U-45: trước ẩn trên điện thoại (không có cách nào đánh dấu đọc tất cả); điện thoại dùng nhãn ngắn
+          <Button variant="outline" size="sm" disabled={!unread || markingAll} onClick={markAll}>
+            <span className="max-sm:hidden">Đánh dấu đã đọc tất cả</span>
+            <span className="sm:hidden">Đọc tất cả</span>
           </Button>
         }
       />
@@ -93,7 +113,8 @@ export default function NotificationsView() {
           // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện "Không có thông báo"
           <LoadError variant="plain" onRetry={reload} retrying={loading} />
         ) : loading && !data ? (
-          <div className="h-60 animate-pulse bg-surface-2/50" />
+          // U-39: khung chờ đúng hình dạng dòng thông báo, vệt sáng chạy qua
+          <ListRowsSkeleton variant="notification" rows={5} />
         ) : items.length === 0 ? (
           <EmptyState
             icon="bell"
@@ -116,10 +137,7 @@ export default function NotificationsView() {
                     body={n.body}
                     time={b.key === 'today' ? formatTime(n.createdAt) : formatDate(n.createdAt)}
                     unread={!n.read}
-                    onOpen={async () => {
-                      await markNotificationRead(n.id)
-                      if (n.href) router.push(n.href)
-                    }}
+                    onOpen={() => open(n.id, n.href)}
                   />
                 ))}
               </div>

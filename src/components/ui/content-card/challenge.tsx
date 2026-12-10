@@ -43,6 +43,8 @@ export default function ChallengeCard({
   className,
 }: ChallengeCardProps) {
   const expired = state === 'expired'
+  // U-45: còn 0 ngày nghĩa là hôm nay là hạn chót (bài toán vẫn mở)
+  const leftLabel = daysLeft === 0 ? 'Hạn chót hôm nay' : `Còn ${daysLeft} ngày`
   const status =
     state === 'expired' ? (
       <StatusBadge tone="neutral" className="bg-transparent">
@@ -52,7 +54,7 @@ export default function ChallengeCard({
       // U-29: trên ảnh bìa dùng nền xanh đậm chữ trắng
       <StatusBadge tone="solid">Đã kết nối</StatusBadge>
     ) : (
-      <StatusBadge tone="warning">Còn {daysLeft} ngày</StatusBadge>
+      <StatusBadge tone="warning">{leftLabel}</StatusBadge>
     )
 
   return (
@@ -70,7 +72,7 @@ export default function ChallengeCard({
             tone={state === 'open' ? 'warning' : state === 'connected' ? 'info' : 'neutral'}
             className="h-5 px-1.5 text-[9px]"
           >
-            {state === 'open' ? `Còn ${daysLeft} ngày` : state === 'connected' ? 'Đã kết nối' : 'Đã hết hạn'}
+            {state === 'open' ? leftLabel : state === 'connected' ? 'Đã kết nối' : 'Đã hết hạn'}
           </StatusBadge>
         </>
       }

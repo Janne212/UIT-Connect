@@ -2,6 +2,8 @@ import type { SelectOption } from '@/components/ui/input/select'
 import type { ConnectionStatus, PostStatus, ProductKind } from '@/types'
 import type { StatusTone } from '@/components/ui/badge/status-badge'
 import { COLLABORATION_TYPE_LABEL } from '@/lib/constants'
+import { FACULTIES } from './home'
+import { todayVN } from '@/lib/time'
 
 /** Số mục mỗi trang của trang danh sách. U-16: 12 (lưới 3 cột = 4 hàng; Figma cũ: 6) */
 export const PAGE_SIZE = 12
@@ -88,17 +90,37 @@ export const COLLABORATION_OPTIONS: SelectOption[] = Object.values(COLLABORATION
   label,
 }))
 
-export const FACULTY_OPTIONS: SelectOption[] = [
-  'Khoa học Máy tính',
-  'Kỹ thuật Phần mềm',
-  'Hệ thống Thông tin',
-  'Mạng máy tính & Truyền thông',
-  'Kỹ thuật Máy tính',
-  'Công nghệ Thông tin',
-  'Thiết kế Vi mạch',
-].map((f) => ({ value: f, label: f }))
+/**
+ * Ô chọn khoa ở form đăng ký: đúng 6 khoa của trường như trang chủ (FACULTIES). Trước đây còn sót "Thiết kế Vi mạch" và
+ * hai tên cũ "Kỹ thuật Phần mềm", "Công nghệ Thông tin" (tên trong bảng "Faculty" của database, xem FACULTY_DB_NAME).
+ */
+export const FACULTY_OPTIONS: SelectOption[] = FACULTIES.map((f) => ({ value: f.name, label: f.name }))
 
-export const COHORT_OPTIONS: SelectOption[] = ['K2021', 'K2022', 'K2023', 'K2024', 'K2025'].map((k) => ({
+/**
+ * Bảng "Faculty" của database (migration 0001 của nhóm, không sửa) còn tên cũ ở hai khoa. Lớp nối tra mã khoa theo tên
+ * (L-09) nên src/api/auth.ts đổi sang tên của database trước khi gửi.
+ */
+export const FACULTY_DB_NAME: Record<string, string> = {
+  'Công nghệ Phần mềm': 'Kỹ thuật Phần mềm',
+  'Khoa học và Kỹ thuật Thông tin': 'Công nghệ Thông tin',
+}
+
+/** Tên cũ / chuyên ngành → mã khoa (chuyên ngành An toàn Thông tin thuộc khoa Mạng máy tính & Truyền thông) */
+const FACULTY_CODE_BY_OTHER_NAME: Record<string, string> = {
+  'Kỹ thuật Phần mềm': 'SE',
+  'Công nghệ Thông tin': 'ISE',
+  'An toàn Thông tin': 'NC',
+}
+
+/** Mã khoa (CS, SE, IS, NC, CE, ISE như FACULTIES) theo khoa / chuyên ngành ghi trong hồ sơ sinh viên */
+export function facultyCodeOf(name: string | undefined): string | undefined {
+  if (!name) return undefined
+  return FACULTIES.find((f) => f.name === name)?.code ?? FACULTY_CODE_BY_OTHER_NAME[name]
+}
+
+// Khóa: 6 khóa gần nhất tính theo năm hiện tại (giờ Việt Nam). Trước ghi cứng K2021–K2025 nên thiếu khóa đang học năm nhất
+const THIS_YEAR = Number(todayVN().slice(0, 4))
+export const COHORT_OPTIONS: SelectOption[] = Array.from({ length: 6 }, (_, i) => `K${THIS_YEAR - 5 + i}`).map((k) => ({
   value: k,
   label: k,
 }))

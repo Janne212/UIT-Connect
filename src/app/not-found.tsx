@@ -9,6 +9,7 @@ export default function NotFound() {
       <PageContainer>
         <EmptyState
           variant="card"
+          headingAs="h1"
           icon="search"
           title="Không tìm thấy trang"
           description="Đường dẫn không tồn tại hoặc đã được thay đổi."

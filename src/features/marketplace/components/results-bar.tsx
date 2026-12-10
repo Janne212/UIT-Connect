@@ -3,6 +3,7 @@
 import { useCallback, useSyncExternalStore } from 'react'
 import { motion } from 'framer-motion'
 import Icon, { type IconName } from '@/components/ui/icon/icon'
+import Skeleton from '@/components/ui/skeleton/skeleton'
 
 export type ListLayout = 'grid' | 'list'
 
@@ -70,7 +71,11 @@ export default function ResultsBar({
     <div className="flex min-h-9 items-center justify-between gap-3">
       <p className="text-small text-text-2" aria-live="polite">
         {total === undefined || loading ? (
-          <span className="inline-block h-4 w-48 animate-pulse rounded bg-line/70 align-middle" aria-label="Đang tải" />
+          // U-39: khung chờ có vệt sáng chạy qua (thay khối nhấp nháy)
+          <>
+            <Skeleton inline className="h-3 w-48 rounded-full" />
+            <span className="sr-only">Đang tải</span>
+          </>
         ) : total === 0 ? (
           `Không có ${itemLabel} phù hợp`
         ) : (

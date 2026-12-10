@@ -102,13 +102,25 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   </span>
                 )}
               </span>
-              {/* Tối đa 2 dòng, căn trái; dài hơn thì hiện "…" */}
-              <div
-                className="line-clamp-2 min-w-0 flex-1 text-left leading-5"
-                title={typeof t.message === 'string' ? t.message : undefined}
-              >
-                {t.message}
-              </div>
+              {/* Tối đa 2 dòng, căn trái; dài hơn thì hiện "…".
+                  U-45: thông báo có liên kết thì phần chữ là nút để dùng được bằng bàn phím
+                  (Enter / Space bắn sự kiện click, nổi lên khung ngoài để chuyển trang) */}
+              {t.href ? (
+                <button
+                  type="button"
+                  className="line-clamp-2 min-w-0 flex-1 cursor-pointer rounded-[4px] text-left leading-5 outline-none focus-visible:ring-2 focus-visible:ring-brand/40"
+                  title={typeof t.message === 'string' ? t.message : undefined}
+                >
+                  {t.message}
+                </button>
+              ) : (
+                <div
+                  className="line-clamp-2 min-w-0 flex-1 text-left leading-5"
+                  title={typeof t.message === 'string' ? t.message : undefined}
+                >
+                  {t.message}
+                </div>
+              )}
               <button
                 type="button"
                 aria-label="Đóng thông báo"

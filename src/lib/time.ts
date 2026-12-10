@@ -28,6 +28,27 @@ export function todayVN(now: Date | number = Date.now()): string {
   return dateVN(now)
 }
 
+// en-CA + h23 cho ra từng phần năm-tháng-ngày giờ:phút:giây (không có "24:00")
+const localFormatter = new Intl.DateTimeFormat('en-CA', {
+  timeZone: VN_TIME_ZONE,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+})
+
+/**
+ * Giờ Việt Nam của một thời điểm, dạng YYYY-MM-DDTHH:mm:ss (không ghi múi giờ): quy ước của dữ liệu mẫu
+ * (src/api/mock/seed.ts ghi giờ Việt Nam không kèm múi giờ). U-45.
+ */
+export function localTimeVN(value: Date | string | number = Date.now()): string {
+  const p = Object.fromEntries(localFormatter.formatToParts(toDate(value)).map((x) => [x.type, x.value]))
+  return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:${p.second}`
+}
+
 /** Cộng / trừ số ngày cho một ngày YYYY-MM-DD (tính trên lịch, không phụ thuộc múi giờ) */
 export function addDaysISO(day: string, days: number): string {
   const [y, m, d] = day.split('-').map(Number)

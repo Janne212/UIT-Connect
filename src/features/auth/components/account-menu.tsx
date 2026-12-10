@@ -137,7 +137,7 @@ export default function AccountMenu({ session }: { session: Session }) {
                     {badge && (
                       <span
                         className={`rounded-pill px-2 py-0.5 text-micro font-semibold ${
-                          badge.tone === 'danger' ? 'bg-[#f87171] text-text' : 'bg-brand-soft text-brand'
+                          badge.tone === 'danger' ? 'bg-danger-soft text-danger' : 'bg-brand-soft text-brand' // U-45: token thay mã màu cứng (giao diện tối chữ trắng trên đỏ nhạt khó đọc)
                         }`}
                       >
                         {badge.text}

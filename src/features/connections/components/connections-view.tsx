@@ -10,6 +10,7 @@ import ConnectionListItem from '@/components/ui/list-item/connection'
 import ListPanel from '@/components/ui/list-panel/connection'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
+import ListRowsSkeleton from '@/components/ui/skeleton/list-rows'
 import ManagementStats from '@/components/ui/stats-grp/management'
 import { useToast } from '@/components/ui/toast/toast'
 import {
@@ -66,7 +67,7 @@ function TabLabel({ children, count }: { children: ReactNode; count: number }) {
 
 /** Trang Tiến trình kết nối (Figma: 19 + empty) - dùng chung cho sinh viên và doanh nghiệp */
 export default function ConnectionsView() {
-  useDbVersion()
+  const version = useDbVersion()
   const session = useRequiredSession()
   const params = useSearchParams()
   const router = useRouter()
@@ -75,7 +76,13 @@ export default function ConnectionsView() {
   // null = người dùng chưa chọn tab: tự mở tab có việc cần làm (xem defaultTab bên dưới)
   const [picked, setPicked] = useState<MainTab | null>(null)
   const [sub, setSub] = useState<SubFilter>('all')
+  // U-45: chữ trong ô tìm (search) cập nhật ngay; truy vấn (query) chờ ngừng gõ 300 ms mới gọi (trước gọi mỗi phím gõ)
+  const [search, setSearch] = useState('')
   const [query, setQuery] = useState('')
+  useEffect(() => {
+    const id = setTimeout(() => setQuery(search.trim()), 300)
+    return () => clearTimeout(id)
+  }, [search])
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState<string | null>(null)
   const [openTab, setOpenTab] = useState<'desc' | 'progress' | undefined>()
@@ -91,6 +98,12 @@ export default function ConnectionsView() {
     () => listMyConnections(session, tab, query),
     [tab, query, session.userId],
   )
+  // U-45: tab tự chọn chỉ tính một lần khi danh sách tải xong; sau đó giữ nguyên (trước: số liệu đổi, ví dụ vừa chấp nhận
+  // yêu cầu cuối cùng, thì trang tự nhảy sang tab khác dù người dùng không bấm)
+  useEffect(() => {
+    if (picked === null && hydrated && version >= 1 && data !== undefined) setPicked(tab)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, hydrated, version])
 
   // U-01: bấm thông báo kết nối -> /connections?open=<id>[&tab=progress|description] -> mở luôn popup của kết nối đó.
   // Đợi danh sách tải xong (chế độ BACKEND: kết nối mới có trong bộ nhớ đệm), chạy lại mỗi khi tham số đổi (đang ở
@@ -163,6 +176,8 @@ export default function ConnectionsView() {
     <PageContainer className="flex flex-col gap-6">
       <PageSectionHeader title="Tiến trình kết nối" />
       <ManagementStats
+        // U-39: chưa có số liệu thì hiện khung chờ (trước hiện số 0 rồi nhảy)
+        loading={!hydrated || (loading && !data)}
         items={[
           {
             value: stats.total,
@@ -202,9 +217,9 @@ export default function ConnectionsView() {
           setSub('all')
           setPage(1)
         }}
-        search={query}
+        search={search}
         onSearchChange={(v) => {
-          setQuery(v)
+          setSearch(v)
           setPage(1)
         }}
         footer={
@@ -251,7 +266,8 @@ export default function ConnectionsView() {
           // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện như danh sách rỗng
           <LoadError variant="plain" onRetry={reload} retrying={loading} />
         ) : loading && !data ? (
-          <div className="h-48 animate-pulse bg-surface-2/50" />
+          // U-39: khung chờ đúng hình dạng dòng kết nối, vệt sáng chạy qua
+          <ListRowsSkeleton variant="connection" rows={4} />
         ) : paged.total === 0 ? (
           <EmptyState
             icon="link"

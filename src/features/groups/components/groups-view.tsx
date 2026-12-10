@@ -12,6 +12,7 @@ import ListPanel from '@/components/ui/list-panel/grp'
 import AddButton from '@/components/ui/button/add-button'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import Pagination from '@/components/ui/pagination/pagination'
+import ListRowsSkeleton from '@/components/ui/skeleton/list-rows'
 import { useToast } from '@/components/ui/toast/toast'
 import {
   acceptGroupInvite,
@@ -94,7 +95,10 @@ export default function GroupsView() {
         <input
           autoFocus
           value={draft.name}
-          onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
+          onChange={(e) => {
+            create.setError(null) // U-45: sửa tên thì bỏ lỗi của lần gửi trước
+            setDraft((d) => ({ ...d, name: e.target.value }))
+          }}
           placeholder="Nhập tên nhóm"
           aria-label="Tên nhóm"
           className="bg-transparent font-heading text-subtitle font-bold text-ink outline-none placeholder:text-text-3"
@@ -113,10 +117,23 @@ export default function GroupsView() {
         )}
       </div>
       <div className="flex gap-2">
-        <Button size="xs" variant="ghost" onClick={() => setCreating(false)}>
+        <Button
+          size="xs"
+          variant="ghost"
+          onClick={() => {
+            setCreating(false)
+            create.setError(null)
+          }}
+        >
           Hủy
         </Button>
-        <Button size="xs" variant="outline" type="submit" disabled={create.pending}>
+        {/* U-45: chưa nhập tên hoặc tên đã có thì không cho bấm (trước bấm được rồi mới báo lỗi) */}
+        <Button
+          size="xs"
+          variant="outline"
+          type="submit"
+          disabled={create.pending || !draft.name.trim() || isGroupNameTaken(draft.name)}
+        >
           Tạo nhóm
         </Button>
       </div>
@@ -163,7 +180,8 @@ export default function GroupsView() {
           // D-02: đọc lỗi thì báo lỗi + Thử lại, không hiện "Chưa có nhóm nào"
           <LoadError variant="plain" onRetry={current.reload} retrying={current.loading} />
         ) : loading ? (
-          <div className="h-40 animate-pulse bg-surface-2/50" />
+          // U-39: khung chờ đúng hình dạng dòng nhóm, vệt sáng chạy qua
+          <ListRowsSkeleton variant="group" rows={4} />
         ) : filtered.length === 0 && !creating ? (
           tab === 'mine' ? (
             <EmptyState

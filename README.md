@@ -77,11 +77,12 @@ Mật khẩu chung: **`12345678`**
 
 ### Thanh đổi vai trò (chỉ khi `npm run dev` và chưa cấu hình Supabase)
 
-Góc **dưới bên phải** có nút đen ghi vai trò hiện tại (Khách / Sinh viên / Doanh nghiệp / Giảng viên). Bấm vào để:
+Góc **dưới bên trái** có nút đen ghi vai trò hiện tại (Khách / Sinh viên / Doanh nghiệp / Giảng viên). Bấm vào để:
 
 - **Đăng nhập nhanh** bằng bất kỳ tài khoản test nào (không cần gõ mật khẩu).
 - **Làm khách**: đăng xuất.
 - **Khôi phục dữ liệu mẫu**: xoá mọi thay đổi đã bấm thử, quay về dữ liệu ban đầu.
+- **Dữ liệu: Nhiều · Ít · Mới lập**: đổi bộ dữ liệu mẫu để xem trang chủ, danh sách khi nền tảng đã chạy lâu / còn ít bài / vừa lập (chỉ có tài khoản test). Đổi bộ thì mất các thay đổi đã bấm thử.
 
 Thanh này **không xuất hiện** trong bản `npm run build`.
 
@@ -97,7 +98,7 @@ Mỗi trình duyệt / cửa sổ ẩn danh có dữ liệu riêng → mở 2 tr
 
 ### Kịch bản thử nhanh (5 phút)
 
-1. **Khách** mở `/` → bấm **Bài toán doanh nghiệp** → mở 1 bài → nút "Đăng nhập để kết nối".
+1. **Khách** mở `/` → bấm **Bài toán doanh nghiệp** → bấm 1 bài → popup "Đăng nhập để xem chi tiết" (**Đăng nhập** xong quay lại đúng bài).
 2. Đổi sang **Sinh viên (Hoài)** → mở bài toán "Phát triển nền tảng quản lý dự án Agile" → **Tạo kết nối bài toán** → chọn nhóm → gửi.
 3. Đổi sang **Doanh nghiệp (FPT)** → **Tiến trình kết nối** → tab Lời mời → mở yêu cầu vừa gửi → **Chấp nhận** → **Phê duyệt**.
 4. Đổi lại **Sinh viên** → mở kết nối → bấm báo tiến độ tới 100% → **Hoàn tất giai đoạn thực hiện**.

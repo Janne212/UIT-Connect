@@ -27,7 +27,7 @@ export default function EditableTagList({ label, value, onChange }: EditableTagL
       <p className="mb-2 text-micro font-bold tracking-wide text-text-strong uppercase">{label}</p>
       <div className="flex flex-wrap items-center gap-2">
         {value.map((t) => (
-          <Tag key={t} onRemove={() => onChange(value.filter((x) => x !== t))} removeLabel={`Xoá ${t}`}>
+          <Tag key={t} onRemove={() => onChange(value.filter((x) => x !== t))} removeLabel={`Xóa ${t}`}>
             {t}
           </Tag>
         ))}
@@ -43,6 +43,7 @@ export default function EditableTagList({ label, value, onChange }: EditableTagL
                 commit()
               }
               if (e.key === 'Escape') {
+                e.preventDefault() // U-45: không đóng popup chứa ô này
                 setText('')
                 setAdding(false)
               }

@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Icon from '../icon/icon'
 import { usePresence } from '@/hooks/use-presence'
+import { useEscapeLayer, useFocusTrap, useScrollLock } from '@/hooks/use-layer'
 
 export type ModalSize = 'sm' | 'md' | 'lg'
 
@@ -61,20 +62,17 @@ export default function Modal({
   if (open) last.current = { title, footer, children }
   const view = open ? { title, footer, children } : last.current
 
+  // U-45: Esc chỉ đóng popup trên cùng (popup chồng popup, menu trong popup); khóa cuộn có đếm; Tab đi vòng trong popup
+  useEscapeLayer(open, () => onCloseRef.current())
+  useScrollLock(open)
+  useFocusTrap(open, panelRef)
   useEffect(() => {
     if (!open) return
-    const prevOverflow = document.body.style.overflow
     const prevFocus = document.activeElement as HTMLElement | null
-    document.body.style.overflow = 'hidden'
     panelRef.current?.focus()
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onCloseRef.current()
-    }
-    document.addEventListener('keydown', onKey)
     return () => {
-      document.body.style.overflow = prevOverflow
-      document.removeEventListener('keydown', onKey)
-      prevFocus?.focus?.()
+      // nút mở popup có thể đã biến mất (menu ⋮ đã đóng): chỉ trả focus khi nó còn trên trang
+      if (prevFocus?.isConnected) prevFocus.focus?.()
     }
   }, [open])
 
@@ -91,6 +89,7 @@ export default function Modal({
       />
       <div
         ref={panelRef}
+        data-layer={open ? '' : undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby={view.title ? titleId : undefined}

@@ -5,6 +5,8 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { safeInternalPath } from '@/lib/utils'
 import PageContainer from '@/components/shared/page-container/page-container'
 import Button from '@/components/ui/button/button'
+import LinkButton from '@/components/ui/button/link-button'
+import EmptyState from '@/components/ui/empty-state/empty-state'
 import FileDropzone from '@/components/ui/file-dropzone/file-dropzone'
 import FormField from '@/components/ui/formfield/formfield'
 import DateInput from '@/components/ui/input/date-input'
@@ -16,6 +18,7 @@ import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
 import PageSectionHeader from '@/components/ui/pagehero/section'
 import { useToast } from '@/components/ui/toast/toast'
 import { createProblem, getProblem, updateProblem } from '@/api/problems'
+import type { ApiError } from '@/api/errors'
 import { BACKEND } from '@/api/backend/config'
 import { todayVN } from '@/lib/time'
 import { read } from '@/api/mock/db'
@@ -52,6 +55,19 @@ type Field =
   | 'benefitsText'
   | 'expectedText'
 
+const FORM_FIELDS: Field[] = [
+  'title',
+  'description',
+  'summary',
+  'fields',
+  'skills',
+  'deadline',
+  'benefitsText',
+  'expectedText',
+]
+/** Tên ô mà lớp nối báo lỗi (FIELD_ALIAS) -> tên ô của form này */
+const API_FIELD: Record<string, Field> = { field: 'fields' }
+
 const EMPTY: Values = {
   attachments: [],
   title: '',
@@ -86,6 +102,7 @@ export default function ProblemForm() {
   const setSummary = useCallback((summary: string) => setV((x) => ({ ...x, summary })), [])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
   const fetchedFor = useRef<string | null>(null)
+  const [notFound, setNotFound] = useState(false)
   // giá trị lúc mở form (bài mới: form trống; sửa bài: nội dung bài) để biết người dùng đã sửa gì chưa
   const [original, setOriginal] = useState<Values>(EMPTY)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -124,10 +141,13 @@ export default function ProblemForm() {
         // Chế độ BACKEND: bài chưa có trong bộ nhớ đệm -> tải về (xong thì effect chạy lại)
         if (BACKEND && fetchedFor.current !== editId) {
           fetchedFor.current = editId
-          void getProblem(editId)
-        }
+          getProblem(editId)
+            .then((x) => !x && setNotFound(true))
+            .catch(() => setNotFound(true))
+        } else if (version >= 1) setNotFound(true)
         return
       }
+      setNotFound(false)
       const loaded: Values = {
         attachments: p.attachments,
         title: p.title,
@@ -162,7 +182,15 @@ export default function ProblemForm() {
   }
   const requestCancel = () => (sameValues(v, original) ? leave() : setCancelOpen(true))
 
-  const set = <K extends keyof Values>(k: K, val: Values[K]) => setV((x) => ({ ...x, [k]: val }))
+  const set = <K extends keyof Values>(k: K, val: Values[K]) => {
+    save.setError(null)
+    setV((x) => ({ ...x, [k]: val }))
+  }
+  // U-45: lỗi từ server (trước: lưu lỗi thì nút bấm như không có tác dụng). Lỗi của một ô thì hiện dưới ô đó
+  const apiError = save.error as ApiError | null
+  const apiField = apiError?.field ? (API_FIELD[apiError.field] ?? apiError.field) : undefined
+  const err = (f: Field) => errors[f] ?? (apiField === f ? apiError?.message : undefined)
+  const apiFieldShown = !!apiField && (FORM_FIELDS as string[]).includes(apiField)
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -176,7 +204,7 @@ export default function ProblemForm() {
       deadline: !v.deadline
         ? 'Vui lòng chọn thời hạn.'
         : v.deadline < today
-          ? 'Thời hạn phải sau hôm nay.'
+          ? 'Thời hạn phải từ hôm nay trở đi.' // D-04: luật là từ hôm nay trở đi (form cho chọn hôm nay)
           : undefined,
       benefitsText: !v.benefitsText.trim() ? 'Vui lòng nhập quyền lợi.' : undefined,
       expectedText: !v.expectedText.trim() ? 'Vui lòng nhập kết quả mong đợi.' : undefined,
@@ -200,6 +228,23 @@ export default function ProblemForm() {
   }
 
   if (!hydrated) return null
+  // U-45: sửa bài không tìm thấy (đã xóa / không phải bài của mình): báo rõ thay vì form trống (trước: bấm lưu còn báo thành công)
+  if (editId && notFound) {
+    return (
+      <PageContainer width="narrow">
+        <EmptyState
+          variant="card"
+          title="Không tìm thấy bài toán"
+          description="Bài đăng không tồn tại, đã bị xóa hoặc bạn không có quyền sửa."
+          action={
+            <LinkButton href={back} size="md">
+              Về trang quản lý
+            </LinkButton>
+          }
+        />
+      </PageContainer>
+    )
+  }
 
   return (
     <PageContainer width="narrow">
@@ -222,16 +267,16 @@ export default function ProblemForm() {
           title="Thông tin chung"
           note="Thông tin chung được sinh tự động từ các tệp đính kèm, cần kiểm tra lại."
         >
-          <FormField label="Tiêu đề bài toán" htmlFor="title" required error={errors.title}>
+          <FormField label="Tiêu đề bài toán" htmlFor="title" required error={err('title')}>
             <TextInput
               id="title"
               inputSize="sm"
               value={v.title}
               onChange={(e) => set('title', e.target.value)}
-              invalid={!!errors.title}
+              invalid={!!err('title')}
             />
           </FormField>
-          <FormField label="Mô tả yêu cầu bài toán" htmlFor="desc" required error={errors.description}>
+          <FormField label="Mô tả yêu cầu bài toán" htmlFor="desc" required error={err('description')}>
             <Textarea
               id="desc"
               rows={7}
@@ -240,7 +285,7 @@ export default function ProblemForm() {
               onBlur={() =>
                 !v.summary.trim() && v.description.trim().length >= 20 && setUcaiTrigger((n) => n + 1)
               }
-              invalid={!!errors.description}
+              invalid={!!err('description')}
             />
           </FormField>
           <UcaiSummaryField
@@ -250,31 +295,32 @@ export default function ProblemForm() {
             source={v.description}
             kind="problem"
             trigger={ucaiTrigger}
-            error={errors.summary}
+            error={err('summary')}
           />
         </FormSection>
 
         <FormSection title="Phân loại và yêu cầu">
           <div className="grid gap-4 sm:grid-cols-2">
-            <FormField label="Lĩnh vực" htmlFor="fields" required error={errors.fields}>
+            <FormField label="Lĩnh vực" htmlFor="fields" required error={err('fields')}>
               <TagInput
                 id="fields"
                 value={v.fields}
                 onChange={(x) => set('fields', x)}
                 suggestions={FIELDS}
                 placeholder="Thêm lĩnh vực…"
-                invalid={!!errors.fields}
-                max={3}
+                invalid={!!err('fields')}
+                // U-45: bài toán chỉ có một lĩnh vực (trước cho chọn 3 nhưng chỉ lưu lĩnh vực đầu)
+                max={1}
               />
             </FormField>
-            <FormField label="Kỹ năng mong muốn" htmlFor="skills" required error={errors.skills}>
+            <FormField label="Kỹ năng mong muốn" htmlFor="skills" required error={err('skills')}>
               <TagInput
                 id="skills"
                 value={v.skills}
                 onChange={(x) => set('skills', x)}
                 suggestions={SKILLS}
                 placeholder="Chọn ít nhất một kỹ năng…"
-                invalid={!!errors.skills}
+                invalid={!!err('skills')}
               />
             </FormField>
             <FormField label="Hình thức hợp tác" htmlFor="collab" required>
@@ -286,14 +332,14 @@ export default function ProblemForm() {
                 onChange={(e) => set('collaboration', e.target.value)}
               />
             </FormField>
-            <FormField label="Thời hạn" htmlFor="deadline" required error={errors.deadline}>
+            <FormField label="Thời hạn" htmlFor="deadline" required error={err('deadline')}>
               <DateInput
                 id="deadline"
                 inputSize="sm"
                 value={v.deadline}
                 min={todayVN()}
                 onChange={(e) => set('deadline', e.target.value)}
-                invalid={!!errors.deadline}
+                invalid={!!err('deadline')}
               />
             </FormField>
           </div>
@@ -302,14 +348,14 @@ export default function ProblemForm() {
             htmlFor="benefits"
             required
             hint="Quyền lợi cơ bản khi hợp tác, chỉnh sửa nếu cần. Mỗi dòng một quyền lợi."
-            error={errors.benefitsText}
+            error={err('benefitsText')}
           >
             <Textarea
               id="benefits"
               rows={4}
               value={v.benefitsText}
               onChange={(e) => set('benefitsText', e.target.value)}
-              invalid={!!errors.benefitsText}
+              invalid={!!err('benefitsText')}
             />
           </FormField>
           <FormField
@@ -317,14 +363,14 @@ export default function ProblemForm() {
             htmlFor="expected"
             required
             hint="Kết quả mong đợi khi bàn giao, chỉnh sửa nếu cần."
-            error={errors.expectedText}
+            error={err('expectedText')}
           >
             <Textarea
               id="expected"
               rows={4}
               value={v.expectedText}
               onChange={(e) => set('expectedText', e.target.value)}
-              invalid={!!errors.expectedText}
+              invalid={!!err('expectedText')}
             />
           </FormField>
           <FormField label="Quy mô nhóm mong muốn" htmlFor="team">
@@ -338,6 +384,11 @@ export default function ProblemForm() {
         </FormSection>
 
         <div className="flex flex-wrap items-center justify-end gap-3 border-t border-line-2 pt-5">
+          {apiError && (
+            <p role="alert" className="basis-full text-right text-caption text-danger">
+              {apiFieldShown ? 'Vui lòng kiểm tra lại các ô báo lỗi.' : apiError.message}
+            </p>
+          )}
           {!editId && (
             <p className="mr-auto text-caption text-text-3" aria-live="polite">
               {draft.note ?? 'Nội dung được tự động lưu nháp trên trình duyệt này.'}

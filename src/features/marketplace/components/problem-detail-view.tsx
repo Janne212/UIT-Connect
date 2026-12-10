@@ -14,7 +14,13 @@ import EmptyState from '@/components/ui/empty-state/empty-state'
 import LoadError from '@/components/ui/empty-state/load-error'
 import DetailHero from '@/components/ui/pagehero/detail'
 import { getInitials } from '@/components/ui/avatar/avatar'
-import { getProblem, getProblemState, incrementProblemViews, listSimilarProblems } from '@/api/problems'
+import {
+  canViewProblem,
+  getProblem,
+  getProblemState,
+  incrementProblemViews,
+  listSimilarProblems,
+} from '@/api/problems'
 import {
   canRespondInvitation,
   findInvitationSync,
@@ -23,6 +29,7 @@ import {
 } from '@/api/connections'
 import { getCompanySync } from '@/api/users'
 import { read } from '@/api/mock/db'
+import { BACKEND } from '@/api/backend/config'
 import { can } from '@/constants/roles'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
@@ -44,8 +51,18 @@ export default function ProblemDetailView({ id }: { id: string }) {
   const pathname = usePathname()
   const [connectOpen, setConnectOpen] = useState(false)
   const [respond, setRespond] = useState<'accept' | 'reject' | null>(null)
-  const { data: problem, loading, error, reload } = useApi(() => getProblem(id), [id])
-  const similar = useApi(() => (problem ? listSimilarProblems(problem) : Promise.resolve([])), [problem?.id])
+  // U-38: đổi bài (bấm thẻ "tương tự") thì hiện khung chờ, không giữ nội dung / danh sách tương tự của bài trước
+  const {
+    data: problem,
+    loading,
+    error,
+    reload,
+  } = useApi(() => getProblem(id), [id], { resetOnChange: true })
+  const similar = useApi(
+    () => (problem ? listSimilarProblems(problem) : Promise.resolve([])),
+    [problem?.id],
+    { resetOnChange: true },
+  )
 
   // Đếm lượt xem 1 lần cho mỗi bài (tránh đếm 2 lần ở chế độ dev - React Strict Mode)
   const counted = useRef<string | null>(null)
@@ -66,8 +83,8 @@ export default function ProblemDetailView({ id }: { id: string }) {
   }
 
   const isOwner = !!problem && session?.role === 'company' && session.userId === problem.companyId
-  const canSee = problem && (problem.status === 'approved' || isOwner || session?.role === 'lecturer')
-  if (!problem || !canSee) {
+  // U-38: quyền xem giống database (thêm các bên của kết nối tới bài), xem canViewProblem
+  if (!problem || !canViewProblem(problem, session)) {
     return (
       <PageContainer>
         <EmptyState
@@ -83,7 +100,12 @@ export default function ProblemDetailView({ id }: { id: string }) {
   const company = getCompanySync(problem.companyId)
   const state = getProblemState(problem)
   const left = daysLeft(problem.deadline)
-  const proposals = read().connections.filter((c) => c.problemId === problem.id && c.status !== 'withdrawn')
+  // U-45: chế độ Supabase bộ nhớ đệm chỉ có kết nối của chính người xem, nên chỉ chủ bài mới đếm đúng; người khác
+  // không hiện số (trước hiện số sai). Không đếm yêu cầu đã rút / hết hạn không ai phản hồi
+  const proposals =
+    BACKEND && !isOwner
+      ? []
+      : read().connections.filter((c) => c.problemId === problem.id && c.status !== 'withdrawn')
   const existing = session ? findOpenConnectionSync(session, { problemId: problem.id }) : null
   // UC3: email mời của doanh nghiệp mở thẳng trang này -> khu vực Tạo kết nối thành Đồng ý / Từ chối
   const invitation = session ? findInvitationSync(session, problem.id) : null
@@ -142,6 +164,11 @@ export default function ProblemDetailView({ id }: { id: string }) {
       >
         {existing.status === 'in_progress' ? 'Đang triển khai' : 'Đã gửi kết nối'} · Xem tiến trình
       </Link>
+    ) : problem.status !== 'approved' ? (
+      // U-38: bên của một kết nối cũ xem được bài đã ẩn / chưa duyệt nhưng không gửi kết nối mới được
+      <Button fullWidth disabled>
+        Bài toán chưa công khai
+      </Button>
     ) : state === 'expired' ? (
       <Button fullWidth disabled>
         Đã hết hạn
@@ -162,9 +189,11 @@ export default function ProblemDetailView({ id }: { id: string }) {
   return (
     // U-35: tải xong thì nội dung hiện dần (trước: khung chờ đổi sang nội dung cái rụp)
     <PageContainer className="flex animate-fade-in flex-col gap-6">
-      {(isOwner || session?.role === 'lecturer') && (
-        <PostStatusBanner status={problem.status} review={problem.review} />
-      )}
+      <PostStatusBanner
+        status={problem.status}
+        review={problem.review}
+        owner={isOwner || session?.role === 'lecturer'}
+      />
       <DetailHero
         title={problem.title}
         coverUrl={problem.coverUrl}
@@ -204,7 +233,8 @@ export default function ProblemDetailView({ id }: { id: string }) {
         />
         <div className="flex flex-col gap-5">
           <JoinCard
-            badge={state === 'expired' ? 'Đã hết hạn' : `Còn ${left} ngày`}
+            // U-45: hạn là hôm nay thì không ghi "Còn 0 ngày"
+            badge={state === 'expired' ? 'Đã hết hạn' : left === 0 ? 'Hạn chót hôm nay' : `Còn ${left} ngày`}
             details={[
               { label: 'Hình thức', value: problem.collaboration },
               { label: 'Thời hạn', value: formatDate(problem.deadline) },

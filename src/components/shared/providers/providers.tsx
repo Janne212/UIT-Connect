@@ -11,6 +11,8 @@ import { BACKEND } from '@/api/backend/config'
 import { bootstrap } from '@/api/backend/client'
 import RealtimeNotifications from './realtime-notifications'
 import DevRoleSwitcher from '../dev-role-switcher/dev-role-switcher'
+import GuestDetailGate from '../guest-detail-gate/guest-detail-gate'
+import NetworkStatus from '../network-status/network-status'
 import LiveNotifications from './live-notifications'
 import SessionWatcher from './session-watcher'
 
@@ -37,6 +39,10 @@ export default function Providers({
             {children}
             <LiveNotifications />
             <SessionWatcher />
+            {/* U-39: báo mất mạng / mạng chậm, có mạng lại thì đọc lại dữ liệu */}
+            <NetworkStatus />
+            {/* U-42: khách bấm vào bài toán / sản phẩm thì hiện popup mời đăng nhập */}
+            <GuestDetailGate />
             {BACKEND ? initialSession && <RealtimeNotifications userId={initialSession.userId} /> : <DevRoleSwitcher />}
           </ToastProvider>
         </SessionProvider>

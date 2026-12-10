@@ -13,6 +13,7 @@ import { ApiError, login } from '@/api/auth'
 import { useAction } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, type Errors } from '@/lib/validate'
+import PostGateNotice from './post-gate-notice'
 
 type Field = 'email' | 'password'
 
@@ -26,6 +27,7 @@ export default function LoginForm() {
   const [remember, setRemember] = useState(true)
   const [errors, setErrors] = useState<Errors<Field>>({})
   const action = useAction(login)
+  const nextPath = params.get('next')
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -37,7 +39,7 @@ export default function LoginForm() {
     if (hasErrors(next)) return
     const session = await action.run(email, password)
     if (session) {
-      signIn(session, { remember, next: params.get('next') })
+      signIn(session, { remember, next: nextPath })
     }
   }
 
@@ -46,6 +48,7 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <PostGateNotice next={nextPath}>Đăng nhập để xem chi tiết bài đăng.</PostGateNotice>
       <FormField label="Email" htmlFor="email" required error={fieldError('email')}>
         <TextInput
           id="email"
@@ -89,14 +92,18 @@ export default function LoginForm() {
       <div className="grid grid-cols-2 gap-3">
         <Button
           variant="secondary"
-          onClick={() => toast.show('Đăng nhập bằng Google sẽ có khi kết nối backend.', 'info')}
+          onClick={() =>
+            toast.show('Chưa hỗ trợ đăng nhập bằng Google, vui lòng đăng nhập bằng email.', 'info')
+          }
           leftIcon={<span className="font-bold text-[#4285F4]">G</span>}
         >
           Google
         </Button>
         <Button
           variant="secondary"
-          onClick={() => toast.show('Đăng nhập bằng Apple sẽ có khi kết nối backend.', 'info')}
+          onClick={() =>
+            toast.show('Chưa hỗ trợ đăng nhập bằng Apple, vui lòng đăng nhập bằng email.', 'info')
+          }
           leftIcon={
             <svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
               <path d="M16.37 12.6c-.02-2.2 1.8-3.26 1.88-3.31-1.03-1.5-2.62-1.7-3.18-1.73-1.35-.14-2.64.8-3.33.8-.69 0-1.74-.78-2.87-.76-1.47.02-2.83.86-3.59 2.18-1.53 2.66-.39 6.6 1.1 8.76.73 1.06 1.6 2.24 2.73 2.2 1.1-.04 1.51-.71 2.84-.71 1.32 0 1.7.71 2.86.69 1.18-.02 1.93-1.07 2.65-2.13.84-1.22 1.18-2.41 1.2-2.47-.03-.01-2.29-.88-2.31-3.49zM14.2 6.13c.6-.73 1.01-1.75.9-2.76-.87.04-1.92.58-2.54 1.31-.56.64-1.05 1.68-.92 2.67.97.08 1.96-.49 2.56-1.22z" />
@@ -106,10 +113,14 @@ export default function LoginForm() {
           Apple
         </Button>
       </div>
+      {/* U-42: giữ trang đích khi chuyển sang đăng ký */}
       <p className="text-center text-body text-text-2">
         Chưa có tài khoản?{' '}
-        <Link href="/register/student" className="font-semibold text-brand hover:underline">
-          Đăng ký ngay
+        <Link
+          href={nextPath ? `/register/student?next=${encodeURIComponent(nextPath)}` : '/register/student'}
+          className="font-semibold text-brand hover:underline"
+        >
+          Đăng ký
         </Link>
       </p>
     </form>

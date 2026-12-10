@@ -1,8 +1,9 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Icon from '@/components/ui/icon/icon'
 import { HERO_SLIDES } from '@/constants/home'
+import { checkImage } from '@/lib/image'
 
 const INTERVAL = 4000
 
@@ -54,16 +55,7 @@ export default function HeroSlider() {
       aria-label="Ảnh giới thiệu"
     >
       {HERO_SLIDES.map((s, i) => (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          key={s.src}
-          src={s.src}
-          alt={s.alt}
-          aria-hidden={i !== index}
-          className={`absolute inset-0 h-full w-full object-cover transition-[opacity,scale] duration-700 ${
-            i === index ? 'scale-100 opacity-100' : 'scale-105 opacity-0'
-          }`}
-        />
+        <Slide key={s.src} src={s.src} alt={s.alt} active={i === index} />
       ))}
       {arrow(-1)}
       {arrow(1)}
@@ -85,5 +77,41 @@ export default function HeroSlider() {
         ))}
       </div>
     </div>
+  )
+}
+
+/** Một ảnh của khung chạy. U-39: ảnh không tải được thì hiện biểu tượng + tên ảnh thay cho ảnh vỡ của trình duyệt. */
+function Slide({ src, alt, active }: { src: string; alt: string; active: boolean }) {
+  const ref = useRef<HTMLImageElement>(null)
+  const [broken, setBroken] = useState(false)
+  useEffect(() => {
+    if (ref.current) return checkImage(ref.current, undefined, () => setBroken(true))
+  }, [src])
+  const motion = `absolute inset-0 h-full w-full transition-[opacity,scale] duration-700 ${
+    active ? 'scale-100 opacity-100' : 'scale-105 opacity-0'
+  }`
+  if (broken) {
+    return (
+      <span
+        role="img"
+        aria-label={alt}
+        aria-hidden={!active}
+        className={`${motion} flex flex-col items-center justify-center gap-2 p-6 text-center text-text-3`}
+      >
+        <Icon name="image-off" size={28} />
+        <span className="max-w-[80%] text-body font-semibold">{alt}</span>
+      </span>
+    )
+  }
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      ref={ref}
+      src={src}
+      alt={alt}
+      aria-hidden={!active}
+      onError={() => setBroken(true)}
+      className={`${motion} object-cover`}
+    />
   )
 }
