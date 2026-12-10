@@ -2,16 +2,21 @@
 
 import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'next/navigation'
 import Button from '@/components/ui/button/button'
 import FormField from '@/components/ui/formfield/formfield'
 import Icon from '@/components/ui/icon/icon'
 import TextInput from '@/components/ui/input/text'
 import { ApiError, requestPasswordReset } from '@/api/auth'
+import { BACKEND } from '@/api/backend/config'
+import { RESET_PASSWORD_PATH } from '@/constants/roles'
 import { useAction } from '@/hooks/use-api'
 import { isEmail } from '@/lib/validate'
 
 /** Form quên mật khẩu (Figma: 5. Quên mật khẩu) */
 export default function ForgotPasswordForm() {
+  // L-12: liên kết khôi phục hết hạn / đã dùng thì /auth/confirm chuyển về đây kèm ?error=expired
+  const expired = useSearchParams().get('error') === 'expired'
   const [email, setEmail] = useState('')
   const [error, setError] = useState<string>()
   const [sent, setSent] = useState(false)
@@ -36,6 +41,15 @@ export default function ForgotPasswordForm() {
           Kiểm tra hộp thư <strong className="text-text">{email}</strong> và bấm vào liên kết trong vòng 15
           phút để đặt mật khẩu mới.
         </p>
+        {/* L-12: chế độ dữ liệu mẫu không gửi email thật: mở thẳng trang đặt mật khẩu mới như khi bấm liên kết */}
+        {!BACKEND && (
+          <Link
+            href={`${RESET_PASSWORD_PATH}?email=${encodeURIComponent(email.trim())}`}
+            className="mt-4 inline-flex items-center gap-1 text-small font-semibold text-brand hover:underline"
+          >
+            Mở liên kết trong email (dữ liệu mẫu) <Icon name="arrow-right" size={14} />
+          </Link>
+        )}
         <div className="mt-5 flex justify-center gap-3">
           <Button variant="secondary" size="sm" onClick={() => setSent(false)}>
             Gửi lại
@@ -54,6 +68,11 @@ export default function ForgotPasswordForm() {
   const apiError = action.error as ApiError | null
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
+      {expired && (
+        <p role="alert" className="rounded-control bg-danger-soft px-3 py-2.5 text-caption text-danger">
+          Liên kết đặt lại mật khẩu đã hết hạn hoặc đã được dùng. Hãy gửi lại yêu cầu.
+        </p>
+      )}
       <FormField label="Email" htmlFor="email" required error={error ?? apiError?.message}>
         <TextInput
           id="email"
