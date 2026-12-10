@@ -1,18 +1,19 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import type { Company, Session, Student } from '@/types'
+import type { Company, ConnectionMailDelivery, Session, Student } from '@/types'
 import { COLLABORATION_TYPE_LABEL } from '@/lib/constants'
 import { mapDbError } from '@/lib/errors'
+import { deliverConnectionMails } from '@/lib/mail/connection-mail'
 import { getConnectionTtlOptions } from '@/lib/queries/catalog'
 import { getMyCompany } from '@/lib/queries/companies'
 import * as accounts from '@/lib/services/accounts'
 import * as conn from '@/lib/services/connections'
 import * as posts from '@/lib/services/posts'
 import {
-  attachmentRecordSchema, companySchema, createConnectionSchema, endConnectionSchema, forgotPasswordSchema, joinCodeSchema,
-  loginSchema, portfolioItemSchema, problemSchema, proposalDecisionSchema, registerSchema, respondConnectionSchema, reviewSchema,
-  spamResolveSchema, studentProfileSchema, teamSchema, updateConnectionRequestSchema,
+  attachmentRecordSchema, companySchema, connectionIdeaSchema, connectionMailSchema, createConnectionSchema, endConnectionSchema,
+  forgotPasswordSchema, joinCodeSchema, loginSchema, portfolioItemSchema, problemSchema, proposalDecisionSchema, registerSchema,
+  respondConnectionSchema, reviewSchema, spamResolveSchema, studentProfileSchema, teamSchema, updateConnectionRequestSchema,
 } from '@/lib/validation/schemas'
 import { createClient } from '@/lib/supabase/server'
 import type { ActionState, CollaborationType, ReasonContext } from '@/types/backend'
@@ -453,6 +454,126 @@ export async function cancelConnectionAction(id: string, reason: string, note: s
     const parsed = endConnectionSchema.safeParse({ id, outcome: 'cancelled', ...r })
     if (!parsed.success) return zodFail(parsed.error)
     return fromState(await conn.endConnection(v.db, me.id, parsed.data), true)
+  })
+}
+
+// ---------------------------------------------------------------- Kết nối kèm email (UC1–UC3, C-05, C-06)
+type MailIn = { body: string; recipientIds: string[] }
+type SendResult = { id: string; mail: ConnectionMailDelivery }
+
+function parseMail(mail: MailIn) {
+  return connectionMailSchema.safeParse({ mailBody: mail.body, recipientIds: mail.recipientIds })
+}
+
+// Gửi các email chờ gửi của chính mình cho kết nối (src/lib/mail/connection-mail.ts không ném lỗi)
+const deliver = (v: Viewer, userId: string, id: string) => deliverConnectionMails(v.db, userId, id)
+
+/**
+ * UC1: sinh viên / trưởng nhóm gửi yêu cầu tới bài toán: mô tả ý tưởng (Đề xuất kỹ thuật), thư ngỏ, email cho doanh
+ * nghiệp kèm bản sao cho người chọn (tùy chọn). Hồ sơ proposal (bắt buộc) do trình duyệt tải lên sau khi có id kết nối,
+ * nên email gửi sau (deferMail -> deliverConnectionMailAction); tải lỗi thì discardConnectionAction gỡ yêu cầu.
+ * UC2 (C-05): doanh nghiệp mời chủ sản phẩm (productId) vào một bài toán đang mở của mình (problemId), email bắt buộc.
+ * Lưu email lỗi không hủy yêu cầu đã tạo: trả mail = 'failed' để giao diện báo.
+ */
+export async function sendConnectionRequestAction(input: {
+  problemId: string; productId?: string; mode?: 'individual' | 'group'; groupId?: string
+  idea?: string; message?: string; mail?: MailIn | null; deferMail?: boolean
+}): Promise<BridgeResult<SendResult>> {
+  return run(async (v) => {
+    const me = requireUser(v, 'student', 'company')
+    const company = me.role === 'company'
+    if (company && !input.mail) throw new BridgeError('Hãy nhập nội dung email gửi sinh viên', 'mailBody')
+    const mail = input.mail ? parseMail(input.mail) : null
+    if (mail && !mail.success) return zodFail(mail.error)
+    const [ttl, { data: p }] = await Promise.all([
+      getConnectionTtlOptions(v.db),
+      v.db.from('Post').select('summary').eq('id', input.problemId).eq('post_type', 'business_problem').maybeSingle(),
+    ])
+    if (!p) throw new BridgeError('Bài toán không tồn tại.')
+    let payload: Record<string, unknown>
+    if (company) {
+      if (!input.productId) throw new BridgeError('Hãy chọn sản phẩm muốn kết nối.')
+      const { data: item } = await v.db.from('Post').select('summary').eq('id', input.productId).maybeSingle()
+      if (!item) throw new BridgeError('Sản phẩm không tồn tại.')
+      // bên nhận (nhóm sở hữu / sinh viên đăng sản phẩm cá nhân) do trigger lấy theo sản phẩm
+      payload = { problemId: input.problemId, itemId: input.productId, message: mail?.data?.mailBody, contextGoal: p.summary,
+        technicalProposal: item.summary }
+    } else {
+      if (input.mode === 'group' && !input.groupId) throw new BridgeError('Vui lòng chọn một nhóm.', 'groupId')
+      const idea = connectionIdeaSchema.safeParse({ idea: input.idea })
+      if (!idea.success) return zodFail(idea.error)
+      payload = {
+        problemId: input.problemId,
+        applicantType: input.mode === 'group' ? 'team' : 'individual',
+        teamId: input.mode === 'group' ? input.groupId : undefined,
+        message: input.message ?? mail?.data?.mailBody,
+        contextGoal: p.summary,
+        technicalProposal: idea.data.idea,
+      }
+    }
+    const parsed = createConnectionSchema.safeParse({ ...payload, ttlDays: ttl.defaultDays })
+    if (!parsed.success) return zodFail(parsed.error)
+    const res = await conn.createConnectionRequest(v.db, { id: me.id, role: me.role }, parsed.data, ttl.options)
+    if (!res?.ok || !res.id) return { ok: false, error: res?.error ?? 'Có lỗi xảy ra, vui lòng thử lại' }
+    let delivery: ConnectionMailDelivery = 'none'
+    if (mail?.data) {
+      const saved = await conn.saveConnectionMail(v.db, me.id, res.id, 'request', mail.data)
+      delivery = !saved?.ok ? 'failed' : input.deferMail ? 'queued' : await deliver(v, me.id, res.id)
+    }
+    done('/connections', `/problems/${input.problemId}`)
+    return { ok: true, data: { id: res.id, mail: delivery } }
+  })
+}
+
+/**
+ * UC3: bên nhận đồng ý (kèm thông tin nhóm) hoặc từ chối (lý do + nội dung email từ chối làm ghi chú lý do) yêu cầu
+ * đang chờ, kèm email phản hồi gửi bên còn lại. Trigger kiểm tra người phản hồi (trưởng nhóm / chính sinh viên).
+ */
+export async function respondConnectionAction(id: string, input: {
+  decision: 'accept' | 'reject'; teamInfo?: string; reason?: string; mail?: MailIn | null
+}): Promise<BridgeResult<SendResult>> {
+  return run(async (v) => {
+    const me = requireUser(v, 'student', 'company')
+    const mail = input.mail ? parseMail(input.mail) : null
+    if (mail && !mail.success) return zodFail(mail.error)
+    let parsed
+    if (input.decision === 'accept') {
+      parsed = respondConnectionSchema.safeParse({ id, decision: 'accept', teamInfo: input.teamInfo })
+    } else {
+      if (!input.reason) throw new BridgeError('Hãy chọn lý do từ chối', 'reason')
+      const note = mail?.data?.mailBody ?? ''
+      // nội dung email từ chối làm luôn ghi chú lý do (ConnectionRequest.reason_note tối đa 2000 ký tự)
+      if (note.length > 2000) throw new BridgeError('Nội dung email từ chối tối đa 2000 ký tự', 'mailBody')
+      parsed = respondConnectionSchema.safeParse({ id, decision: 'reject', ...(await reasonId(v.db, 'connection_rejection', input.reason, note)) })
+    }
+    if (!parsed.success) return zodFail(parsed.error)
+    const res = await conn.respondConnection(v.db, parsed.data)
+    if (!res?.ok) return { ok: false, error: res?.error ?? 'Có lỗi xảy ra, vui lòng thử lại' }
+    let delivery: ConnectionMailDelivery = 'none'
+    if (mail?.data) {
+      const saved = await conn.saveConnectionMail(v.db, me.id, id, input.decision, mail.data)
+      delivery = saved?.ok ? await deliver(v, me.id, id) : 'failed'
+    }
+    done('/connections')
+    return { ok: true, data: { id, mail: delivery } }
+  })
+}
+
+// UC1: gửi (lại) các email chờ gửi / gửi lỗi của chính mình cho kết nối
+export async function deliverConnectionMailAction(id: string): Promise<BridgeResult<ConnectionMailDelivery>> {
+  return run(async (v) => {
+    const me = requireUser(v, 'student', 'company')
+    return { ok: true, data: await deliver(v, me.id, id) }
+  })
+}
+
+// UC1: tải hồ sơ proposal lỗi -> gỡ hẳn yêu cầu vừa tạo (giống S-04 với bài đăng)
+export async function discardConnectionAction(id: string): Promise<BridgeResult<true>> {
+  return run(async (v) => {
+    requireUser(v, 'student')
+    const res = await conn.discardConnectionRequest(v.db, id)
+    if (res?.ok) done('/connections')
+    return fromState(res, true)
   })
 }
 

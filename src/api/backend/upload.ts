@@ -1,6 +1,6 @@
 import type { Attachment } from '@/types'
 import { createClient } from '@/lib/supabase/client'
-import { deletePostAction, recordAttachmentAction } from '@/server/bridge/actions'
+import { deletePostAction, discardConnectionAction, recordAttachmentAction } from '@/server/bridge/actions'
 import { ApiError } from '../errors'
 
 type Kind = 'post_file' | 'proposal' | 'deliverable' | 'termination_agreement' | 'handover_photo'
@@ -70,6 +70,26 @@ export async function attachToPost(postId: string, files: Attachment[] | undefin
         ? `${err.message} Bài chưa được đăng, vui lòng thử lại.`
         : `${err.message} Bài đã được tạo: hãy mở bài ở trang Quản lý bài đăng để đính kèm lại.`,
       err.field,
+    )
+  }
+}
+
+/**
+ * UC1: hồ sơ proposal của yêu cầu kết nối VỪA TẠO (tệp cần id kết nối vì policy Storage kiểm tra thư mục
+ * {connection_id}/). Tải lỗi thì gỡ hẳn yêu cầu vừa tạo (cùng email chờ gửi và thông báo của bên nhận, RPC
+ * discard_connection_request) để người dùng gửi lại không bị trùng, giống attachToPost (S-04).
+ */
+export async function attachProposal(connectionId: string, files: Attachment[]) {
+  try {
+    await uploadAttachments('connection', connectionId, files, 'proposal')
+  } catch (e) {
+    const err = e instanceof ApiError ? e : new ApiError('Không tải được hồ sơ proposal lên.')
+    const undo = await discardConnectionAction(connectionId).catch(() => null)
+    throw new ApiError(
+      undo?.ok
+        ? `${err.message} Yêu cầu kết nối chưa được gửi, vui lòng thử lại.`
+        : `${err.message} Yêu cầu kết nối đã được tạo: hãy mở trang Tiến trình kết nối để kiểm tra.`,
+      'proposal',
     )
   }
 }

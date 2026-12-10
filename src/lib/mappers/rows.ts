@@ -157,6 +157,7 @@ export type ConnectionRow = {
   context_goal: string | null
   technical_proposal: string | null
   resources_support: string | null
+  team_info: string | null
   status: ConnectionStatus
   phase: ConnectionPhase | null
   reason_note: string | null
@@ -172,7 +173,17 @@ export type ConnectionRow = {
   item: { id: string; Post: { title: string } | null } | null
   ConnectionMilestone: { target_percent: number; status: string }[]
   ConnectionReview: { reviewer_side: 'company' | 'team'; rating: number; comment: string | null }[]
-  Attachment: { attachment_kind: string; file_name: string | null; label: string | null; size_bytes: number | null }[]
+  Attachment: { id: string; attachment_kind: string; file_name: string | null; label: string | null; size_bytes: number | null }[]
+  ConnectionMail: {
+    id: string
+    kind: 'request' | 'accept' | 'reject'
+    sender_id: string
+    body: string
+    recipient_ids: string[]
+    status: 'not_required' | 'pending' | 'sent' | 'failed'
+    sent_at: string | null
+    created_at: string
+  }[]
 }
 
 export type NotificationRow = {

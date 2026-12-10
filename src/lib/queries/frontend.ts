@@ -29,12 +29,13 @@ const PROFILE_DETAIL = `ProfileTag(level_label, sort_order, Tag(name, tag_kind))
 const COMPANY = `id, owner_id, name, short_description, contact_email, phone, website, description, logo_url, partner_since_year,
   representative_name, representative_email, representative_phone, representative_website, extra, created_at`
 const CONNECTION = `id, problem_id, item_id, company_id, applicant_type, team_id, applicant_id, direction, requested_by, message, context_goal,
-  technical_proposal, resources_support, status, phase, reason_note, ended_by, deliverable_name, outcome_summary, revision_no, created_at,
-  updated_at, ReasonOption(label), Company(id, owner_id, name, logo_url),
+  technical_proposal, resources_support, team_info, status, phase, reason_note, ended_by, deliverable_name, outcome_summary, revision_no,
+  created_at, updated_at, ReasonOption(label), Company(id, owner_id, name, logo_url),
   problem:BusinessProblem!ConnectionRequest_problem_id_fkey(id, Post!fk_problem_post(title)),
   item:PortfolioItem!fk_cr_item_id(id, Post!fk_item_post(title)),
   ConnectionMilestone(target_percent, status), ConnectionReview(reviewer_side, rating, comment),
-  Attachment(attachment_kind, file_name, label, size_bytes)`
+  Attachment(id, attachment_kind, file_name, label, size_bytes),
+  ConnectionMail(id, kind, sender_id, body, recipient_ids, status, sent_at, created_at)`
 
 // Câu select ghép động (chuỗi không cố định) làm bộ phân tích kiểu của supabase-js báo lỗi: dùng builder không kiểu,
 // kết quả được ép về các kiểu dòng của src/lib/mappers/rows.ts.

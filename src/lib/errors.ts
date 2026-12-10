@@ -41,6 +41,8 @@ const UNIQUE_MESSAGES: Array<[string, string]> = [
   ['Company_owner_id', 'Tài khoản này đã có hồ sơ doanh nghiệp'],
   ['StudentTeam_join_code', 'Mã tham gia bị trùng, hãy tạo lại'],
   ['TeamMember_pkey', 'Sinh viên đã có trong danh sách của nhóm'],
+  // C-06: mỗi thao tác (yêu cầu / đồng ý / từ chối) của một kết nối có một email
+  ['uq_cm_kind', 'Email thông báo của thao tác này đã được lưu'],
 ];
 
 // Tên ràng buộc CHECK (schema_v1_1_tables.sql + các migration giai đoạn 2) mà người dùng hay gặp
@@ -55,6 +57,9 @@ const CHECK_MESSAGES: Array<[string, string]> = [
   ['ck_item_dates', 'Ngày kết thúc không được trước ngày bắt đầu'],
   ['ck_team_type', 'Loại nhóm tối đa 60 ký tự'],
   ['ck_content_metric', 'Chỉ kết quả nổi bật mới có ô số liệu'],
+  ['ck_cr_team_info', 'Thông tin nhóm tối đa 5000 ký tự'],
+  ['ck_cm_body', 'Nội dung email cần từ 10 đến 3000 ký tự'],
+  ['ck_cm_recipients', 'Hãy chọn từ 1 đến 50 người nhận email'],
 ];
 
 // Thông báo do RPC của dự án tự raise luôn có dấu tiếng Việt; lỗi hệ thống của Postgres thì không.

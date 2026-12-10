@@ -15,13 +15,22 @@ import LoadError from '@/components/ui/empty-state/load-error'
 import DetailHero from '@/components/ui/pagehero/detail'
 import { getInitials } from '@/components/ui/avatar/avatar'
 import { getProblem, getProblemState, incrementProblemViews, listSimilarProblems } from '@/api/problems'
-import { findOpenConnectionSync, studentPartyName } from '@/api/connections'
+import {
+  canRespondInvitation,
+  findInvitationSync,
+  findOpenConnectionSync,
+  studentPartyName,
+} from '@/api/connections'
 import { getCompanySync } from '@/api/users'
 import { read } from '@/api/mock/db'
 import { can } from '@/constants/roles'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { daysLeft, formatDate } from '@/lib/format'
+import {
+  AcceptInvitationModal,
+  RejectInvitationModal,
+} from '@/features/connections/components/respond-invitation-modals'
 import ConnectProblemModal from './connect-problem-modal'
 import DetailSkeleton from './detail-skeleton'
 import AttachmentList from './attachment-list'
@@ -34,6 +43,7 @@ export default function ProblemDetailView({ id }: { id: string }) {
   const { session } = useSession()
   const pathname = usePathname()
   const [connectOpen, setConnectOpen] = useState(false)
+  const [respond, setRespond] = useState<'accept' | 'reject' | null>(null)
   const { data: problem, loading, error, reload } = useApi(() => getProblem(id), [id])
   const similar = useApi(() => (problem ? listSimilarProblems(problem) : Promise.resolve([])), [problem?.id])
 
@@ -75,6 +85,8 @@ export default function ProblemDetailView({ id }: { id: string }) {
   const left = daysLeft(problem.deadline)
   const proposals = read().connections.filter((c) => c.problemId === problem.id && c.status !== 'withdrawn')
   const existing = session ? findOpenConnectionSync(session, { problemId: problem.id }) : null
+  // UC3: email mời của doanh nghiệp mở thẳng trang này -> khu vực Tạo kết nối thành Đồng ý / Từ chối
+  const invitation = session ? findInvitationSync(session, problem.id) : null
 
   let action
   if (!session) {
@@ -94,12 +106,41 @@ export default function ProblemDetailView({ id }: { id: string }) {
       />
     )
   } else if (can(session.role, 'connectToProblem')) {
-    action = existing ? (
+    action = invitation ? (
+      <div className="flex flex-col gap-2">
+        {canRespondInvitation(invitation, session) ? (
+          <>
+            <p className="text-center text-caption text-text-2">
+              {company?.name ?? 'Doanh nghiệp'} đã mời {studentPartyName(invitation)} kết nối bài toán này.
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="danger-outline" fullWidth onClick={() => setRespond('reject')}>
+                Từ chối
+              </Button>
+              <Button variant="accent" fullWidth onClick={() => setRespond('accept')} className="font-semibold">
+                Đồng ý
+              </Button>
+            </div>
+          </>
+        ) : (
+          <p className="rounded-control bg-surface px-3 py-2.5 text-center text-caption text-text-3">
+            {company?.name ?? 'Doanh nghiệp'} đã mời {studentPartyName(invitation)} kết nối bài toán này. Chỉ Trưởng
+            nhóm có thể đồng ý hoặc từ chối.
+          </p>
+        )}
+        <Link
+          href={`/connections?open=${invitation.id}`}
+          className="text-center text-caption font-semibold text-brand hover:underline"
+        >
+          Xem chi tiết lời mời
+        </Link>
+      </div>
+    ) : existing ? (
       <Link
         href={`/connections?open=${existing.id}`}
         className="flex h-11 w-full items-center justify-center rounded-control bg-brand-soft text-body font-semibold text-brand"
       >
-        Đã gửi kết nối · Xem tiến trình
+        {existing.status === 'in_progress' ? 'Đang triển khai' : 'Đã gửi kết nối'} · Xem tiến trình
       </Link>
     ) : state === 'expired' ? (
       <Button fullWidth disabled>
@@ -193,9 +234,25 @@ export default function ProblemDetailView({ id }: { id: string }) {
         <ConnectProblemModal
           open={connectOpen}
           onClose={() => setConnectOpen(false)}
-          problemId={problem.id}
+          problem={problem}
           session={session}
         />
+      )}
+      {session && invitation && canRespondInvitation(invitation, session) && (
+        <>
+          <AcceptInvitationModal
+            open={respond === 'accept'}
+            onClose={() => setRespond(null)}
+            connection={invitation}
+            session={session}
+          />
+          <RejectInvitationModal
+            open={respond === 'reject'}
+            onClose={() => setRespond(null)}
+            connection={invitation}
+            session={session}
+          />
+        </>
       )}
     </PageContainer>
   )

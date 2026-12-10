@@ -303,7 +303,36 @@ export interface Connection {
     result: string
     comment: string
   }
+  /** Thư ngỏ của bên gửi (UC1: nội dung trong ô email; UC2: email mời của doanh nghiệp) */
+  message?: string
+  /** UC3: thông tin nhóm phía sinh viên gửi kèm khi đồng ý lời mời của doanh nghiệp */
+  teamInfo?: string
+  /** C-06: email đã gửi kèm các thao tác của kết nối (yêu cầu, đồng ý, từ chối) */
+  mails?: ConnectionMail[]
 }
+
+export type ConnectionMailKind = 'request' | 'accept' | 'reject'
+
+/** pending = chờ gửi, sent = đã gửi, failed = gửi lỗi */
+export type ConnectionMailStatus = 'pending' | 'sent' | 'failed'
+
+export interface ConnectionMail {
+  id: string
+  kind: ConnectionMailKind
+  senderId: string
+  body: string
+  /** Người nhận (id người dùng; doanh nghiệp = id tài khoản doanh nghiệp) */
+  recipientIds: string[]
+  status: ConnectionMailStatus
+  sentAt?: string
+  createdAt: string
+}
+
+/**
+ * Kết quả gửi email sau một thao tác kết nối: none = không có email; sent = đã gửi; failed = gửi lỗi;
+ * queued = chưa gửi (máy chủ chưa cấu hình gửi email, email giữ trạng thái chờ gửi)
+ */
+export type ConnectionMailDelivery = 'none' | 'sent' | 'failed' | 'queued'
 
 /* ------------------------------------------------------------------ */
 /* Thông báo                                                           */

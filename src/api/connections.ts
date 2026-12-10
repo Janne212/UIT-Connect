@@ -1,19 +1,30 @@
-import type { Connection, Session } from '@/types'
-import { matches } from '@/lib/format'
+import type {
+  Attachment,
+  Connection,
+  ConnectionMail,
+  ConnectionMailDelivery,
+  ConnectionMailKind,
+  Session,
+} from '@/types'
+import { daysLeft, matches } from '@/lib/format'
 import { ApiError } from './errors'
 import { delay, newId, nowISO, prime, read, todayISO, write, type MockDB } from './mock/db'
+import { storeMockFiles } from './mock/files'
 import { pushNotification } from './notifications'
 import { BACKEND } from './backend/config'
-import { act, call, ensure, remember } from './backend/client'
-import { uploadAttachments } from './backend/upload'
+import { act, call, ensure, refresh, remember } from './backend/client'
+import { attachProposal, uploadAttachments } from './backend/upload'
 import {
   acceptConnectionAction,
   approveProposalAction,
   cancelConnectionAction,
   completeConnectionAction,
   createConnectionAction,
+  deliverConnectionMailAction,
   rejectConnectionAction,
   reportProgressAction,
+  respondConnectionAction,
+  sendConnectionRequestAction,
   updateConnectionRequestAction,
   withdrawConnectionAction,
 } from '@/server/bridge/actions'
@@ -150,6 +161,23 @@ export function findOpenConnectionSync(session: Session, target: { problemId?: s
         isParticipant(c, session),
     ) ?? null
   )
+}
+
+/** UC3: phản hồi lời mời của doanh nghiệp: kết nối nhóm -> chỉ Trưởng nhóm; cá nhân -> chính sinh viên được mời */
+export function canRespondInvitation(c: Connection, s: Session) {
+  return c.status === 'pending' && c.initiator === 'company' && canReportProgress(c, s)
+}
+
+/**
+ * UC3: lời mời đang chờ của doanh nghiệp gửi mình / nhóm của mình cho bài toán (email mời mở thẳng trang bài toán).
+ * Có nhiều lời mời (nhóm và cá nhân) thì ưu tiên lời mời mình được phản hồi.
+ */
+export function findInvitationSync(session: Session, problemId: string) {
+  if (session.role !== 'student') return null
+  const list = read().connections.filter(
+    (c) => c.problemId === problemId && c.status === 'pending' && c.initiator === 'company' && isStudentSide(c, session),
+  )
+  return list.find((c) => canRespondInvitation(c, session)) ?? list[0] ?? null
 }
 
 /* ------------------------------------------------------------------ */
@@ -300,6 +328,275 @@ export async function createProductConnection(productId: string, session: Sessio
     )
   })
   return delay(id, 300)
+}
+
+/* ------------------------------------------------------------------ */
+/* Kết nối kèm email (yêu cầu 10/12/2026: UC1, UC2, UC3; C-05, C-06)     */
+/* ------------------------------------------------------------------ */
+
+export interface ConnectionMailDraft {
+  body: string
+  /** Người nhận (id người dùng; doanh nghiệp = id tài khoản doanh nghiệp), phải thuộc kết nối */
+  recipientIds: string[]
+}
+
+export interface ConnectionSendResult {
+  id: string
+  mail: ConnectionMailDelivery
+}
+
+export interface ProblemRequestInput extends ProblemConnectionInput {
+  /** Mô tả cơ bản ý tưởng triển khai (lưu vào Đề xuất kỹ thuật) */
+  idea: string
+  /** Hồ sơ proposal (bắt buộc) */
+  proposal: Attachment | undefined
+  /** Thư ngỏ = nội dung trong ô email, lưu cả khi không gửi email */
+  message: string
+  /** Email gửi doanh nghiệp (kèm bản sao cho người được chọn); null = không gửi email */
+  mail: ConnectionMailDraft | null
+}
+
+export type RespondInput =
+  | { decision: 'accept'; teamInfo: string; mail: ConnectionMailDraft | null }
+  | { decision: 'reject'; reason: string; mail: ConnectionMailDraft }
+
+// Chế độ dữ liệu mẫu: kiểm tra giống server (Zod + database) để popup báo lỗi như nhau ở cả hai chế độ
+function checkMockMail(mail: ConnectionMailDraft | null, max = 3000) {
+  if (!mail) return
+  const body = mail.body.trim()
+  if (body.length < 10) throw new ApiError('Nội dung email cần tối thiểu 10 ký tự', 'mailBody')
+  if (body.length > max) throw new ApiError(`Nội dung email tối đa ${max} ký tự`, 'mailBody')
+  if (!mail.recipientIds.length) throw new ApiError('Hãy chọn ít nhất một người nhận email', 'recipients')
+}
+
+/** Chế độ dữ liệu mẫu không gửi email thật: ghi nhận như đã gửi */
+function mockMail(kind: ConnectionMailKind, senderId: string, mail: ConnectionMailDraft): ConnectionMail {
+  return {
+    id: newId('cm'),
+    kind,
+    senderId,
+    body: mail.body.trim(),
+    recipientIds: [...new Set(mail.recipientIds)],
+    status: 'sent',
+    sentAt: nowISO(),
+    createdAt: nowISO(),
+  }
+}
+
+/**
+ * UC1: sinh viên (cá nhân) / trưởng nhóm gửi yêu cầu tới bài toán kèm hồ sơ proposal, mô tả ý tưởng triển khai và thư
+ * ngỏ; tùy chọn gửi email cho doanh nghiệp (và bản sao cho thành viên được chọn). Yêu cầu nằm ở mục Chờ phản hồi.
+ * Supabase: tạo yêu cầu -> tải proposal (lỗi thì gỡ yêu cầu vừa tạo) -> mới gửi email, để doanh nghiệp mở email là
+ * thấy đủ hồ sơ.
+ */
+export async function sendProblemConnection(
+  problemId: string,
+  session: Session,
+  input: ProblemRequestInput,
+): Promise<ConnectionSendResult> {
+  if (input.mode === 'group' && !input.groupId) throw new ApiError('Vui lòng chọn một nhóm.', 'groupId')
+  if (!input.proposal) throw new ApiError('Hãy đính kèm hồ sơ proposal.', 'proposal')
+  if (BACKEND) {
+    const res = await act(
+      sendConnectionRequestAction({
+        problemId,
+        mode: input.mode,
+        groupId: input.mode === 'group' ? input.groupId : undefined,
+        idea: input.idea,
+        message: input.message,
+        mail: input.mail,
+        deferMail: true,
+      }),
+      { refresh: false },
+    )
+    try {
+      await attachProposal(res.id, [input.proposal])
+      const mail =
+        res.mail === 'queued'
+          ? await act(deliverConnectionMailAction(res.id), { refresh: false }).catch(() => 'failed' as const)
+          : res.mail
+      return { id: res.id, mail }
+    } finally {
+      await refresh()
+    }
+  }
+  const db = read()
+  const problem = db.problems.find((p) => p.id === problemId)
+  if (!problem) throw new ApiError('Bài toán không tồn tại.')
+  const idea = input.idea.trim()
+  if (idea.length < 20) throw new ApiError('Mô tả ý tưởng triển khai cần tối thiểu 20 ký tự', 'idea')
+  if (idea.length > 5000) throw new ApiError('Mô tả ý tưởng triển khai tối đa 5000 ký tự', 'idea')
+  checkMockMail(input.mail)
+  const party = input.mode === 'group' ? { groupId: input.groupId } : { studentId: session.userId }
+  const duplicated = db.connections.some(
+    (c) =>
+      c.problemId === problemId &&
+      ['pending', 'in_progress'].includes(c.status) &&
+      (party.groupId ? c.student.groupId === party.groupId : c.student.studentId === party.studentId),
+  )
+  if (duplicated) throw new ApiError('Bạn (hoặc nhóm) đã gửi yêu cầu kết nối tới bài toán này.')
+  const [attachment] = await storeMockFiles([input.proposal])
+
+  const id = newId('cn')
+  write((d) => {
+    const c: Connection = {
+      id,
+      target: 'problem',
+      problemId,
+      companyId: problem.companyId,
+      student: party,
+      initiator: 'student',
+      createdBy: session.userId,
+      title: problem.title,
+      context: problem.summary,
+      proposal: idea,
+      resources: [],
+      attachment,
+      status: 'pending',
+      stage: 1,
+      progress: 0,
+      createdAt: todayISO(),
+      updatedAt: nowISO(),
+      message: input.message.trim() || undefined,
+      mails: input.mail ? [mockMail('request', session.userId, input.mail)] : [],
+    }
+    d.connections.unshift(c)
+    notifyOtherSide(
+      d,
+      c,
+      session,
+      'Yêu cầu kết nối mới',
+      `${studentPartyName(c, d)} gửi đề xuất cho bài toán “${problem.title}”.`,
+    )
+  })
+  return delay({ id, mail: input.mail ? 'sent' : 'none' }, 300)
+}
+
+/**
+ * UC2 (C-05): doanh nghiệp mời chủ một sản phẩm (nhóm sở hữu / sinh viên đăng sản phẩm cá nhân) vào một bài toán đang mở
+ * của mình, kèm email gửi những sinh viên đã xác nhận trong popup (email có thông tin liên hệ của doanh nghiệp).
+ */
+export async function inviteProductToProblem(
+  productId: string,
+  session: Session,
+  input: { problemId: string; mail: ConnectionMailDraft },
+): Promise<ConnectionSendResult> {
+  if (!input.problemId) throw new ApiError('Hãy chọn bài toán muốn mời kết nối.', 'problemId')
+  if (BACKEND) return act(sendConnectionRequestAction({ problemId: input.problemId, productId, mail: input.mail }))
+  const db = read()
+  const product = db.products.find((p) => p.id === productId)
+  if (!product) throw new ApiError('Sản phẩm không tồn tại.')
+  const problem = db.problems.find((p) => p.id === input.problemId && p.companyId === session.userId)
+  if (!problem) throw new ApiError('Hãy chọn một bài toán của doanh nghiệp.', 'problemId')
+  const taken = db.connections.some(
+    (c) => c.problemId === problem.id && (c.status === 'in_progress' || c.status === 'completed'),
+  )
+  if (problem.status !== 'approved' || daysLeft(problem.deadline) < 0 || taken)
+    throw new ApiError('Bài toán chưa mở nhận kết nối.', 'problemId')
+  checkMockMail(input.mail)
+  // U-03: sản phẩm cá nhân (không có nhóm) -> lời mời gửi tới chính sinh viên đăng sản phẩm
+  const party = product.groupId ? { groupId: product.groupId } : { studentId: product.authorIds[0] }
+  const duplicated = db.connections.some(
+    (c) =>
+      c.problemId === problem.id &&
+      c.status === 'pending' &&
+      (party.groupId ? c.student.groupId === party.groupId : c.student.studentId === party.studentId),
+  )
+  if (duplicated) throw new ApiError('Bên sở hữu sản phẩm đã có yêu cầu đang chờ phản hồi cho bài toán này.')
+  const company = db.companies.find((c) => c.id === session.userId)
+
+  const id = newId('cn')
+  write((d) => {
+    const c: Connection = {
+      id,
+      target: 'problem',
+      problemId: problem.id,
+      productId,
+      companyId: session.userId,
+      student: party,
+      initiator: 'company',
+      createdBy: session.userId,
+      title: problem.title,
+      context: problem.summary,
+      proposal: product.summary,
+      resources: [],
+      status: 'pending',
+      stage: 1,
+      progress: 0,
+      createdAt: todayISO(),
+      updatedAt: nowISO(),
+      message: input.mail.body.trim(),
+      mails: [mockMail('request', session.userId, input.mail)],
+    }
+    d.connections.unshift(c)
+    notifyOtherSide(
+      d,
+      c,
+      session,
+      'Lời mời kết nối từ doanh nghiệp',
+      `${company?.name ?? 'Doanh nghiệp'} mời ${studentPartyName(c, d)} kết nối bài toán “${problem.title}”.`,
+    )
+  })
+  return delay({ id, mail: 'sent' }, 300)
+}
+
+/**
+ * UC3: bên nhận đồng ý (kèm thông tin nhóm) hoặc từ chối (lý do; nội dung email từ chối làm ghi chú) yêu cầu đang chờ,
+ * kèm email phản hồi. Kết nối nhóm: chỉ trưởng nhóm phản hồi; thành viên chỉ xem.
+ */
+export async function respondToConnection(
+  id: string,
+  session: Session,
+  input: RespondInput,
+): Promise<ConnectionSendResult> {
+  if (input.decision === 'reject' && !input.reason) throw new ApiError('Hãy chọn lý do từ chối', 'reason')
+  if (BACKEND) {
+    return act(
+      respondConnectionAction(id, {
+        decision: input.decision,
+        teamInfo: input.decision === 'accept' ? input.teamInfo : undefined,
+        reason: input.decision === 'reject' ? input.reason : undefined,
+        mail: input.mail,
+      }),
+    )
+  }
+  const c = read().connections.find((x) => x.id === id)
+  if (!c || c.status !== 'pending') throw new ApiError('Yêu cầu kết nối không còn chờ phản hồi.')
+  const receiver = getDirection(c, session) === 'received'
+  const allowed = session.role === 'company' ? isCompanySide(c, session) : canActForStudentSide(c, session)
+  if (!receiver || !allowed) throw new ApiError('Chỉ bên nhận yêu cầu mới được phản hồi (kết nối nhóm: trưởng nhóm).')
+  if (input.decision === 'accept' && input.teamInfo.trim().length > 5000)
+    throw new ApiError('Thông tin nhóm tối đa 5000 ký tự', 'teamInfo')
+  checkMockMail(input.mail, input.decision === 'reject' ? 2000 : 3000)
+  mutate(id, session, (x, db) => {
+    if (input.decision === 'accept') {
+      x.status = 'in_progress'
+      x.stage = 1
+      x.teamInfo = input.teamInfo.trim() || undefined
+      notifyOtherSide(db, x, session, 'Yêu cầu kết nối được chấp nhận', `“${x.title}” đã chuyển sang giai đoạn triển khai.`)
+    } else {
+      x.status = 'rejected'
+      x.rejectReason = input.reason
+      x.rejectNote = input.mail.body.trim()
+      notifyOtherSide(db, x, session, 'Yêu cầu kết nối bị từ chối', `“${x.title}”: ${input.reason}.`, 'TC')
+    }
+    if (input.mail) x.mails = [...(x.mails ?? []), mockMail(input.decision, session.userId, input.mail)]
+  })
+  return delay({ id, mail: input.mail ? 'sent' : 'none' })
+}
+
+/** Gửi lại các email chờ gửi / gửi lỗi của chính mình cho kết nối */
+export async function resendConnectionMails(id: string, session: Session): Promise<ConnectionMailDelivery> {
+  if (BACKEND) return act(deliverConnectionMailAction(id))
+  let found = false
+  mutate(id, session, (c) => {
+    c.mails = c.mails?.map((m) => {
+      if (m.senderId !== session.userId || m.status === 'sent') return m
+      found = true
+      return { ...m, status: 'sent', sentAt: nowISO() }
+    })
+  })
+  return delay(found ? 'sent' : 'none')
 }
 
 /* ------------------------------------------------------------------ */

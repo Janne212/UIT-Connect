@@ -4,8 +4,8 @@ import { CONNECTION_BUCKET, POST_BUCKET } from '@/lib/constants';
 import { mapDbError } from '@/lib/errors';
 import type { Database } from '@/types/database';
 import type {
-  attachmentRecordSchema, createConnectionSchema, disbursementSchema, endConnectionSchema, proposalDecisionSchema,
-  respondConnectionSchema, updateConnectionRequestSchema,
+  attachmentRecordSchema, connectionMailSchema, createConnectionSchema, disbursementSchema, endConnectionSchema,
+  proposalDecisionSchema, respondConnectionSchema, updateConnectionRequestSchema,
 } from '@/lib/validation/schemas';
 import type { ActionState, Role } from '@/types/backend';
 
@@ -14,6 +14,8 @@ import type { ActionState, Role } from '@/types/backend';
 //    đại diện nhóm (L-03); doanh nghiệp chỉ mời trên bài toán của mình;
 //  * theo sản phẩm (L-15): chỉ doanh nghiệp, sản phẩm đã duyệt; bên nhận là nhóm sở hữu sản phẩm, hoặc chính sinh viên
 //    đăng sản phẩm cá nhân (U-03: trigger đổi applicant_type thành individual);
+//  * C-05 (UC2): doanh nghiệp mời chủ sản phẩm vào bài toán của mình (problemId + itemId): bên nhận lấy theo sản phẩm
+//    như trên, kiểm tra cả bài toán lẫn sản phẩm;
 //  * thời hạn phản hồi thuộc các lựa chọn của SystemSetting. Không còn giới hạn số đề xuất đang chờ (B-08).
 // company_id do trigger điền (bài toán -> công ty đăng bài; sản phẩm -> công ty của người gửi).
 // Đề xuất dạng LIÊN KẾT ghi ngay; dạng TỆP do trình duyệt tải thẳng lên Storage {id}/… rồi gọi recordAttachment.
@@ -103,14 +105,35 @@ async function setStatus(db: DB, id: string, patch: CrUpdate, fallback: string):
 }
 const withMessage = (res: NonNullable<ActionState>, message: string): ActionState => (res.ok ? { ...res, message } : res);
 
-// Bên nhận: chấp nhận (-> giai đoạn Chờ phê duyệt proposal) / từ chối (lý do + ghi chú)
+// Bên nhận: chấp nhận (-> giai đoạn Chờ phê duyệt proposal) / từ chối (lý do + ghi chú).
+// UC3: đồng ý lời mời của doanh nghiệp kèm thông tin nhóm (team_info chỉ ghi được trong chính lệnh chấp nhận này).
 export async function respondConnection(db: DB, input: z.infer<typeof respondConnectionSchema>): Promise<ActionState> {
   const accept = input.decision === 'accept';
   const res = await setStatus(db, input.id, accept
-    ? { status: 'in_progress' }
+    ? { status: 'in_progress', ...(input.teamInfo ? { team_info: input.teamInfo } : {}) }
     : { status: 'rejected', reason_option_id: input.reasonOptionId ?? null, reason_note: input.reasonNote ?? null },
   'Bạn không có quyền phản hồi yêu cầu này');
   return withMessage(res, accept ? 'Đã đồng ý kết nối' : 'Đã từ chối yêu cầu');
+}
+
+// C-06: lưu email gửi kèm thao tác kết nối (chờ gửi). Trigger tg_cm_before_insert kiểm tra người gửi (người gửi yêu
+// cầu / người vừa phản hồi), người nhận (thuộc kết nối, có người của bên còn lại); mỗi loại email một lần (uq_cm_kind).
+// Gửi thật do src/lib/mail/connection-mail.ts (server) làm sau đó.
+export async function saveConnectionMail(
+  db: DB, userId: string, connectionId: string, kind: 'request' | 'accept' | 'reject', mail: z.infer<typeof connectionMailSchema>,
+): Promise<ActionState> {
+  const { error } = await db.from('ConnectionMail').insert({
+    connection_id: connectionId, kind, sender_id: userId, body: mail.mailBody, recipient_ids: mail.recipientIds,
+  });
+  if (error) return { error: mapDbError(error) };
+  return { ok: true, id: connectionId };
+}
+
+// UC1: tải proposal lỗi -> người gửi gỡ hẳn yêu cầu vừa tạo (RPC kiểm tra: của mình, còn chờ, tạo chưa quá 15 phút)
+export async function discardConnectionRequest(db: DB, id: string): Promise<ActionState> {
+  const { error } = await db.rpc('discard_connection_request', { p_id: id });
+  if (error) return { error: mapDbError(error) };
+  return { ok: true, id };
 }
 
 // Luồng 5: rút yêu cầu đang chờ (người gửi hoặc trưởng nhóm hiện tại). Giữ lịch sử với trạng thái "Đã rút" (L-07).
