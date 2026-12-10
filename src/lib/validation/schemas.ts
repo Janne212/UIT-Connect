@@ -118,7 +118,7 @@ const registerBase = {
   full_name: z.string().trim().min(1, 'Họ tên không được trống').max(120, 'Họ tên tối đa 120 ký tự'),
   email: emailField('Email'),
   password: passwordField,
-  phone: z.preprocess(blank, z.string().trim().regex(/^\+?[0-9 .()-]{8,20}$/, 'Số điện thoại 8–20 ký tự số').optional()),
+  phone: z.preprocess(blank, z.string().trim().regex(/^\+?[0-9 .()-]{8,20}$/, 'Số điện thoại 8-20 ký tự số').optional()),
   accepted_terms: z.preprocess((v) => v === 'on' || v === 'true' || v === true,
     z.literal(true, 'Bạn cần đồng ý điều khoản sử dụng và chính sách bảo mật')),
 };
@@ -176,7 +176,7 @@ export const profileSchema = z.object({
   cohort: optionalText(20, 'Khóa'),
   academic_title: optionalText(30, 'Học hàm/học vị'),
   contact_email: optionalEmail('Email liên hệ'),
-  phone: z.preprocess(blank, z.string().trim().regex(/^\+?[0-9 .()-]{8,20}$/, 'Số điện thoại 8–20 ký tự số').optional()),
+  phone: z.preprocess(blank, z.string().trim().regex(/^\+?[0-9 .()-]{8,20}$/, 'Số điện thoại 8-20 ký tự số').optional()),
   github_url: optionalHttpUrl('GitHub'),
   portfolio_url: optionalHttpUrl('Portfolio'),
 });
@@ -213,7 +213,7 @@ export const teamSchema = z.object({
 });
 export const teamMemberRefSchema = z.object({ teamId: z.uuid(), profileId: z.uuid('Hãy chọn sinh viên') });
 export const joinCodeSchema = z.object({
-  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,40}$/, 'Mã tham gia gồm 6–40 ký tự chữ, số hoặc dấu gạch ngang'),
+  code: z.string().trim().toUpperCase().regex(/^[A-Z0-9-]{6,40}$/, 'Mã tham gia gồm 6-40 ký tự chữ, số hoặc dấu gạch ngang'),
 });
 export const teamInvitationSchema = z.object({ teamId: z.uuid(), decision: z.enum(['accept', 'decline']) });
 
@@ -420,7 +420,7 @@ export const endConnectionSchema = z
   })
   .superRefine((v, ctx) => {
     if (v.outcome === 'cancelled') requireReason('hủy')(v, ctx);
-    if (v.outcome === 'completed' && !v.rating) ctx.addIssue({ code: 'custom', path: ['rating'], message: 'Hãy chấm điểm đánh giá (1–5 sao)' });
+    if (v.outcome === 'completed' && !v.rating) ctx.addIssue({ code: 'custom', path: ['rating'], message: 'Hãy chấm điểm đánh giá (1-5 sao)' });
   });
 
 // B-08: giảng viên / admin xử lý báo cáo spam

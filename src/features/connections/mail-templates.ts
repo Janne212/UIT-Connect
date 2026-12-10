@@ -45,7 +45,7 @@ export function teamInfoTemplate(o: { group?: Group | null; members: { student?:
       `Thành viên (${o.members.length}):`,
       ...o.members.map(
         (m) =>
-          `- ${m.student?.name ?? 'Thành viên'}${m.leader ? ' (Trưởng nhóm)' : ''}${m.student?.faculty ? ` – ${m.student.faculty}` : ''}`,
+          `- ${m.student?.name ?? 'Thành viên'}${m.leader ? ' (Trưởng nhóm)' : ''}${m.student?.faculty ? ` - ${m.student.faculty}` : ''}`,
       ),
       o.product && `Sản phẩm liên quan: ${o.product}`,
       'Kinh nghiệm / thế mạnh của nhóm: ',
@@ -54,7 +54,7 @@ export function teamInfoTemplate(o: { group?: Group | null; members: { student?:
   const s = o.members[0]?.student
   return lines(
     `Sinh viên: ${s?.name ?? ''}`,
-    s?.faculty && `Khoa / chuyên ngành: ${s.faculty}${s.cohort ? ` – ${s.cohort}` : ''}`,
+    s?.faculty && `Khoa / chuyên ngành: ${s.faculty}${s.cohort ? ` - ${s.cohort}` : ''}`,
     o.product && `Sản phẩm liên quan: ${o.product}`,
     'Kinh nghiệm / thế mạnh: ',
   )

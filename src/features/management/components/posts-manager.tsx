@@ -147,19 +147,19 @@ export default function PostsManager() {
       ? {
           key: 'proposals',
           header: 'Số đề xuất',
-          render: (r) => (r.status === 'rejected' ? '—' : r.proposals),
+          render: (r) => (r.status === 'rejected' ? '-' : r.proposals),
         }
       : { key: 'category', header: 'Phân loại', render: (r) => r.category },
     isCompany
       ? {
           key: 'deadline',
           header: 'Hạn nhận',
-          render: (r) => (r.status === 'rejected' ? '—' : formatDate(r.deadline)),
+          render: (r) => (r.status === 'rejected' ? '-' : formatDate(r.deadline)),
         }
       : {
           key: 'proposals',
           header: 'Số đề xuất',
-          render: (r) => (r.status === 'rejected' ? '—' : r.proposals),
+          render: (r) => (r.status === 'rejected' ? '-' : r.proposals),
         },
     {
       key: 'more',

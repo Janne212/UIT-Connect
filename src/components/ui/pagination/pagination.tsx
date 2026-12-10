@@ -75,8 +75,8 @@ function JumpBox({
     return (
       <button
         type="button"
-        aria-label={`${label} (1–${totalPages})`}
-        title={`${label} (1–${totalPages})`}
+        aria-label={`${label} (1-${totalPages})`}
+        title={`${label} (1-${totalPages})`}
         onClick={() => setEditing(true)}
         className={`${boxClass} border-line bg-white text-text-2 hover:border-brand hover:text-brand`}
       >
@@ -90,7 +90,7 @@ function JumpBox({
       ref={inputRef}
       value={value}
       inputMode="numeric"
-      aria-label={`${label} (1–${totalPages})`}
+      aria-label={`${label} (1-${totalPages})`}
       placeholder="…"
       maxLength={String(totalPages).length}
       onChange={(e) => setValue(e.target.value.replace(/\D/g, ''))}
@@ -142,7 +142,7 @@ export default function Pagination({
   if (text === undefined && totalItems !== undefined && pageSize) {
     const from = totalItems === 0 ? 0 : (page - 1) * pageSize + 1
     const to = Math.min(page * pageSize, totalItems)
-    text = `Hiển thị ${from}–${to} trên ${totalItems} ${itemLabel}`
+    text = `Hiển thị ${from}-${to} trên ${totalItems} ${itemLabel}`
   }
 
   return (

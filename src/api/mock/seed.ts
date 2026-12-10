@@ -29,25 +29,25 @@ export const DEMO_PASSWORD = '12345678'
 const baseSkills = {
   languages: ['Python', 'C++', 'JavaScript', 'SQL'],
   tools: ['PyTorch', 'Pandas', 'FastAPI', 'Docker', 'Git'],
-  foreign: ['Tiếng Anh — IELTS 7.0'],
+  foreign: ['Tiếng Anh - IELTS 7.0'],
 }
 
 const baseExperiences = [
   {
-    period: '06/2026 – 09/2026',
+    period: '06/2026 - 09/2026',
     title: 'Thực tập sinh Dữ liệu',
     organization: 'Viettel',
     description:
       'Xây dựng pipeline làm sạch dữ liệu giao dịch và dashboard theo dõi chất lượng dữ liệu hằng ngày.',
   },
   {
-    period: '09/2025 – NAY',
+    period: '09/2025 - NAY',
     title: 'Thành viên CLB Nghiên cứu Khoa học',
     organization: 'Trường Đại học Công nghệ Thông tin',
     description: 'Tổ chức seminar hằng tháng về học máy, hướng dẫn sinh viên năm nhất làm đồ án đầu tiên.',
   },
   {
-    period: '03/2025 – 11/2025',
+    period: '03/2025 - 11/2025',
     title: 'Thành viên đội tuyển ICPC',
     organization: 'Đội tuyển lập trình UIT',
     description: 'Tham gia vòng quốc gia, luyện tập thuật toán và cấu trúc dữ liệu nâng cao.',
@@ -393,7 +393,7 @@ function problem(id: string, companyId: string, title: string, extra: Partial<Pr
     tags: skills,
     collaboration: 'Hợp tác nghiên cứu, có hỗ trợ kinh phí',
     deadline: '2027-01-19',
-    teamSize: '3 – 5 sinh viên',
+    teamSize: '3 - 5 sinh viên',
     postedAt: '2026-11-12',
     views: 1240,
     status: 'approved',
@@ -596,8 +596,8 @@ function product(id: string, groupId: string, title: string, extra: Partial<Prod
     githubUrl: 'https://github.com/uit-connect/demo',
     demoUrl: 'https://youtube.com',
     collaboration: 'Project tốt nghiệp',
-    timeline: 'Tháng 3 – tháng 9/2026',
-    teamSize: '3 – 5 sinh viên',
+    timeline: 'Tháng 3 - tháng 9/2026',
+    teamSize: '3 - 5 sinh viên',
     postedAt: '2026-09-27',
     views: 860,
     status: 'approved',
@@ -698,7 +698,7 @@ export const products: Product[] = [
     status: 'pending',
     review: { submitCount: 1, submittedAt: '2026-12-03' },
   }),
-  product('pr-edubot', 'g-edubot', 'EduBot – Trợ lý ảo AI gia sư cá nhân hóa tích hợp Graph RAG', {
+  product('pr-edubot', 'g-edubot', 'EduBot - Trợ lý ảo AI gia sư cá nhân hóa tích hợp Graph RAG', {
     kind: 'paper',
     faculty: 'CS',
     summary: 'Trợ lý ảo gia sư cho học sinh THPT dựa trên mô hình RAG & Đồ thị tri thức.',
@@ -1463,7 +1463,7 @@ oldGroups.forEach(([id, name, description, leader, others], i) =>
 )
 
 const OLD_COLLABS = ['Hợp tác nghiên cứu, có hỗ trợ kinh phí', 'Hợp tác nghiên cứu, không kinh phí', 'Thực tập có hướng dẫn']
-const OLD_TEAM_SIZES = ['2 – 4 sinh viên', '3 – 5 sinh viên', '4 – 6 sinh viên']
+const OLD_TEAM_SIZES = ['2 - 4 sinh viên', '3 - 5 sinh viên', '4 - 6 sinh viên']
 const unfundedBenefits = defaultBenefits.filter((b) => !b.title.startsWith('Tài trợ'))
 
 // [doanh nghiệp, tiêu đề, lĩnh vực, kỹ năng (khớp SKILLS), tóm tắt]
@@ -1511,7 +1511,7 @@ const oldProblems: [string, string, string, string[], string][] = [
   ['c-zalo', 'Phân tích mức tương tác của tài khoản doanh nghiệp', 'Dữ liệu & Phân tích', ['Data', 'Web'], 'Thống kê tỷ lệ mở tin, nhấp liên kết để doanh nghiệp tối ưu nội dung gửi đi.'],
   ['c-zalo', 'Phát hiện tin nhắn lừa đảo chuyển tiền', 'An toàn thông tin', ['Security', 'NLP'], 'Nhận diện tin nhắn giả danh người thân, cảnh báo trước khi người dùng chuyển khoản.'],
   ['c-zalo', 'Ứng dụng nhỏ đặt lịch cho cửa hàng', 'Web / Mobile', ['Mobile', 'Web'], 'Giúp tiệm tóc, spa nhận lịch hẹn và nhắc khách qua tin nhắn.'],
-  ['c-zalo', 'Dịch tin nhắn Việt – Anh trong nhóm chat', 'Trí tuệ nhân tạo', ['NLP', 'Python'], 'Dịch theo ngữ cảnh hội thoại, giữ nguyên tên riêng và biểu tượng cảm xúc.'],
+  ['c-zalo', 'Dịch tin nhắn Việt - Anh trong nhóm chat', 'Trí tuệ nhân tạo', ['NLP', 'Python'], 'Dịch theo ngữ cảnh hội thoại, giữ nguyên tên riêng và biểu tượng cảm xúc.'],
   ['c-zalo', 'Tự động cắt ảnh đại diện theo khuôn mặt', 'Thị giác máy tính', ['Computer Vision', 'Python'], 'Xác định khuôn mặt và bố cục để ảnh đại diện đẹp ở mọi kích thước hiển thị.'],
   ['c-zalo', 'Dự báo lưu lượng cuộc gọi video theo giờ', 'Dữ liệu & Phân tích', ['Data', 'Cloud'], 'Dự báo tải để điều phối máy chủ trung chuyển, giảm gián đoạn giờ cao điểm.'],
   ['c-zalo', 'Tóm tắt tin nhắn chưa đọc trong nhóm đông thành viên', 'Trí tuệ nhân tạo', ['NLP', 'Machine Learning'], 'Tóm tắt ý chính của hàng trăm tin nhắn để người dùng nắm nhanh nội dung.'],
@@ -1658,7 +1658,7 @@ const oldProducts: [string, string, Product['kind'], string, string, string[], s
   ['g-askuit', 'Nhận dạng tên riêng trong tin tức tiếng Việt', 'paper', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'PyTorch'], 'Đánh giá các mô hình ngôn ngữ trên bộ dữ liệu tin tức tự gán nhãn.'],
   ['g-askuit', 'Tạo đề cương ôn tập từ giáo trình', 'project', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Python'], 'Rút ý chính từng chương thành đề cương, gợi ý câu hỏi ôn tập cuối buổi.'],
   ['g-askuit', 'Đo độ dễ đọc của văn bản tiếng Việt', 'paper', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Machine Learning'], 'Xây thang đo độ khó văn bản cho học sinh tiểu học dựa trên đặc trưng ngôn ngữ.'],
-  ['g-askuit', 'Từ điển thuật ngữ CNTT Anh – Việt', 'product', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Web'], 'Tra thuật ngữ kèm ví dụ ngữ cảnh, gợi ý cách dịch thống nhất cho giáo trình.'],
+  ['g-askuit', 'Từ điển thuật ngữ CNTT Anh - Việt', 'product', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Web'], 'Tra thuật ngữ kèm ví dụ ngữ cảnh, gợi ý cách dịch thống nhất cho giáo trình.'],
   ['g-askuit', 'Phát hiện câu hỏi trùng trên diễn đàn hỏi đáp', 'project', 'CS', 'Trí tuệ nhân tạo', ['NLP', 'Machine Learning'], 'Gợi ý câu hỏi đã có lời giải ngay khi sinh viên đang gõ câu hỏi mới.'],
   ['g-horizon', 'Nhận diện biển báo giao thông Việt Nam', 'project', 'CS', 'Thị giác máy tính', ['Computer Vision', 'PyTorch'], 'Bộ dữ liệu biển báo tự thu thập và mô hình nhận diện chạy thời gian thực.'],
   ['g-horizon', 'Cảnh báo tài xế buồn ngủ qua camera', 'project', 'CS', 'Thị giác máy tính', ['Computer Vision', 'Machine Learning'], 'Theo dõi mắt và tư thế đầu, phát cảnh báo âm thanh khi tài xế có dấu hiệu buồn ngủ.'],
@@ -1698,7 +1698,7 @@ oldProducts.forEach(([groupId, title, kind, faculty, field, tech, summary], i) =
       metrics: [],
       authorIds: groups.find((g) => g.id === groupId)!.members.map((m) => m.studentId),
       collaboration: kind === 'project' ? OLD_PROJECT_FORMS[i % 3] : kind === 'paper' ? 'Nghiên cứu khoa học' : 'Đồ án môn học',
-      timeline: `Tháng ${Math.max(1, month - 4)} – tháng ${month}/${year}`,
+      timeline: `Tháng ${Math.max(1, month - 4)} - tháng ${month}/${year}`,
       postedAt,
       views: 40 + ((i * 131) % 1500),
       review: approved(postedAt),

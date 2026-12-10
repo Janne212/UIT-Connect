@@ -263,7 +263,7 @@ export default function ProductDetailView({ id }: { id: string }) {
           <JoinCard
             details={[
               { label: 'Hình thức', value: product.collaboration },
-              { label: 'Thời gian', value: product.timeline || '—' },
+              { label: 'Thời gian', value: product.timeline || '-' },
               { label: 'Quy mô nhóm', value: personal ? 'Cá nhân' : product.teamSize },
             ]}
             action={action}

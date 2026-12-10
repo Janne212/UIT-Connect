@@ -277,7 +277,7 @@ export const ACHIEVEMENTS = [
   {
     title: 'Giải Nhì ICPC Asia Pacific vòng quốc gia',
     description:
-      'Đội tuyển lập trình của trường vào vòng khu vực châu Á – Thái Bình Dương, xếp trong nhóm dẫn đầu các trường kỹ thuật phía Nam.',
+      'Đội tuyển lập trình của trường vào vòng khu vực châu Á - Thái Bình Dương, xếp trong nhóm dẫn đầu các trường kỹ thuật phía Nam.',
     meta: 'Đội tuyển ICPC UIT · 2025',
   },
   {
