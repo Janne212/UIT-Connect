@@ -41,21 +41,25 @@ export default function ListPanel({
       className={`overflow-hidden rounded-card border border-line bg-white shadow-card ${className}`}
     >
       {(tabs || onSearchChange || toolbar) && (
-        <div className="flex flex-col-reverse gap-2 border-b border-line px-4 pt-3 sm:px-5 lg:flex-row lg:items-end lg:justify-between lg:gap-6">
+        // U-79: thanh trên cùng cao 50 px: chữ tab và ô tìm kiếm cùng căn giữa theo chiều dọc, cách lề trên / dưới đều
+        // nhau (8 px quanh ô tìm kiếm); gạch chân sát mép dưới, đè lên đường viền (trước: tab lệch xuống, ô tìm kiếm
+        // cách lề dưới 8 px nhưng lề trên 12 px). Cùng kiểu với tab trang hồ sơ (U-77)
+        <div className="flex flex-col-reverse gap-1 border-b border-line px-4 pt-2 sm:px-5 lg:min-h-[50px] lg:flex-row lg:items-stretch lg:justify-between lg:gap-6 lg:pt-0">
           {tabs ? (
-            <div className="-mb-px overflow-x-auto">
+            <div className="-mb-px flex overflow-x-auto">
               <TabBar
                 items={tabs}
                 activeKey={activeTab}
                 onChange={onTabChange}
                 variant="underline"
-                className="w-max border-0"
+                stretch
+                className="w-max"
               />
             </div>
           ) : (
             <span />
           )}
-          <div className="flex items-center gap-3 lg:pb-2">
+          <div className="flex items-center gap-3 lg:self-center">
             {toolbar}
             {onSearchChange && (
               <SearchInput

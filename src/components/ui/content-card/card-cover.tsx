@@ -23,6 +23,9 @@ export interface CardCoverProps {
   className?: string
 }
 
+// Huy hiệu (inline-flex, không xuống dòng) cắt "…" khi khung hẹp: đổi sang block để text-overflow có tác dụng
+const FIT = '[&>*]:block [&>*]:max-w-full [&>*]:truncate [&>*]:leading-6'
+
 const heights = { card: 'h-[95px]', hero: 'h-[110px] sm:h-[140px]', showcase: 'h-[120px]', fill: 'h-full' }
 
 /** Phần ảnh bìa phía trên các thẻ nội dung */
@@ -52,8 +55,26 @@ export default function CardCover({
         loading="lazy"
         className={`h-full w-full object-cover ${muted ? 'opacity-70 grayscale' : ''}`}
       />
-      {leftBadge && <div className="absolute top-3 left-3">{leftBadge}</div>}
-      {rightBadge && <div className="absolute top-3 right-3">{rightBadge}</div>}
+      {/* U-75: hai huy hiệu dài không còn dính / đè nhau. Ảnh bìa dạng danh sách (fill, cao như thẻ): huy hiệu phải
+          xuống góc dưới, chéo với huy hiệu trái. Ảnh bìa thấp (thẻ, trang chi tiết): cùng hàng, luôn cách nhau 8 px,
+          huy hiệu trái dài quá thì cắt "…" (huy hiệu phải ngắn: hạn / trạng thái / lượt xem) */}
+      {variant === 'fill' ? (
+        <>
+          {leftBadge && (
+            <div className={`absolute top-3 left-3 max-w-[calc(100%-24px)] ${FIT}`}>{leftBadge}</div>
+          )}
+          {rightBadge && (
+            <div className={`absolute right-3 bottom-3 max-w-[calc(100%-24px)] ${FIT}`}>{rightBadge}</div>
+          )}
+        </>
+      ) : (
+        (leftBadge || rightBadge) && (
+          <div className="absolute inset-x-3 top-3 flex items-start gap-2">
+            <div className={`min-w-0 ${FIT}`}>{leftBadge}</div>
+            {rightBadge && <div className={`ml-auto max-w-[65%] shrink-0 ${FIT}`}>{rightBadge}</div>}
+          </div>
+        )
+      )}
     </div>
   )
 }

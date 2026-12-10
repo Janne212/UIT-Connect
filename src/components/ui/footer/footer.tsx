@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import Icon, { type IconName } from '../icon/icon'
+import FooterHomeLink from './home-link'
 
 export interface FooterLink {
   label: string
@@ -72,16 +73,10 @@ export default function Footer({
           {/* Thương hiệu */}
           <div className="flex flex-col gap-4">
             {logoSrc ? (
-              <>
-                <img
-                  src={logoSrc}
-                  alt={logoAlt}
-                  className={`h-9 w-auto self-start ${logoDarkSrc ? 'dark:hidden' : ''}`}
-                />
-                {logoDarkSrc && (
-                  <img src={logoDarkSrc} alt={logoAlt} className="hidden h-9 w-auto self-start dark:block" />
-                )}
-              </>
+              <FooterHomeLink label={logoAlt}>
+                <img src={logoSrc} alt={logoAlt} className={`h-9 w-auto ${logoDarkSrc ? 'dark:hidden' : ''}`} />
+                {logoDarkSrc && <img src={logoDarkSrc} alt={logoAlt} className="hidden h-9 w-auto dark:block" />}
+              </FooterHomeLink>
             ) : (
               <span className="font-heading text-heading font-extrabold tracking-tight text-brand">
                 {brandText}

@@ -40,7 +40,9 @@ export interface PageBackgroundConfig {
     centerX: number // % chiều rộng
     centerY: number // % chiều cao
     innerRadius: number // % cạnh ngắn
-    spacing: number // % cạnh ngắn
+    spacing: number // % cạnh ngắn: khoảng cách giữa vòng 1 và vòng 2
+    /** U-69: mỗi khoảng sau rộng gấp bao nhiêu lần khoảng trước (1 = cách đều) */
+    spacingGrowth?: number
     count: number
   }
 }
@@ -61,7 +63,9 @@ export const FIGMA_BACKGROUND: PageBackgroundConfig = {
     centerX: 95,
     centerY: 23,
     innerRadius: 23,
-    spacing: 15,
+    // U-69: Figma để cách đều 15; nay vòng trong khít hơn (9) và càng xa mặt trời càng giãn (mỗi khoảng +16%)
+    spacing: 9,
+    spacingGrowth: 1.16,
     count: 12,
   },
 }
@@ -168,6 +172,13 @@ function Rings({
   shortSide: number
 }) {
   if (!day.show) return null
+  // U-69: bán kính vòng i = bán kính trong + tổng các khoảng (khoảng sau giãn hơn khoảng trước)
+  const growth = day.spacingGrowth ?? 1
+  const radius = (i: number) => {
+    let r = day.innerRadius
+    for (let k = 0; k < i; k++) r += day.spacing * growth ** k
+    return (r / 100) * shortSide
+  }
   return (
     <g style={{ '--ring-day': rgb(day.color), '--ring-night': rgb(night.color) } as CSSProperties}>
       {Array.from({ length: day.count }, (_, i) => (
@@ -175,12 +186,17 @@ function Rings({
           key={i}
           cx={x}
           cy={y}
-          r={((day.innerRadius + i * day.spacing) / 100) * shortSide}
+          r={radius(i)}
           fill="none"
           strokeWidth={day.thickness}
           className="transition-[stroke,stroke-opacity] duration-700 [stroke-opacity:var(--a-day)] [stroke:var(--ring-day)] dark:[stroke-opacity:var(--a-night)] dark:[stroke:var(--ring-night)]"
-          // nền tối: các vòng xa mờ dần như quầng trăng
-          style={{ '--a-day': day.opacity, '--a-night': night.opacity * (1 - i / (day.count + 1)) } as CSSProperties}
+          // các vòng xa mờ dần: nền tối như quầng trăng, nền sáng (U-69) như vân nắng loang ra từ mặt trời
+          style={
+            {
+              '--a-day': day.opacity * (1 - i / day.count) ** 1.5,
+              '--a-night': night.opacity * (1 - i / (day.count + 1)),
+            } as CSSProperties
+          }
         />
       ))}
     </g>
