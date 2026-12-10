@@ -170,7 +170,7 @@ export async function requestPasswordResetAction(email: string): Promise<BridgeR
   return { ok: true, data: true } // luôn thành công: không lộ email nào đã đăng ký
 }
 
-// D-01: chuyển từ lớp cũ src/server/actions/auth.ts (đã xóa). Dùng cho trang /reset-password (L-12, chưa có giao diện):
+// D-01: chuyển từ lớp cũ src/server/actions/auth.ts (đã xóa). Dùng cho trang /reset-password (L-12, `updatePassword`):
 // liên kết khôi phục mở phiên tạm qua /auth/confirm, đổi mật khẩu xong thì đăng xuất để đăng nhập lại.
 export async function updatePasswordAction(password: string, confirm: string): Promise<BridgeResult<true>> {
   const parsed = resetPasswordSchema.safeParse({ password, confirm })
@@ -571,6 +571,8 @@ const deliver = (v: Viewer, userId: string, id: string) => deliverConnectionMail
 export async function sendConnectionRequestAction(input: {
   problemId: string; productId?: string; mode?: 'individual' | 'group'; groupId?: string
   idea?: string; message?: string; mail?: MailIn | null; deferMail?: boolean
+  /** U-51: thời hạn phản hồi (ngày) người gửi chọn; thiếu thì lấy mặc định của SystemSetting. Service kiểm tra thuộc các lựa chọn */
+  ttlDays?: number
 }): Promise<BridgeResult<SendResult>> {
   return run(async (v) => {
     const me = requireUser(v, 'student', 'company')
@@ -604,7 +606,7 @@ export async function sendConnectionRequestAction(input: {
         technicalProposal: idea.data.idea,
       }
     }
-    const parsed = createConnectionSchema.safeParse({ ...payload, ttlDays: ttl.defaultDays })
+    const parsed = createConnectionSchema.safeParse({ ...payload, ttlDays: input.ttlDays ?? ttl.defaultDays })
     if (!parsed.success) return zodFail(parsed.error)
     const res = await conn.createConnectionRequest(v.db, { id: me.id, role: me.role }, parsed.data, ttl.options)
     if (!res?.ok || !res.id) return { ok: false, error: res?.error ?? 'Có lỗi xảy ra, vui lòng thử lại' }

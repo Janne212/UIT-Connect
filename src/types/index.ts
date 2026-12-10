@@ -335,6 +335,8 @@ export interface Connection {
   progress: number
   createdAt: string
   updatedAt: string
+  /** U-51: hạn phản hồi của yêu cầu đang chờ (thời điểm ISO); quá hạn mà bên nhận chưa phản hồi thì yêu cầu hết hạn */
+  expiresAt?: string
   rejectReason?: string
   rejectNote?: string
   cancelReason?: string

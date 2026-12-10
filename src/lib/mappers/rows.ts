@@ -167,6 +167,7 @@ export type ConnectionRow = {
   revision_no: number
   created_at: string
   updated_at: string
+  expires_at: string
   ReasonOption: { label: string } | null
   Company: CompanyRefRow | null
   problem: { id: string; Post: { title: string } | null } | null

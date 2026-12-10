@@ -41,6 +41,7 @@ export function toConnection(c: ConnectionRow, companyOwnerId = c.Company?.owner
     progress: c.phase === 'closing' ? 100 : progress,
     createdAt: dateVN(c.created_at),
     updatedAt: c.updated_at,
+    expiresAt: c.expires_at,
     rejectReason: expired ? 'Hết hạn phản hồi' : c.status === 'rejected' ? reason : undefined,
     rejectNote: expired ? 'Bên nhận chưa phản hồi trong thời hạn.' : c.status === 'rejected' ? c.reason_note ?? undefined : undefined,
     cancelReason: c.status === 'cancelled' ? reason : undefined,

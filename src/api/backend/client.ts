@@ -2,6 +2,7 @@ import type { Session } from '@/types'
 import type { BridgeResult } from '@/server/bridge/types'
 import type { Entities, EntityRefs, ReadName, Reads, Snapshot } from '@/server/bridge/reads'
 import { isSessionChanged, reportSession } from '@/lib/session-sync'
+import { CONNECTION_TTL_DEFAULT_DAYS, CONNECTION_TTL_OPTIONS_DAYS } from '@/lib/constants'
 import { ApiError } from '../errors'
 import { invalidate, prime, read } from '../mock/db'
 
@@ -72,7 +73,15 @@ export const meta: {
   pendingReviews: number
   myPosts: MyPost[]
   ttl: { options: number[]; defaultDays: number }
-} = { ready: false, session: null, unread: 0, pendingReviews: 0, myPosts: [], ttl: { options: [3, 7, 14], defaultDays: 7 } }
+} = {
+  ready: false,
+  session: null,
+  unread: 0,
+  pendingReviews: 0,
+  myPosts: [],
+  // U-51: dự phòng khớp SystemSetting (trước ghi [3, 7, 14], thiếu 30)
+  ttl: { options: CONNECTION_TTL_OPTIONS_DAYS, defaultDays: CONNECTION_TTL_DEFAULT_DAYS },
+}
 
 function applySnapshot(s: Snapshot | null) {
   meta.ready = true

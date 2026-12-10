@@ -9,10 +9,11 @@ import Textarea from '@/components/ui/input/textarea'
 import Modal from '@/components/ui/modal/modal'
 import RadioCard from '@/components/ui/radio-card/radio-card'
 import { useToast } from '@/components/ui/toast/toast'
-import { sendProblemConnection } from '@/api/connections'
+import { connectionTtlOptions, sendProblemConnection } from '@/api/connections'
 import { isLeader, listMyGroupsSync } from '@/api/groups'
 import { getCompanySync, getStudentSync } from '@/api/users'
 import { fieldError, generalError, showSendResult } from '@/features/connections/components/mail-result'
+import ResponseDeadlineField from '@/features/connections/components/response-deadline-field'
 import { requestMailTemplate } from '@/features/connections/mail-templates'
 import { useAction } from '@/hooks/use-api'
 import type { Attachment, Problem, Session } from '@/types'
@@ -26,7 +27,7 @@ export interface ConnectProblemModalProps {
 
 const PROPOSAL_ACCEPT = '.pdf,.docx,.pptx'
 const PROPOSAL_EXT = /\.(pdf|docx|pptx)$/i
-const FIELDS = ['groupId', 'proposal', 'idea', 'mailBody', 'message', 'recipients']
+const FIELDS = ['groupId', 'proposal', 'idea', 'ttlDays', 'mailBody', 'message', 'recipients']
 
 /**
  * Popup "Tạo kết nối bài toán" (yêu cầu 10/12/2026, UC1; Figma: Popup tạo kết nối (sinh viên)) - Luồng 4:
@@ -42,6 +43,8 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
   const [groupId, setGroupId] = useState(leaderGroups[0]?.id ?? '')
   const [files, setFiles] = useState<Attachment[]>([])
   const [idea, setIdea] = useState('')
+  // U-51: thời hạn phản hồi (ngày)
+  const [ttlDays, setTtlDays] = useState(() => connectionTtlOptions().defaultDays)
   // null = chưa sửa: dùng mẫu theo tư cách / nhóm đang chọn
   const [body, setBody] = useState<string | null>(null)
   const [sendMail, setSendMail] = useState(true)
@@ -80,6 +83,7 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
     setCopies(null)
     setErrors({})
     action.setError(null)
+    setTtlDays(connectionTtlOptions().defaultDays)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open])
 
@@ -96,6 +100,7 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
       groupId: mode === 'group' ? groupId : undefined,
       idea,
       proposal: files[0],
+      ttlDays,
       message: mailBody,
       // doanh nghiệp sở hữu bài toán luôn nhận email; thành viên được chọn nhận bản sao
       mail: sendMail ? { body: mailBody, recipientIds: [problem.companyId, ...selected] } : null,
@@ -239,6 +244,7 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
             placeholder="Ví dụ: Nhóm đề xuất xây dựng mô hình gợi ý dựa trên lịch sử mua hàng, thử nghiệm trên dữ liệu của doanh nghiệp…"
           />
         </FormField>
+        <ResponseDeadlineField id="connect-ttl" value={ttlDays} onChange={setTtlDays} error={err('ttlDays')} />
         <FormField
           label="Nội dung email gửi doanh nghiệp"
           htmlFor="connect-mail"

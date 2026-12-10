@@ -9,12 +9,13 @@ import Select from '@/components/ui/input/select'
 import Textarea from '@/components/ui/input/textarea'
 import Modal from '@/components/ui/modal/modal'
 import { useToast } from '@/components/ui/toast/toast'
-import { inviteProductToProblem } from '@/api/connections'
+import { connectionTtlOptions, inviteProductToProblem } from '@/api/connections'
 import { getGroupSync } from '@/api/groups'
 import { getProblemState, listProblemsByCompany } from '@/api/problems'
 import { getCompanySync, getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
 import { fieldError, generalError, showSendResult } from '@/features/connections/components/mail-result'
+import ResponseDeadlineField from '@/features/connections/components/response-deadline-field'
 import { companyContactLines, inviteMailTemplate } from '@/features/connections/mail-templates'
 import { useAction, useApi } from '@/hooks/use-api'
 import type { Product, Session } from '@/types'
@@ -26,7 +27,7 @@ export interface ConnectProductModalProps {
   session: Session
 }
 
-const FIELDS = ['problemId', 'mailBody', 'message', 'recipients']
+const FIELDS = ['problemId', 'ttlDays', 'mailBody', 'message', 'recipients']
 
 /**
  * Popup "Tạo kết nối sản phẩm" của doanh nghiệp (yêu cầu 10/12/2026, UC2; C-05): chọn một bài toán đang mở của doanh
@@ -42,6 +43,8 @@ export default function ConnectProductModal({ open, onClose, product, session }:
   // null = mặc định toàn bộ thành viên nhóm (sản phẩm cá nhân: sinh viên đăng)
   const [picked, setPicked] = useState<string[] | null>(null)
   const [copy, setCopy] = useState(true)
+  // U-51: thời hạn phản hồi (ngày)
+  const [ttlDays, setTtlDays] = useState(() => connectionTtlOptions().defaultDays)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const action = useAction(inviteProductToProblem)
   const problems = useApi(() => (open ? listProblemsByCompany(session.userId, false) : Promise.resolve([])), [
@@ -101,6 +104,7 @@ export default function ConnectProductModal({ open, onClose, product, session }:
     if (Object.keys(found).length || !problem) return
     const res = await action.run(product.id, session, {
       problemId: problem.id,
+      ttlDays,
       // bản sao gửi tới email liên hệ của doanh nghiệp (người nhận phía doanh nghiệp = tài khoản doanh nghiệp)
       mail: { body: mailBody, recipientIds: [...selected, ...(copy ? [session.userId] : [])] },
     })
@@ -108,6 +112,7 @@ export default function ConnectProductModal({ open, onClose, product, session }:
     setProblemId('')
     setBody(null)
     setPicked(null)
+    setTtlDays(connectionTtlOptions().defaultDays)
     onClose()
     showSendResult(
       toast,
@@ -176,6 +181,7 @@ export default function ConnectProductModal({ open, onClose, product, session }:
             />
           )}
         </FormField>
+        <ResponseDeadlineField id="invite-ttl" value={ttlDays} onChange={setTtlDays} error={err('ttlDays')} />
 
         <fieldset>
           <legend className="text-caption font-semibold tracking-[0.1px] text-text-2">

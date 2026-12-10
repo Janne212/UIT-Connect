@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import Avatar from '@/components/ui/avatar/avatar'
 import StatusBadge from '@/components/ui/badge/status-badge'
@@ -332,7 +333,12 @@ export default function ConnectionDetailModal({
                 tone="solid"
                 className="!rounded-[4px] text-[8px]"
               />
-              {company?.name}
+              {/* U-49: tên doanh nghiệp mở trang hồ sơ doanh nghiệp */}
+              {company ? (
+                <Link href={`/profiles/company/${company.id}`} className="hover:text-brand hover:underline">
+                  {company.name}
+                </Link>
+              ) : null}
             </p>
             <p className="mt-0.5 text-small text-text-2">
               {formatDate(c.createdAt)}
@@ -340,6 +346,10 @@ export default function ConnectionDetailModal({
                 {' '}
                 · {direction === 'sent' ? 'Bạn đã gửi' : 'Bạn nhận được'}
               </span>
+              {/* U-51: yêu cầu đang chờ: hạn bên nhận phải phản hồi */}
+              {c.status === 'pending' && c.expiresAt && (
+                <span className="text-caption font-semibold text-warning"> · Hạn phản hồi {formatDate(c.expiresAt)}</span>
+              )}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
