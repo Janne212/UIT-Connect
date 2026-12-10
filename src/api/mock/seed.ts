@@ -216,6 +216,8 @@ export const accounts: Account[] = [
   { id: 'c-fpt', role: 'company', email: 'quan.tran@fsoft.com.vn', password: DEMO_PASSWORD },
   { id: 'c-tma', role: 'company', email: 'contact@tma.vn', password: DEMO_PASSWORD },
   { id: 'l-hoang', role: 'lecturer', email: 'hoangltb@uit.edu.vn', password: DEMO_PASSWORD },
+  // L-13: quản trị viên (chỉ có ở chế độ dữ liệu mẫu; bộ demo của Supabase tạo admin bằng SQL, xem docs/MOI-TRUONG.md)
+  { id: 'a-admin', role: 'admin', email: 'admin@uit.edu.vn', password: DEMO_PASSWORD },
 ]
 
 /* ------------------------------------------------------------------ */

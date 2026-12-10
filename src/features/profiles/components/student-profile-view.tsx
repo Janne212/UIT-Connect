@@ -66,7 +66,8 @@ export default function StudentProfileView({
     <PageContainer className="flex animate-fade-in flex-col gap-6">
       <ProfileHero
         name={student.name}
-        subtitle={`${student.faculty} · Khóa ${student.cohort}`}
+        // L-09: hồ sơ hiện ngành; thẻ sản phẩm và bộ lọc vẫn theo khoa
+        subtitle={`${student.major || student.faculty} · Khóa ${student.cohort}`}
         avatarSrc={student.avatarUrl}
         contacts={[
           { icon: 'mail', label: student.email, href: contactHref('mail', student.email) },

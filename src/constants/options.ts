@@ -91,10 +91,29 @@ export const COLLABORATION_OPTIONS: SelectOption[] = Object.values(COLLABORATION
 }))
 
 /**
- * Ô chọn khoa ở form đăng ký: đúng 6 khoa của trường như trang chủ (FACULTIES). Trước đây còn sót "Thiết kế Vi mạch" và
- * hai tên cũ "Kỹ thuật Phần mềm", "Công nghệ Thông tin" (tên trong bảng "Faculty" của database, xem FACULTY_DB_NAME).
+ * L-09: ngành đào tạo của UIT và khoa quản lý ngành. Sinh viên chọn ngành, khoa tự suy ra theo ngành. Tên ngành phải
+ * khớp bảng "Major" (migration 20261210000002): database kiểm tra tên ngành và tự gán khoa. Tên khoa là tên chính thức
+ * của 6 khoa như trang chủ (FACULTIES, U-44); database còn tên cũ ở hai khoa (FACULTY_DB_NAME).
  */
-export const FACULTY_OPTIONS: SelectOption[] = FACULTIES.map((f) => ({ value: f.name, label: f.name }))
+export const MAJORS: { name: string; faculty: string }[] = [
+  { name: 'Khoa học Máy tính', faculty: 'Khoa học Máy tính' },
+  { name: 'Trí tuệ Nhân tạo', faculty: 'Khoa học Máy tính' },
+  { name: 'Kỹ thuật Phần mềm', faculty: 'Công nghệ Phần mềm' },
+  { name: 'Hệ thống Thông tin', faculty: 'Hệ thống Thông tin' },
+  { name: 'Thương mại Điện tử', faculty: 'Hệ thống Thông tin' },
+  { name: 'Khoa học Dữ liệu', faculty: 'Hệ thống Thông tin' },
+  { name: 'Mạng máy tính và Truyền thông dữ liệu', faculty: 'Mạng máy tính & Truyền thông' },
+  { name: 'An toàn Thông tin', faculty: 'Mạng máy tính & Truyền thông' },
+  { name: 'Kỹ thuật Máy tính', faculty: 'Kỹ thuật Máy tính' },
+  { name: 'Công nghệ Thông tin', faculty: 'Khoa học và Kỹ thuật Thông tin' },
+  { name: 'Truyền thông Đa phương tiện', faculty: 'Khoa học và Kỹ thuật Thông tin' },
+  { name: 'Thiết kế Vi mạch', faculty: 'Kỹ thuật Máy tính' },
+]
+
+export const MAJOR_OPTIONS: SelectOption[] = MAJORS.map((m) => ({ value: m.name, label: m.name }))
+
+/** Khoa quản lý của một ngành (chuỗi rỗng nếu ngành không có trong danh mục) */
+export const facultyOfMajor = (major: string) => MAJORS.find((m) => m.name === major)?.faculty ?? ''
 
 /**
  * Bảng "Faculty" của database (migration 0001 của nhóm, không sửa) còn tên cũ ở hai khoa. Lớp nối tra mã khoa theo tên

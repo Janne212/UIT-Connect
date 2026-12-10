@@ -9,30 +9,50 @@ import FormField from '@/components/ui/formfield/formfield'
 import PasswordInput from '@/components/ui/input/password'
 import Select from '@/components/ui/input/select'
 import TextInput from '@/components/ui/input/text'
-import { ApiError, registerCompany, registerCompanyAccount, registerStudent, registerStudentAccount } from '@/api/auth'
+import {
+  ApiError,
+  completeSignup,
+  registerCompany,
+  registerCompanyAccount,
+  registerStudent,
+  registerStudentAccount,
+  type OAuthProfile,
+} from '@/api/auth'
 import { BACKEND } from '@/api/backend/config'
-import { COHORT_OPTIONS, FACULTY_OPTIONS } from '@/constants/options'
+import { COHORT_OPTIONS, MAJOR_OPTIONS, facultyOfMajor } from '@/constants/options'
 import { useAction } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, isPhone, isUrl, type Errors } from '@/lib/validate'
 import PostGateNotice from './post-gate-notice'
 
-type Field = 'name' | 'email' | 'faculty' | 'cohort' | 'phone' | 'website' | 'password' | 'agree'
+type Field = 'name' | 'representative' | 'email' | 'major' | 'cohort' | 'phone' | 'website' | 'password' | 'agree'
 
 const noSubscribe = () => () => {}
 const readNext = () => new URLSearchParams(window.location.search).get('next')
 
-/** Form đăng ký (Figma: 2. Đăng ký SV, 3. Đăng ký DN) - Luồng 1 */
-export default function RegisterForm({ type }: { type: AccountType }) {
+/**
+ * Form đăng ký (Figma: 2. Đăng ký SV, 3. Đăng ký DN) - Luồng 1.
+ * L-08: DN nhập thêm họ tên người đại diện. L-09: SV chọn ngành, khoa tự suy ra theo ngành.
+ * L-14: `complete` = hoàn tất đăng ký sau khi đăng nhập lần đầu bằng Google / Apple (không có ô email, mật khẩu).
+ */
+export default function RegisterForm({
+  type,
+  complete,
+}: {
+  type: AccountType
+  complete?: { email: string; name: string; oauth?: OAuthProfile; switchHref: (type: AccountType) => string }
+}) {
   const isStudent = type === 'student'
   const { signIn } = useSession()
   // U-42: trang đích sau khi đăng ký (khách bấm "Tạo tài khoản" ở popup "Đăng nhập để xem chi tiết"). Đọc sau khi
   // hydrate thay vì useSearchParams để trang đăng ký vẫn vẽ sẵn ở server (không cần bọc Suspense)
   const nextPath = useSyncExternalStore(noSubscribe, readNext, () => null)
   const [form, setForm] = useState({
-    name: '',
-    email: '',
-    faculty: 'Khoa học Máy tính',
+    // Google / Apple trả họ tên: điền sẵn vào ô họ tên (SV) / người đại diện (DN)
+    name: complete && type === 'student' ? complete.name : '',
+    representative: complete && type === 'company' ? complete.name : '',
+    email: complete?.email ?? '',
+    major: '',
     cohort: 'K2024',
     phone: '',
     website: '',
@@ -49,13 +69,14 @@ export default function RegisterForm({ type }: { type: AccountType }) {
       ? await registerStudentAccount({
           name: form.name,
           email: form.email,
-          faculty: form.faculty,
+          major: form.major,
           cohort: form.cohort,
           phone: form.phone,
           password: form.password,
         })
       : await registerCompanyAccount({
           name: form.name,
+          representative: form.representative,
           email: form.email,
           phone: form.phone,
           website: form.website,
@@ -70,20 +91,33 @@ export default function RegisterForm({ type }: { type: AccountType }) {
       ? registerStudent({
           name: form.name,
           email: form.email,
-          faculty: form.faculty,
+          major: form.major,
           cohort: form.cohort,
           phone: form.phone,
           password: form.password,
         })
       : registerCompany({
           name: form.name,
+          representative: form.representative,
           email: form.email,
           phone: form.phone,
           website: form.website,
           password: form.password,
         }),
   )
-  const action = BACKEND ? backendAction : mockAction
+  const completeAction = useAction(async () =>
+    completeSignup({
+      role: type,
+      name: form.name,
+      representative: form.representative,
+      phone: form.phone,
+      major: form.major,
+      cohort: form.cohort,
+      website: form.website,
+      oauth: complete?.oauth,
+    }),
+  )
+  const action = complete ? completeAction : BACKEND ? backendAction : mockAction
 
   const set = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) =>
     setForm((f) => ({ ...f, [key]: value }))
@@ -96,14 +130,18 @@ export default function RegisterForm({ type }: { type: AccountType }) {
           ? 'Vui lòng nhập họ và tên.'
           : 'Vui lòng nhập tên doanh nghiệp.'
         : undefined,
-      email: !form.email.trim()
-        ? 'Vui lòng nhập email.'
-        : !isEmail(form.email)
-          ? 'Email không hợp lệ.'
-          : undefined,
+      representative: !isStudent && !form.representative.trim() ? 'Vui lòng nhập họ tên người đại diện.' : undefined,
+      email: complete
+        ? undefined
+        : !form.email.trim()
+          ? 'Vui lòng nhập email.'
+          : !isEmail(form.email)
+            ? 'Email không hợp lệ.'
+            : undefined,
+      major: isStudent && !form.major ? 'Vui lòng chọn ngành.' : undefined,
       phone: !isPhone(form.phone) ? 'Số điện thoại không hợp lệ.' : undefined,
       website: !isStudent && !isUrl(form.website) ? 'Website không hợp lệ.' : undefined,
-      password: form.password.length < 8 ? 'Mật khẩu tối thiểu 8 ký tự.' : undefined,
+      password: !complete && form.password.length < 8 ? 'Mật khẩu tối thiểu 8 ký tự.' : undefined,
       agree: !form.agree ? 'Bạn cần đồng ý với quy chế để tiếp tục.' : undefined,
     }
     setErrors(next)
@@ -122,10 +160,12 @@ export default function RegisterForm({ type }: { type: AccountType }) {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <PostGateNotice next={nextPath}>
-        Tạo tài khoản để xem chi tiết bài đăng, xong sẽ quay lại bài này.
-      </PostGateNotice>
-      <AccountTypeSelector value={type} next={nextPath} />
+      {!complete && (
+        <PostGateNotice next={nextPath}>
+          Tạo tài khoản để xem chi tiết bài đăng, xong sẽ quay lại bài này.
+        </PostGateNotice>
+      )}
+      <AccountTypeSelector value={type} next={nextPath} hrefFor={complete?.switchHref} />
       <FormField
         label={isStudent ? 'Họ và tên' : 'Tên doanh nghiệp'}
         htmlFor="name"
@@ -141,7 +181,30 @@ export default function RegisterForm({ type }: { type: AccountType }) {
           placeholder={isStudent ? 'Nguyễn Thị Vân' : 'Công ty TNHH FPT Software'}
         />
       </FormField>
-      <FormField label="Email" htmlFor="email" required error={err('email')}>
+      {!isStudent && (
+        <FormField
+          label="Họ tên người đại diện"
+          htmlFor="representative"
+          required
+          error={err('representative')}
+        >
+          <TextInput
+            id="representative"
+            autoComplete="name"
+            value={form.representative}
+            onChange={(e) => set('representative', e.target.value)}
+            invalid={!!err('representative')}
+            placeholder="Trần Minh Quân"
+          />
+        </FormField>
+      )}
+      <FormField
+        label="Email"
+        htmlFor="email"
+        required={!complete}
+        hint={complete ? 'Email của tài khoản Google / Apple, không đổi được.' : undefined}
+        error={err('email')}
+      >
         <TextInput
           id="email"
           type="email"
@@ -149,17 +212,26 @@ export default function RegisterForm({ type }: { type: AccountType }) {
           value={form.email}
           onChange={(e) => set('email', e.target.value)}
           invalid={!!err('email')}
+          disabled={!!complete}
           placeholder={isStudent ? '24521981@gm.uit.edu.vn' : 'quan.tran@fsoft.com.vn'}
         />
       </FormField>
       {isStudent && (
         <div className="grid gap-4 sm:grid-cols-[1.3fr_1fr]">
-          <FormField label="Khoa / Chuyên ngành" htmlFor="faculty" required>
+          <FormField
+            label="Ngành"
+            htmlFor="major"
+            required
+            hint={form.major ? `Thuộc khoa ${facultyOfMajor(form.major)}.` : undefined}
+            error={err('major')}
+          >
             <Select
-              id="faculty"
-              options={FACULTY_OPTIONS}
-              value={form.faculty}
-              onChange={(e) => set('faculty', e.target.value)}
+              id="major"
+              options={MAJOR_OPTIONS}
+              placeholder="Chọn ngành"
+              value={form.major}
+              onChange={(e) => set('major', e.target.value)}
+              invalid={!!err('major')}
             />
           </FormField>
           <FormField label="Khóa" htmlFor="cohort">
@@ -199,21 +271,23 @@ export default function RegisterForm({ type }: { type: AccountType }) {
           />
         </FormField>
       )}
-      <FormField
-        label="Mật khẩu"
-        htmlFor="password"
-        required
-        hint="Tối thiểu 8 ký tự."
-        error={err('password')}
-      >
-        <PasswordInput
-          id="password"
-          autoComplete="new-password"
-          value={form.password}
-          onChange={(e) => set('password', e.target.value)}
-          invalid={!!err('password')}
-        />
-      </FormField>
+      {!complete && (
+        <FormField
+          label="Mật khẩu"
+          htmlFor="password"
+          required
+          hint="Tối thiểu 8 ký tự."
+          error={err('password')}
+        >
+          <PasswordInput
+            id="password"
+            autoComplete="new-password"
+            value={form.password}
+            onChange={(e) => set('password', e.target.value)}
+            invalid={!!err('password')}
+          />
+        </FormField>
+      )}
       <div className="border-t border-line pt-3">
         <Checkbox
           checked={form.agree}
@@ -236,17 +310,25 @@ export default function RegisterForm({ type }: { type: AccountType }) {
       </div>
       {apiError && !apiError.field && <p className="text-caption text-danger">{apiError.message}</p>}
       <Button type="submit" fullWidth disabled={action.pending || leaving}>
-        {action.pending ? 'Đang tạo tài khoản…' : leaving ? 'Đang đăng nhập…' : 'Đăng ký'}
+        {action.pending
+          ? 'Đang tạo tài khoản…'
+          : leaving
+            ? 'Đang đăng nhập…'
+            : complete
+              ? 'Hoàn tất đăng ký'
+              : 'Đăng ký'}
       </Button>
-      <p className="text-center text-body text-text-2">
-        Đã có tài khoản?{' '}
-        <Link
-          href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'}
-          className="font-semibold text-brand hover:underline"
-        >
-          Đăng nhập
-        </Link>
-      </p>
+      {!complete && (
+        <p className="text-center text-body text-text-2">
+          Đã có tài khoản?{' '}
+          <Link
+            href={nextPath ? `/login?next=${encodeURIComponent(nextPath)}` : '/login'}
+            className="font-semibold text-brand hover:underline"
+          >
+            Đăng nhập
+          </Link>
+        </p>
+      )}
     </form>
   )
 }

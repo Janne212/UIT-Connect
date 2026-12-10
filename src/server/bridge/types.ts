@@ -15,4 +15,8 @@ export const FIELD_ALIAS: Record<string, string> = {
   'tag_names.fields': 'field',
   'tag_names.techs': 'skills',
   recipientIds: 'recipients',
+  // L-28: ô bắt buộc của form đăng bài
+  highlights: 'highlightsText',
+  benefits: 'benefitsText',
+  deliverables: 'expectedText',
 }

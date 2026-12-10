@@ -8,6 +8,7 @@ import Button from '@/components/ui/button/button'
 import EditableTagList from '@/components/ui/edit-profile-panel/editable-tag-list'
 import FormField from '@/components/ui/formfield/formfield'
 import Icon from '@/components/ui/icon/icon'
+import Select from '@/components/ui/input/select'
 import TextInput from '@/components/ui/input/text'
 import Textarea from '@/components/ui/input/textarea'
 import PageSectionHeader from '@/components/ui/pagehero/section'
@@ -15,6 +16,7 @@ import ProfileSidebarCard, { SidebarAchievement } from '@/components/ui/card/pro
 import { useToast } from '@/components/ui/toast/toast'
 import { getStudentSync, updateStudent } from '@/api/users'
 import type { ApiError } from '@/api/errors'
+import { MAJOR_OPTIONS, facultyOfMajor } from '@/constants/options'
 import { useAction, useDbVersion } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, isPhone, type Errors } from '@/lib/validate'
@@ -201,6 +203,23 @@ export default function StudentSettingsForm() {
                 inputSize="sm"
                 value={form.headline}
                 onChange={(e) => set('headline', e.target.value)}
+              />
+            </FormField>
+            {/* L-09: chọn ngành, khoa tự theo ngành */}
+            <FormField
+              label="Ngành"
+              htmlFor="major"
+              hint={form.major && facultyOfMajor(form.major) ? `Thuộc khoa ${facultyOfMajor(form.major)}.` : undefined}
+            >
+              <Select
+                id="major"
+                inputSize="sm"
+                options={MAJOR_OPTIONS}
+                placeholder="Chọn ngành"
+                value={form.major ?? ''}
+                onChange={(e) =>
+                  setForm((f) => (f ? { ...f, major: e.target.value, faculty: facultyOfMajor(e.target.value) || f.faculty } : f))
+                }
               />
             </FormField>
             <div className="grid gap-4 sm:grid-cols-2">

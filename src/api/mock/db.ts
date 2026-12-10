@@ -91,6 +91,8 @@ function load() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
     if (raw) db = { ...createSeed(), ...JSON.parse(raw) }
+    // L-13: dữ liệu đã lưu từ trước khi có tài khoản mẫu mới (vd quản trị viên): thêm tài khoản còn thiếu, giữ nguyên phần còn lại
+    for (const a of seed.accounts) if (!db.accounts.some((x) => x.id === a.id)) db.accounts.push(structuredClone(a))
   } catch {
     // localStorage bị chặn hoặc dữ liệu hỏng: dùng dữ liệu mẫu
   }

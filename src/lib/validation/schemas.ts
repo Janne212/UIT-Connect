@@ -127,7 +127,8 @@ export const registerSchema = z.discriminatedUnion('role', [
     role: z.literal('student'),
     ...registerBase,
     faculty_code: optionalText(20, 'Khoa'),
-    major: optionalText(120, 'Chuyên ngành'),
+    // L-09: bắt buộc chọn ngành; database tự gán khoa theo ngành (trg_profile_major)
+    major: z.string('Vui lòng chọn ngành').trim().min(1, 'Vui lòng chọn ngành').max(120),
     cohort: optionalText(20, 'Khóa'),
   }),
   z.object({
@@ -135,6 +136,27 @@ export const registerSchema = z.discriminatedUnion('role', [
     ...registerBase,
     // có tên doanh nghiệp thì trigger tạo luôn hồ sơ "Company"; để trống thì điền sau ở trang Hồ sơ doanh nghiệp
     company_name: z.preprocess(blank, z.string().trim().min(2, 'Tên doanh nghiệp từ 2 đến 200 ký tự').max(200).optional()),
+    website: optionalHttpUrl('Website'),
+  }),
+], { error: 'Hãy chọn loại tài khoản Sinh viên hoặc Doanh nghiệp' });
+
+// L-14: hoàn tất đăng ký sau khi đăng nhập lần đầu bằng Google / Apple (không có email, mật khẩu). Khóa = khóa của RPC
+// complete_signup. DN: full_name là họ tên người đại diện (L-08).
+export const completeSignupSchema = z.discriminatedUnion('role', [
+  z.object({
+    role: z.literal('student'),
+    full_name: registerBase.full_name,
+    phone: registerBase.phone,
+    accepted_terms: registerBase.accepted_terms,
+    major: z.string('Vui lòng chọn ngành').trim().min(1, 'Vui lòng chọn ngành').max(120),
+    cohort: optionalText(20, 'Khóa'),
+  }),
+  z.object({
+    role: z.literal('company'),
+    full_name: registerBase.full_name,
+    phone: registerBase.phone,
+    accepted_terms: registerBase.accepted_terms,
+    company_name: z.string('Vui lòng nhập tên doanh nghiệp').trim().min(2, 'Tên doanh nghiệp từ 2 đến 200 ký tự').max(200),
     website: optionalHttpUrl('Website'),
   }),
 ], { error: 'Hãy chọn loại tài khoản Sinh viên hoặc Doanh nghiệp' });
@@ -209,6 +231,14 @@ const tagNames = z.object({
   techs: z.array(z.string().trim().min(1).max(60)).max(20, 'Tối đa 20 công nghệ / kỹ năng').default([]),
 }).optional();
 
+// L-28: trường bắt buộc giống form đăng bài (database kiểm tra lại khi bài vào lượt duyệt: app.assert_post_complete).
+// Gắn nhãn bằng id (tag_ids, bộ test / lớp cũ) thì loại nhãn chỉ database biết: để database kiểm tra.
+function requireTags(v: { tag_ids: number[]; tag_names?: { fields: string[]; techs: string[] } }, ctx: z.RefinementCtx, techLabel: string) {
+  if (v.tag_ids.length) return;
+  if (!v.tag_names?.fields.length) ctx.addIssue({ code: 'custom', path: ['tag_names', 'fields'], message: 'Hãy chọn lĩnh vực' });
+  if (!v.tag_names?.techs.length) ctx.addIssue({ code: 'custom', path: ['tag_names', 'techs'], message: `Hãy chọn ít nhất một ${techLabel}` });
+}
+
 // ---------------------------------------------------------------- Project / product / paper
 // L-18: tác giả = cả nhóm (không còn member_ids). L-26: GVHD gắn được cho mọi loại (không chỉ project).
 // U-03: không gửi team_id = sản phẩm cá nhân (tác giả = người đăng).
@@ -242,6 +272,8 @@ export const portfolioItemSchema = z
       ctx.addIssue({ code: 'custom', path: ['project_form'], message: 'Hình thức chỉ dành cho project' });
     if (v.started_on && v.finished_on && v.finished_on < v.started_on)
       ctx.addIssue({ code: 'custom', path: ['finished_on'], message: 'Ngày kết thúc không được trước ngày bắt đầu' });
+    requireTags(v, ctx, 'công nghệ sử dụng');
+    if (!v.highlights.length) ctx.addIssue({ code: 'custom', path: ['highlights'], message: 'Hãy nhập kết quả nổi bật' });
   });
 
 // ---------------------------------------------------------------- Bài toán doanh nghiệp
@@ -270,6 +302,9 @@ export const problemSchema = z
     const min = v.team_size_min ?? 3;
     const max = v.team_size_max ?? 5;
     if (min > max) ctx.addIssue({ code: 'custom', path: ['team_size_max'], message: 'Quy mô tối đa phải ≥ tối thiểu' });
+    requireTags(v, ctx, 'kỹ năng mong muốn');
+    if (!v.benefits.length) ctx.addIssue({ code: 'custom', path: ['benefits'], message: 'Hãy nhập quyền lợi' });
+    if (!v.deliverables.length) ctx.addIssue({ code: 'custom', path: ['deliverables'], message: 'Hãy nhập kết quả mong đợi' });
   });
 
 export const postRefSchema = z.object({ id: z.uuid() });

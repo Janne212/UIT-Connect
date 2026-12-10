@@ -749,37 +749,39 @@ export type Database = {
         }
         Relationships: []
       }
-      ItemMember: {
+      Major: {
         Row: {
-          item_id: string
-          profile_id: string
-          team_id: string
+          code: string
+          faculty_id: number
+          id: number
+          is_active: boolean
+          name: string
+          sort_order: number
         }
         ComputedFields: never
         Insert: {
-          item_id: string
-          profile_id: string
-          team_id: string
+          code: string
+          faculty_id: number
+          id?: never
+          is_active?: boolean
+          name: string
+          sort_order?: number
         }
         Update: {
-          item_id?: string
-          profile_id?: string
-          team_id?: string
+          code?: string
+          faculty_id?: number
+          id?: never
+          is_active?: boolean
+          name?: string
+          sort_order?: number
         }
         Relationships: [
           {
-            foreignKeyName: 'fk_im_item'
-            columns: ['item_id', 'team_id']
+            foreignKeyName: 'Major_faculty_id_fkey'
+            columns: ['faculty_id']
             isOneToOne: false
-            referencedRelation: 'PortfolioItem'
-            referencedColumns: ['id', 'team_id']
-          },
-          {
-            foreignKeyName: 'fk_im_member'
-            columns: ['team_id', 'profile_id']
-            isOneToOne: false
-            referencedRelation: 'TeamMember'
-            referencedColumns: ['team_id', 'profile_id']
+            referencedRelation: 'Faculty'
+            referencedColumns: ['id']
           },
         ]
       }
@@ -1309,6 +1311,7 @@ export type Database = {
           portfolio_url: string | null
           privacy_version_accepted: string | null
           role: Database['public']['Enums']['UserRole']
+          signup_pending: boolean
           student_code: string | null
           terms_version_accepted: string | null
           updated_at: string
@@ -1333,6 +1336,7 @@ export type Database = {
           portfolio_url?: string | null
           privacy_version_accepted?: string | null
           role?: Database['public']['Enums']['UserRole']
+          signup_pending?: boolean
           student_code?: string | null
           terms_version_accepted?: string | null
           updated_at?: string
@@ -1356,6 +1360,7 @@ export type Database = {
           portfolio_url?: string | null
           privacy_version_accepted?: string | null
           role?: Database['public']['Enums']['UserRole']
+          signup_pending?: boolean
           student_code?: string | null
           terms_version_accepted?: string | null
           updated_at?: string
@@ -1935,6 +1940,25 @@ export type Database = {
       }
     }
     Functions: {
+      admin_list_accounts: {
+        Args: { p_limit?: number; p_offset?: number; p_query?: string; p_role?: string; p_status?: string }
+        Returns: {
+          company_name: string
+          created_at: string
+          email: string
+          faculty_name: string
+          full_name: string
+          id: string
+          is_active: boolean
+          last_sign_in_at: string
+          major: string
+          role: Database['public']['Enums']['UserRole']
+          signup_pending: boolean
+          student_code: string
+          total_count: number
+        }[]
+      }
+      admin_update_account: { Args: { p: Json; p_user: string }; Returns: undefined }
       attachment_link: { Args: { p_id: string }; Returns: Json }
       complete_connection: {
         Args: {
@@ -1946,6 +1970,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      complete_signup: { Args: { p: Json }; Returns: undefined }
       create_business_problem: { Args: { p: Json }; Returns: string }
       create_portfolio_item: { Args: { p: Json }; Returns: string }
       custom_access_token_hook: { Args: { event: Json }; Returns: Json }

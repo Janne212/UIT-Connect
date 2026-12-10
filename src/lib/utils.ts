@@ -17,6 +17,14 @@ export function normalizeKeyword(input: string | undefined | null): string {
     .trim();
 }
 
+/**
+ * D-03: từ khóa (đã qua normalizeKeyword) -> to_tsquery tìm theo TIỀN TỐ của từng từ: "nguy h" -> "nguy:* & h:*",
+ * gõ dở vẫn ra kết quả. normalizeKeyword đã bỏ mọi ký tự đặc biệt nên không chèn được cú pháp tsquery.
+ */
+export function prefixTsQuery(keyword: string): string {
+  return keyword.split(' ').filter(Boolean).map((w) => `${w}:*`).join(' & ');
+}
+
 const dateFmt = new Intl.DateTimeFormat('vi-VN', { dateStyle: 'medium', timeZone: 'Asia/Ho_Chi_Minh' });
 const dateTimeFmt = new Intl.DateTimeFormat('vi-VN', {
   dateStyle: 'short',

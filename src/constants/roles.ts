@@ -11,6 +11,7 @@ export const ROLE_LABEL: Record<Role, string> = {
   student: 'Sinh viên',
   company: 'Doanh nghiệp',
   lecturer: 'Giảng viên',
+  admin: 'Quản trị viên',
 }
 
 /** Trang đích sau khi đăng nhập */
@@ -18,6 +19,8 @@ export const ROLE_HOME: Record<Role, string> = {
   student: '/problems',
   company: '/products',
   lecturer: '/review',
+  // L-13: admin là người nắm quyền chính: vào thẳng trang Quản trị tài khoản, vẫn duyệt bài như giảng viên
+  admin: '/admin',
 }
 
 /* ------------------------------------------------------------------ */
@@ -51,6 +54,12 @@ export const ROLE_NAV: Record<Role, NavItem[]> = {
     { key: 'problems', label: 'Bài toán doanh nghiệp', href: '/problems' },
     { key: 'products', label: 'Sản phẩm sinh viên', href: '/products' },
     { key: 'review', label: 'Duyệt bài đăng', href: '/review' },
+  ],
+  admin: [
+    { key: 'problems', label: 'Bài toán doanh nghiệp', href: '/problems' },
+    { key: 'products', label: 'Sản phẩm sinh viên', href: '/products' },
+    { key: 'review', label: 'Duyệt bài đăng', href: '/review' },
+    { key: 'admin', label: 'Quản trị', href: '/admin' },
   ],
 }
 
@@ -94,6 +103,11 @@ export const ACCOUNT_MENU: Record<Role, AccountMenuItem[]> = {
     { key: 'notifications', label: 'Thông báo', href: '/notifications', badge: 'unreadNotifications' },
     { key: 'review', label: 'Duyệt bài đăng', href: '/review', badge: 'pendingReviews' },
   ],
+  admin: [
+    { key: 'admin', label: 'Quản trị tài khoản', href: '/admin' },
+    { key: 'notifications', label: 'Thông báo', href: '/notifications', badge: 'unreadNotifications' },
+    { key: 'review', label: 'Duyệt bài đăng', href: '/review', badge: 'pendingReviews' },
+  ],
 }
 
 /* ------------------------------------------------------------------ */
@@ -111,8 +125,10 @@ export const PERMISSIONS = {
   connectToProduct: ['company'],
   /** Quản lý nhóm */
   manageGroups: ['student'],
-  /** Duyệt bài đăng */
-  reviewPosts: ['lecturer'],
+  /** Duyệt bài đăng; xem bài chưa duyệt của người khác */
+  reviewPosts: ['lecturer', 'admin'],
+  /** L-13: quản trị tài khoản (khóa / mở khóa, đổi vai trò, sửa MSSV) */
+  manageAccounts: ['admin'],
 } satisfies Record<string, Role[]>
 
 export type Permission = keyof typeof PERMISSIONS
@@ -135,6 +151,10 @@ interface RouteRule {
   exact?: boolean
   childrenOnly?: boolean
 }
+/** L-14: trang hoàn tất đăng ký sau khi đăng nhập lần đầu bằng Google / Apple (chọn vai trò, ngành / tên DN) */
+export const COMPLETE_SIGNUP_PATH = '/register/complete'
+/** Tài khoản chưa hoàn tất đăng ký chỉ vào được các trang này (còn lại chuyển về COMPLETE_SIGNUP_PATH) */
+export const PENDING_ALLOWED = [COMPLETE_SIGNUP_PATH, '/auth', '/api', '/terms', '/privacy']
 
 /**
  * Route cần đăng nhập và vai trò được vào.
@@ -144,8 +164,8 @@ interface RouteRule {
 export const PROTECTED_ROUTES: RouteRule[] = [
   // U-42: khách phải đăng nhập mới xem được chi tiết bài toán / sản phẩm (danh sách vẫn công khai). Chỉ chặn ở giao
   // diện: database vẫn cho khách đọc bài đã duyệt (docs/TRANG-THAI.md mục 22)
-  { prefix: '/problems', roles: ['student', 'company', 'lecturer'], childrenOnly: true },
-  { prefix: '/products', roles: ['student', 'company', 'lecturer'], childrenOnly: true },
+  { prefix: '/problems', roles: ['student', 'company', 'lecturer', 'admin'], childrenOnly: true },
+  { prefix: '/products', roles: ['student', 'company', 'lecturer', 'admin'], childrenOnly: true },
   { prefix: '/profiles/student', roles: ['student'], exact: true },
   { prefix: '/profiles/company', roles: ['company'], exact: true },
   { prefix: '/groups', roles: ['student'], exact: true },
@@ -157,8 +177,9 @@ export const PROTECTED_ROUTES: RouteRule[] = [
   { prefix: '/settings/student', roles: ['student'] },
   { prefix: '/settings/company', roles: ['company'] },
   { prefix: '/connections', roles: ['student', 'company'] },
-  { prefix: '/review', roles: ['lecturer'] },
-  { prefix: '/notifications', roles: ['student', 'company', 'lecturer'] },
+  { prefix: '/review', roles: ['lecturer', 'admin'] },
+  { prefix: '/notifications', roles: ['student', 'company', 'lecturer', 'admin'] },
+  { prefix: '/admin', roles: ['admin'] },
 ]
 
 export function findRouteRule(pathname: string) {

@@ -11,12 +11,13 @@ export type Viewer = {
   user: { id: string; role: Role; frontendRole: FrontendRole } | null
 }
 
-// Frontend chỉ có 3 vai trò; admin tạm đi theo quyền route của giảng viên (FLAW B-01, L-13)
-export const toFrontendRole = (role: Role): FrontendRole => (role === 'admin' ? 'lecturer' : role)
+// L-13: frontend có đủ 4 vai trò (trước: admin đi theo giao diện giảng viên, FLAW B-01). Giữ hàm để một chỗ đổi kiểu.
+export const toFrontendRole = (role: Role): FrontendRole => role
 
 export async function getViewer(): Promise<Viewer> {
   const [db, profile] = await Promise.all([createClient(), getCurrentProfile()])
-  const user = profile && profile.is_active
+  // L-14: tài khoản Google / Apple chưa hoàn tất đăng ký coi như khách (database cũng chặn ghi, xem complete_signup)
+  const user = profile && profile.is_active && !profile.signup_pending
     ? { id: profile.id, role: profile.role, frontendRole: toFrontendRole(profile.role) }
     : null
   return { db, user }
