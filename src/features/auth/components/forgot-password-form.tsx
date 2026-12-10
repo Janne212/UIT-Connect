@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useState, type FormEvent } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Button from '@/components/ui/button/button'
+import LinkButton from '@/components/ui/button/link-button'
 import FormField from '@/components/ui/formfield/formfield'
 import Icon from '@/components/ui/icon/icon'
 import TextInput from '@/components/ui/input/text'
@@ -50,16 +51,14 @@ export default function ForgotPasswordForm() {
             Mở liên kết trong email (dữ liệu mẫu) <Icon name="arrow-right" size={14} />
           </Link>
         )}
-        <div className="mt-5 flex justify-center gap-3">
-          <Button variant="secondary" size="sm" onClick={() => setSent(false)}>
+        {/* U-68: hai nút cùng cỡ, cùng độ rộng (trước: nút "Gửi lại" và link "Về đăng nhập" khác chiều cao / cỡ chữ) */}
+        <div className="mx-auto mt-5 grid max-w-xs grid-cols-2 gap-3">
+          <Button variant="secondary" size="sm" fullWidth onClick={() => setSent(false)}>
             Gửi lại
           </Button>
-          <Link
-            href="/login"
-            className="inline-flex h-9 items-center rounded-control bg-brand px-4 text-small font-semibold text-on-brand hover:bg-brand-hover"
-          >
+          <LinkButton href="/login" size="sm" fullWidth>
             Về đăng nhập
-          </Link>
+          </LinkButton>
         </div>
       </div>
     )
