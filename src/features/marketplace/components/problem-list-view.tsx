@@ -34,8 +34,17 @@ const SELECTS = [
     options: FIELD_OPTIONS,
     placeholder: 'Tất cả lĩnh vực',
     multiple: true,
+    // U-87: gõ để tìm trong danh sách
+    searchPlaceholder: 'Tìm lĩnh vực…',
   },
-  { key: 'skills', label: 'Công nghệ', options: SKILL_OPTIONS, placeholder: 'Tất cả công nghệ', multiple: true },
+  {
+    key: 'skills',
+    label: 'Công nghệ',
+    options: SKILL_OPTIONS,
+    placeholder: 'Tất cả công nghệ',
+    multiple: true,
+    searchPlaceholder: 'Tìm công nghệ…',
+  },
   { key: 'state', label: 'Trạng thái', options: PROBLEM_STATE_OPTIONS, placeholder: 'Tất cả trạng thái' },
   { key: 'sort', label: 'Sắp xếp', options: SORT_OPTIONS, placeholder: 'Mới nhất' },
 ]

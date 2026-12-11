@@ -27,6 +27,7 @@ import { FIELDS, PRODUCT_KIND_INFO, SKILLS } from '@/constants/options'
 import { useAction, useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { isUrl, hasErrors, type Errors } from '@/lib/validate'
+import { canonicalTags } from '@/lib/format'
 import type { Attachment, ProductKind } from '@/types'
 import { FormSection, sameValues, useDraftAutosave } from './form-shared'
 import UcaiSummaryField from './ucai-summary-field'
@@ -148,8 +149,9 @@ export default function ProductForm() {
         description: p.description.join('\n'),
         summary: p.summary,
         highlightsText: p.highlights.join('\n'),
-        fields: [p.field],
-        tech: p.tech,
+        // U-86: tên cũ ("Trí tuệ nhân tạo", "NLP") đổi sang tên trong danh mục mới
+        fields: canonicalTags([p.field], FIELDS),
+        tech: canonicalTags(p.tech, SKILLS),
         link: p.githubUrl ?? '',
         advisor: p.advisor ?? '',
         groupId: p.groupId,
@@ -160,7 +162,13 @@ export default function ProductForm() {
     } else {
       // U-80: tệp chọn từ máy của bản nháp mở lại sau (IndexedDB)
       const restored = draft.restore((files) => setV((x) => ({ ...x, attachments: [...x.attachments, ...files] })))
-      if (restored) setV(restored)
+      // U-86: bản nháp cũ có thể còn tên lĩnh vực / công nghệ cũ
+      if (restored)
+        setV({
+          ...restored,
+          fields: canonicalTags(restored.fields, FIELDS),
+          tech: canonicalTags(restored.tech, SKILLS),
+        })
       setOriginal(empty)
     }
     setLoadedFor(key)
@@ -372,7 +380,10 @@ export default function ProductForm() {
                 value={v.tech}
                 onChange={(x) => set('tech', x)}
                 suggestions={SKILLS}
-                placeholder="Thêm…"
+                // U-86: danh sách gần 80 công nghệ: tìm trong danh sách, gõ tên chưa có thì thêm mới
+                searchable
+                placeholder="Chọn công nghệ…"
+                searchPlaceholder="Tìm hoặc thêm công nghệ…"
                 invalid={!!err('tech')}
               />
             </FormField>

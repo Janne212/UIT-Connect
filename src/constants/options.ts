@@ -9,96 +9,150 @@ import { todayVN } from '@/lib/time'
 export const PAGE_SIZE = 12
 
 /**
- * U-83: danh mục lĩnh vực theo các hướng của 6 khoa UIT và bài toán doanh nghiệp thường đặt (docs/NGHIEP-VU.md
- * mục 16.1). Lĩnh vực là danh mục cố định ở bảng "Tag" (tên không có trong bảng bị chặn khi đăng bài): thêm / đổi tên
- * thì thêm migration (vd 20261211000002_field_catalog.sql). Giữ 6 lĩnh vực đầu: dữ liệu mẫu và seed đang dùng.
+ * U-86: danh mục lĩnh vực (thay danh sách 18 lĩnh vực của U-83). Giao diện chỉ hiện tên; mô tả để quản lý dữ liệu
+ * (docs/NGHIEP-VU.md mục 16). Lĩnh vực là danh mục cố định ở bảng "Tag" (tên không có trong bảng bị chặn khi đăng
+ * bài): thêm / đổi tên thì thêm migration (20261211000003_field_catalog_v2.sql) và sửa seed cùng lúc.
  */
-export const FIELDS = [
-  'Trí tuệ nhân tạo',
-  'Dữ liệu & Phân tích',
-  'Web / Mobile',
-  'An toàn thông tin',
-  'Hệ nhúng & IoT',
-  'Thị giác máy tính',
-  'Xử lý ngôn ngữ tự nhiên',
-  'Điện toán đám mây & DevOps',
-  'Mạng máy tính & Viễn thông',
-  'Kỹ thuật phần mềm',
-  'Hệ thống thông tin doanh nghiệp',
-  'Thương mại điện tử',
-  'Blockchain & Fintech',
-  'Thiết kế UI/UX',
-  'Game & Đồ họa máy tính',
-  'Robot & Tự động hóa',
-  'Công nghệ giáo dục',
-  'Y tế số',
+export const FIELD_CATALOG: { name: string; description: string }[] = [
+  { name: 'Trí tuệ nhân tạo (AI)', description: 'AI, Deep Learning, Generative AI' },
+  { name: 'Dữ liệu & Phân tích', description: 'Data Science, Data Analytics, Big Data' },
+  { name: 'Khoa học máy tính', description: 'Algorithms, Distributed Computing' },
+  { name: 'Phát triển phần mềm', description: 'Software Engineering, Software Development' },
+  { name: 'Web / Mobile', description: 'Website, Web Application, Mobile Application' },
+  { name: 'An toàn thông tin', description: 'Cybersecurity, Network Security' },
+  { name: 'Thị giác máy tính', description: 'Computer Vision, Image Processing' },
+  { name: 'Xử lý ngôn ngữ tự nhiên', description: 'NLP, Language Models' },
+  { name: 'Hệ nhúng & IoT', description: 'Embedded Systems, Internet of Things' },
+  { name: 'Robotics & Tự động hóa', description: 'Robotics, Autonomous Systems' },
+  { name: 'Điện toán đám mây & DevOps', description: 'Cloud Computing, DevOps, Infrastructure' },
+  { name: 'Blockchain & Fintech', description: 'Blockchain, Smart Contracts, Financial Technology' },
 ]
+
+export const FIELDS = FIELD_CATALOG.map((f) => f.name)
 
 export const FIELD_OPTIONS: SelectOption[] = FIELDS.map((f) => ({ value: f, label: f }))
 
 /**
- * U-83: gợi ý công nghệ / kỹ năng của form đăng bài và bộ lọc "Công nghệ", xếp theo nhóm. Người dùng vẫn gõ được
- * công nghệ ngoài danh sách (database tự tạo nhãn). Giữ 12 mục cũ: dữ liệu mẫu và bộ lọc đang khớp theo tên.
+ * U-86: công nghệ / kỹ năng, chia nhóm để quản lý dữ liệu; giao diện chỉ hiện tên, theo thứ tự nhóm. Dùng cho ô
+ * "Công nghệ sử dụng" (sản phẩm), "Kỹ năng mong muốn" (bài toán) và bộ lọc "Công nghệ". Người dùng vẫn gõ được công
+ * nghệ ngoài danh sách (database tự tạo nhãn). Tên dạng "Tên (Viết tắt)" / "A / B" khớp cả nhãn cũ theo từng phần
+ * ("NLP", "LLM", "ROS"), xem tagSlugs ở src/lib/format.ts.
  */
-export const SKILLS = [
-  // AI và dữ liệu
-  'Machine Learning',
-  'Deep Learning',
-  'NLP',
-  'Computer Vision',
-  'LLM',
-  'PyTorch',
-  'TensorFlow',
-  'Data',
-  'Power BI',
-  'Apache Spark',
-  // Ngôn ngữ lập trình
-  'Python',
-  'JavaScript',
-  'TypeScript',
-  'Java',
-  'C++',
-  'C#',
-  'Go',
-  'Kotlin',
-  'Swift',
-  'Dart',
-  'SQL',
-  // Web và di động
-  'Web',
-  'Mobile',
-  'React',
-  'Next.js',
-  'Node.js',
-  'Vue.js',
-  'Spring Boot',
-  '.NET',
-  'Django',
-  'FastAPI',
-  'Flutter',
-  'React Native',
-  // Hạ tầng và cơ sở dữ liệu
-  'Cloud',
-  'AWS',
-  'Docker',
-  'Kubernetes',
-  'CI/CD',
-  'Linux',
-  'PostgreSQL',
-  'MongoDB',
-  'Firebase',
-  // Nhúng, IoT, robot
-  'IoT',
-  'Arduino',
-  'ESP32',
-  'ROS',
-  // Khác
-  'Security',
-  'Blockchain',
-  'UI/UX',
-  'Figma',
-  'Unity',
+export const SKILL_GROUPS: { group: string; items: string[] }[] = [
+  {
+    group: 'AI & Machine Learning',
+    items: [
+      'Machine Learning',
+      'Deep Learning',
+      'Generative AI',
+      'Large Language Models (LLM)',
+      'Natural Language Processing (NLP)',
+      'Computer Vision',
+      'Reinforcement Learning',
+      'MLOps',
+    ],
+  },
+  {
+    group: 'Programming Languages',
+    items: [
+      'Python',
+      'Java',
+      'JavaScript',
+      'TypeScript',
+      'C',
+      'C++',
+      'C#',
+      'PHP',
+      'Go',
+      'Rust',
+      'Kotlin',
+      'Swift',
+      'R',
+      'SQL',
+    ],
+  },
+  {
+    group: 'Frameworks & Libraries',
+    items: [
+      'PyTorch',
+      'TensorFlow',
+      'Keras',
+      'Scikit-learn',
+      'OpenCV',
+      'Hugging Face',
+      'LangChain',
+      'React',
+      'Next.js',
+      'Vue.js',
+      'Angular',
+      'Node.js',
+      'Django',
+      'FastAPI',
+      'Spring Boot',
+      '.NET',
+      'Flutter',
+      'React Native',
+    ],
+  },
+  {
+    group: 'Data & Database',
+    items: [
+      'Pandas',
+      'NumPy',
+      'Apache Spark',
+      'Apache Kafka',
+      'Hadoop',
+      'PostgreSQL',
+      'MySQL',
+      'MongoDB',
+      'Redis',
+      'Elasticsearch',
+    ],
+  },
+  {
+    group: 'Cloud, DevOps & Infrastructure',
+    items: [
+      'Docker',
+      'Kubernetes',
+      'Git',
+      'GitHub',
+      'GitLab',
+      'Linux',
+      'AWS',
+      'Microsoft Azure',
+      'Google Cloud Platform',
+      'CI/CD',
+      'Terraform',
+    ],
+  },
+  {
+    group: 'Security & Blockchain',
+    items: [
+      'Network Security',
+      'Ethical Hacking',
+      'Penetration Testing',
+      'Cryptography',
+      'Solidity',
+      'Ethereum',
+      'Smart Contracts',
+    ],
+  },
+  {
+    group: 'Embedded, IoT & Robotics',
+    items: [
+      'Arduino',
+      'ESP32',
+      'Raspberry Pi',
+      'ROS / ROS 2',
+      'NVIDIA Jetson',
+      'Microcontrollers',
+      'PLC',
+      'Computer Hardware',
+    ],
+  },
 ]
+
+export const SKILLS = SKILL_GROUPS.flatMap((g) => g.items)
 
 export const SKILL_OPTIONS: SelectOption[] = SKILLS.map((s) => ({ value: s, label: s }))
 

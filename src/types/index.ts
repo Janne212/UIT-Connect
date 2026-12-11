@@ -197,7 +197,7 @@ export interface Problem {
   requirements: string[]
   expectedResults: string[]
   benefits: { title: string; description: string }[]
-  /** Lĩnh vực, ví dụ "Trí tuệ nhân tạo" */
+  /** Lĩnh vực, ví dụ "Trí tuệ nhân tạo (AI)" */
   field: string
   skills: string[]
   tags: string[]

@@ -114,10 +114,11 @@ Nguồn: `HUONG-DAN-GITHUB.md`, file này **chỉ có trên nhánh `main`** (đ�
 
 ## 6. Dữ liệu mock
 
-- Ba bộ cho Supabase **local**: `demo` (dữ liệu giả của frontend, 20 tài khoản), `small` (web chạy khoảng 5 tháng; mặc định của `npx supabase db reset`), `large` (web chạy khoảng 3 năm, ~56.000 bài). `npm run mock:small | mock:large | mock:demo` **xóa toàn bộ database local** rồi nạp bộ tương ứng; `npm run mock:status` cho biết đang có bộ nào. Mật khẩu chung `12345678`.
+- Ba bộ cho Supabase **local**: `demo` (dữ liệu giả của frontend), `small` (~5 tháng; mặc định của `db reset`), `large` (~3 năm, ~56.000 bài). `npm run mock:small | mock:large | mock:demo` **xóa toàn bộ database local** rồi nạp bộ tương ứng; `npm run mock:status` cho biết đang có bộ nào. Mật khẩu chung `12345678`.
 - Không nạp lên project thật. Chưa điền biến Supabase thì web dùng dữ liệu giả `src/api/mock`, không dùng các bộ này.
 - `supabase/seed/01_demo.sql` sinh từ `src/api/mock/seed.ts` bằng `npm run seed:gen` (kiểm tra bằng `npm run seed:check`), không sửa tay. Seed ghi khi tắt trigger nên tự ghi dữ liệu dẫn xuất (quy tắc 7).
-- Tài khoản theo vai trò, câu SQL tìm tài khoản theo tình huống, nội dung dữ liệu, cách tạo bộ có quy mô khác: `docs/MOI-TRUONG.md` mục 6.
+- **Tài khoản 4 actor** (mật khẩu `12345678`): SV `24521981@gm.uit.edu.vn`, DN `contact@tma.vn`, GV `hoangltb@uit.edu.vn` (cả ba bộ); admin `quantri@uit-connect.test` (chỉ small / large; dữ liệu giả của frontend: `admin@uit.edu.vn`).
+- Tài khoản khác, SQL tìm tài khoản theo tình huống, bộ quy mô khác: `docs/MOI-TRUONG.md` mục 6.
 
 ---
 
@@ -294,6 +295,7 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 | `20261210000005_drop_item_member.sql` | D-09: xóa bảng `ItemMember` (không còn dùng từ L-18) |
 | `20261211000001_platform_scale.sql` | U-41: mức dữ liệu của nền tảng theo số dòng `Post` (`SystemSetting.home_few_posts` = 20), RPC `platform_scale`, `home_overview` (số liệu trang chủ cho cả khách) |
 | `20261211000002_field_catalog.sql` | U-83: thêm 12 lĩnh vực (`Tag`) |
+| `20261211000003_field_catalog_v2.sql` | U-86: 12 lĩnh vực (đổi tên, thêm, tắt lĩnh vực cũ) |
 
 1. Chạy theo thứ tự tên file trên database **trống**; mỗi file là một giao dịch.
 2. `0001`, `0002` là bản chép nguyên văn của nhóm: **không sửa**. Sửa lỗi bằng migration mới thay thế hàm, ghi rõ lỗi, mã FLAW và cách sửa ở đầu file. `supabase/migrations/` là nguồn duy nhất của schema; file gốc ngoài repo không chạy lên database nữa.
@@ -326,7 +328,7 @@ Bản đầy đủ, kèm nơi kiểm tra từng luật: `docs/NGHIEP-VU.md` mụ
 - **Thông báo** chỉ tạo qua `app.notify()`; `link_path` do `app.notification_link` tính theo route frontend; thông báo mới đẩy qua Realtime.
 - **Tệp:** bucket private `post-attachments` (JPG, PNG, PDF ≤ 10 MB, L-11), `connection-attachments` (20 MB; proposal PDF / DOCX / PPTX, C-05), bucket công khai `avatars` (1 MB); tải xuống qua `/attachments/[id]` → RPC `attachment_link` → signed URL 60 giây.
 - **Tìm kiếm:** cột `Post.search_tsv` (tiêu đề + tóm tắt + tên chủ bài `search_owner`), khớp theo đầu từ (`prefixTsQuery`, D-03); ô tìm kiếm tự lọc khi ngừng gõ.
-- **Lĩnh vực / công nghệ (U-83, `src/constants/options.ts`):** lĩnh vực cố định ở `Tag` (thêm cần migration): Trí tuệ nhân tạo, Dữ liệu & Phân tích, Web / Mobile, An toàn thông tin, Hệ nhúng & IoT, Thị giác máy tính, Xử lý ngôn ngữ tự nhiên, Điện toán đám mây & DevOps, Mạng máy tính & Viễn thông, Kỹ thuật phần mềm, Hệ thống thông tin doanh nghiệp, Thương mại điện tử, Blockchain & Fintech, Thiết kế UI/UX, Game & Đồ họa máy tính, Robot & Tự động hóa, Công nghệ giáo dục, Y tế số. Công nghệ: gợi ý, nhãn mới tự tạo (`docs/NGHIEP-VU.md` mục 16).
+- **Lĩnh vực / công nghệ (U-86, `src/constants/options.ts`):** 12 lĩnh vực cố định ở `Tag` (đổi cần migration): Trí tuệ nhân tạo (AI), Dữ liệu & Phân tích, Khoa học máy tính, Phát triển phần mềm, Web / Mobile, An toàn thông tin, Thị giác máy tính, Xử lý ngôn ngữ tự nhiên, Hệ nhúng & IoT, Robotics & Tự động hóa, Điện toán đám mây & DevOps, Blockchain & Fintech. Công nghệ: 7 nhóm gợi ý (`SKILL_GROUPS`), nhãn mới tự tạo (`docs/NGHIEP-VU.md` mục 16).
 - **Thời gian:** lưu UTC; "hôm nay" theo giờ VN (`app.today_vn()`, `src/lib/time.ts`); hạn bài toán từ hôm nay trở đi.
 
 ## Trước khi sửa lỗi hay làm chức năng

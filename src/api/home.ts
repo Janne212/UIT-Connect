@@ -124,7 +124,7 @@ function toPartner(p: HomePartnerRow): HomePartner {
     initials: brand?.initials ?? p.shortName,
     since: p.since,
     logoUrl: p.logoUrl ?? brand?.logoUrl,
-    field: p.field ?? brand?.field ?? 'Trí tuệ nhân tạo',
+    field: p.field ?? brand?.field ?? 'Trí tuệ nhân tạo (AI)',
     connections: p.connections,
     completed: p.completed,
     highlight:

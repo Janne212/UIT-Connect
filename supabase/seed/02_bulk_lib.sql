@@ -174,7 +174,7 @@ language sql stable as $$
          end $$;
 
 -- ---------------------------------------------------------------- 3. LĨNH VỰC VÀ NGÀNH
--- 6 lĩnh vực = 6 nhãn lĩnh vực đầu của frontend (FIELDS; U-83 thêm 12 lĩnh vực, seed chưa sinh bài cho các lĩnh vực đó). Mỗi lĩnh vực: công nghệ, yêu cầu, kết quả bàn giao, mục tiêu,
+-- 6 lĩnh vực trong danh mục 12 lĩnh vực của frontend (FIELDS, U-86; seed chưa sinh bài cho 6 lĩnh vực còn lại). Mỗi lĩnh vực: công nghệ, yêu cầu, kết quả bàn giao, mục tiêu,
 -- 6 mẫu tiêu đề bài toán (ptpl, mỗi mẫu 6 giá trị pa), 6 mẫu mô tả sản phẩm (itpl, ia), phương pháp + bài toán của bài báo.
 create table seed_bulk.domain (
   d integer primary key, field text not null, techs text[] not null, reqs text[] not null, dels text[] not null,
@@ -183,7 +183,7 @@ create table seed_bulk.domain (
   field_tag integer, tech_tags integer[], company_tags integer[]);
 
 insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl, ia, methods, tasks) values
-(1, 'Trí tuệ nhân tạo',
+(1, 'Trí tuệ nhân tạo (AI)',
  array['Python','PyTorch','TensorFlow','Machine Learning','NLP','LLM','RAG','LangChain','Transformer','Hugging Face','FastAPI','Docker'],
  array['Nắm vững Python và các thư viện học máy','Có kinh nghiệm huấn luyện mô hình học sâu','Hiểu biết về xử lý ngôn ngữ tự nhiên tiếng Việt',
        'Biết triển khai mô hình dưới dạng API','Đọc hiểu tốt tài liệu tiếng Anh','Kỹ năng làm việc nhóm và báo cáo tiến độ'],
