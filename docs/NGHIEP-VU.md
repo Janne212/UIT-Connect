@@ -231,7 +231,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 
 ## 15. Tham số hệ thống (`SystemSetting`)
 
-Đọc trong SQL bằng `app.setting_int(key, mặc_định)` / `app.setting_json(key)`; trong TypeScript qua `src/lib/queries/catalog.ts` (`getConnectionTtlOptions`, `getAttachmentLimits`). Giá trị dự phòng trong code (`DEFAULT_POST_MAX_MB`, `DEFAULT_CONNECTION_MAX_MB`, `[3, 7, 14, 30]`) phải khớp bảng. Chỉ admin sửa được; giá trị mới có hiệu lực ngay, **trừ** hạn mức của bucket Storage (chỉ đọc một lần lúc migration tạo bucket: muốn đổi phải sửa `SystemSetting` **và** thêm migration cập nhật `storage.buckets.file_size_limit`, `allowed_mime_types`).
+Đọc trong SQL bằng `app.setting_int(key, mặc_định)` / `app.setting_json(key)`; trong TypeScript qua `src/lib/queries/catalog.ts` (`getConnectionTtlOptions`, `getAttachmentLimits`). Giá trị dự phòng trong code (`DEFAULT_POST_MAX_MB`, `DEFAULT_CONNECTION_MAX_MB`, `[3, 7, 14, 30]`, `HOME_FEW_POSTS`) phải khớp bảng. Chỉ admin sửa được; giá trị mới có hiệu lực ngay, **trừ** hạn mức của bucket Storage (chỉ đọc một lần lúc migration tạo bucket: muốn đổi phải sửa `SystemSetting` **và** thêm migration cập nhật `storage.buckets.file_size_limit`, `allowed_mime_types`).
 
 | Khóa | Mặc định | Dùng cho |
 |---|---|---|
@@ -250,6 +250,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | `avatar_max_mb` | 1 | Ảnh đại diện / logo (bucket `avatars`) |
 | `spam_window_minutes` | 10 | Cửa sổ thời gian khi quét spam |
 | `spam_max_requests` | 5 | Số yêu cầu trong cửa sổ để bị coi là spam |
+| `home_few_posts` | 20 | Mức dữ liệu của nền tảng (U-41): bảng `Post` (không tính bài đã xóa mềm) dưới số dòng này → giao diện "ít dữ liệu" ở trang chủ, trang Bài toán / Sản phẩm; chưa có dòng nào → "mới lập". Dự phòng trong code: `HOME_FEW_POSTS` (`src/api/home.ts`) |
 | `terms_version`, `privacy_version` | "1.0" | Phiên bản điều khoản người dùng đã đồng ý |
 
 Đã xóa: `max_pending_applications` (B-08).
@@ -258,6 +259,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 
 **Dữ liệu**
 - Xóa mềm: `Post.deleted_at`, `StudentTeam.deleted_at`. Không xóa cứng bài (trừ bài chờ duyệt chưa có kết nối, B-10), nhóm, kết nối. Rút yêu cầu = trạng thái `withdrawn`, không xóa dòng.
+- Mức dữ liệu của nền tảng (U-41): `empty` (mới lập) = bảng `Post` chưa có dòng nào, `few` (ít) = dưới `home_few_posts` (20) dòng, `many` (nhiều) = còn lại; đếm mọi loại bài, mọi trạng thái duyệt, bỏ bài đã xóa mềm. Khách không đọc được bài chưa duyệt và kết nối nên RPC `platform_scale()` (mức) và `home_overview()` (mức + số liệu trang chủ: bài toán đang mở, sản phẩm công khai và theo khoa, kết nối đã chấp nhận, tối đa 24 DN đã hợp tác, tối đa 12 dự án tiêu biểu = kết nối hoàn thành được DN chấm 5 sao hoặc `is_showcase`) chạy `SECURITY DEFINER`, cấp cho `anon` + `authenticated`, chỉ trả số đếm và trường trang chủ cần (không email, số điện thoại, đề xuất, tệp). Hàm nội bộ `app.platform_scale()` không cấp cho client. Cảm nhận, thành tích ở trang chủ vẫn là nội dung tĩnh (`src/constants/home.ts`) chọn theo mức.
 - `updated_at` do `tg_set_updated_at` cập nhật (bỏ qua thay đổi chỉ ở `view_count`, `search_tsv`, `search_owner`).
 - Danh mục khởi tạo trong migration: 7 khoa, 12 ngành (`Major`, L-09), 14 lý do, 24 nhãn, các khóa `SystemSetting`; bổ sung bằng `on conflict do nothing`.
 - Bảng `ItemMember` đã xóa (D-09, migration `20261210000005`): tác giả sản phẩm nhóm là thành viên đang hoạt động (L-18).
