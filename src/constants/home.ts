@@ -133,13 +133,16 @@ export const PARTNERS = [
   },
 ]
 
-/** Ảnh trong khung trình chiếu ở hero (ảnh tạm, thay bằng ảnh thật cùng tên file). U-25: 5 ảnh */
+/**
+ * Ảnh trong khung trình chiếu ở hero. U-89: 5 ảnh thật của UIT (WebP, rộng tối đa 1200 px,
+ * public/images/hero/photo-*.webp), thay 5 ảnh minh họa tạm của U-25 (slide-1…5.svg, đã xóa).
+ */
 export const HERO_SLIDES = [
-  { src: '/images/hero/slide-1.svg', alt: 'Kết nối giữa doanh nghiệp và nhóm sinh viên' },
-  { src: '/images/hero/slide-2.svg', alt: 'Buổi bàn giao sản phẩm' },
-  { src: '/images/hero/slide-3.svg', alt: 'Thành tích của sinh viên UIT' },
-  { src: '/images/hero/slide-4.svg', alt: 'Giảng viên duyệt bài đăng trước khi công khai' },
-  { src: '/images/hero/slide-5.svg', alt: 'Theo dõi tiến độ dự án theo từng mốc' },
+  { src: '/images/hero/photo-1.webp', alt: 'Sinh viên UIT giới thiệu dự án với khách tham quan' },
+  { src: '/images/hero/photo-2.webp', alt: 'Sinh viên UIT nhận giải tại Chung kết Viettel AI Race 2025' },
+  { src: '/images/hero/photo-3.webp', alt: 'Sinh viên trình diễn hệ thống nhận diện phương tiện giao thông' },
+  { src: '/images/hero/photo-4.webp', alt: 'Buổi làm việc kiểm định chương trình đào tạo tại UIT' },
+  { src: '/images/hero/photo-5.webp', alt: 'Trường Đại học Công nghệ Thông tin, ĐHQG-HCM' },
 ]
 
 /**

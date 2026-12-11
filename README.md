@@ -50,7 +50,7 @@ Chạy lại `npm run dev`. Khoá chỉ nằm phía server (`src/app/api/ai/summ
 ### Ảnh trang chủ
 
 - Logo đối tác: đặt file vào `public/images/partners/` đúng tên `fpt.png, vng.png, tma.png, kms.png, mbbank.png, zalo.png, momo.png, viettel.png` (khai báo trong `src/constants/home.ts`). Thiếu file nào thì hiện chữ viết tắt thay thế.
-- Ảnh slider: `public/images/hero/slide-1.svg … slide-3.svg`, đổi đường dẫn trong `HERO_SLIDES` (`src/constants/home.ts`) nếu dùng ảnh khác.
+- Ảnh slider: `public/images/hero/photo-1.webp … photo-5.webp`, đổi đường dẫn trong `HERO_SLIDES` (`src/constants/home.ts`) nếu dùng ảnh khác.
 
 ---
 
