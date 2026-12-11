@@ -366,3 +366,17 @@ export async function countUnread(db: DB) {
 
 // ---------------------------------------------------------------- Tệp
 export type { AttachmentRow }
+
+// ---------------------------------------------------------------- Trang chủ (U-41)
+// RPC SECURITY DEFINER: khách cũng đọc được số đếm (kể cả bài chưa duyệt, kết nối) mà không đọc được dòng dữ liệu
+export async function getHomeOverview(db: DB) {
+  const { data, error } = await db.rpc('home_overview')
+  if (error) throw error
+  return data
+}
+
+export async function getPlatformScale(db: DB) {
+  const { data, error } = await db.rpc('platform_scale')
+  if (error) throw error
+  return data
+}

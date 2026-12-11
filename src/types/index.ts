@@ -409,7 +409,10 @@ export interface AppNotification {
 /* Trang chủ (U-41)                                                    */
 /* ------------------------------------------------------------------ */
 
-/** Lượng dữ liệu của nền tảng: many = đã chạy lâu; few = dưới 10 bài đã duyệt; empty = chưa có bài nào */
+/**
+ * Lượng dữ liệu của nền tảng, theo số dòng bảng Post (mọi trạng thái duyệt, không tính bài đã xóa): empty = mới lập,
+ * chưa có bài nào; few = dưới HOME_FEW_POSTS (20, SystemSetting.home_few_posts); many = còn lại
+ */
 export type HomeScale = 'many' | 'few' | 'empty'
 
 /** Doanh nghiệp đã hợp tác (có kết nối đang thực hiện / đã hoàn thành) */

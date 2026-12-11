@@ -19,6 +19,7 @@ import {
 } from '@/constants/options'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
+import { usePlatformScale } from '@/hooks/use-platform-scale'
 import CardGridSkeleton from './card-grid-skeleton'
 import ProblemCardItem from './problem-card-item'
 import MarketplaceCta, { hasMarketplaceCta, isFewPosts } from './marketplace-cta'
@@ -49,6 +50,8 @@ const INITIAL: { fields: string[]; skills: string[]; state: string; sort: string
 /** Trang Danh sách bài toán (Figma: 6) */
 export default function ProblemListView() {
   const { session } = useSession()
+  // U-41: mức dữ liệu của nền tảng (mới lập / ít / nhiều), cùng mức với trang chủ
+  const scale = usePlatformScale()
   const f = useMarketplaceFilters(INITIAL)
   const [layout, setLayout] = useListLayout()
   // D-14: resetOnChange - đổi bộ lọc / trang thì không hiện danh sách và tổng số trang của lần tìm trước
@@ -94,6 +97,7 @@ export default function ProblemListView() {
   // U-64: nền tảng mới lập / ít bài (không lọc gì): khung mời đăng bài / đăng ký như ở trang chủ
   const showCta =
     isFewPosts(
+      scale,
       data?.total,
       appliedLabels.some((l) => l.key !== 'sort'),
     ) && hasMarketplaceCta(session?.role)

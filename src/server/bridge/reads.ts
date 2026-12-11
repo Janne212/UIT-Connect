@@ -1,12 +1,14 @@
 import 'server-only'
 import type {
-  AdminAccount, AdminAccountFilter, AppNotification, Company, Connection, Group, Lecturer, Problem, Product, Session, Student,
+  AdminAccount, AdminAccountFilter, AppNotification, Company, Connection, Group, HomeScale, Lecturer, Problem, Product, Session,
+  Student,
 } from '@/types'
 import * as q from '@/lib/queries/frontend'
 import { getConnectionTtlOptions, getAttachmentLimits } from '@/lib/queries/catalog'
 import { toConnection, toNotification } from '@/lib/mappers/connections'
 import { toCompany, toGroup, toLecturer, toStudent } from '@/lib/mappers/people'
 import { toPostRow, toProblem, toProduct } from '@/lib/mappers/posts'
+import { toHomeOverview, toScale, type HomeOverview } from '@/lib/mappers/home'
 import type { DB } from '@/lib/db'
 import { BridgeError, requireUser, sessionOf, type Viewer } from './context'
 
@@ -285,6 +287,15 @@ export const reads = {
   },
   async listCompanies(v: Viewer) {
     return (await q.listCompanyRows(v.db)).map(toCompany)
+  },
+
+  // ------------------------------------------------------------ Trang chủ (U-41)
+  // Mức dữ liệu (mới lập / ít / nhiều) + số liệu, đối tác, dự án tiêu biểu; như nhau với mọi người xem
+  async homeOverview(v: Viewer): Promise<HomeOverview> {
+    return toHomeOverview(await q.getHomeOverview(v.db))
+  },
+  async platformScale(v: Viewer): Promise<HomeScale> {
+    return toScale(await q.getPlatformScale(v.db))
   },
 
   // ------------------------------------------------------------ Thông báo

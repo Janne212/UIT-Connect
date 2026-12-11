@@ -3,15 +3,18 @@
 import { usePathname } from 'next/navigation'
 import LinkButton from '@/components/ui/button/link-button'
 import Icon, { type IconName } from '@/components/ui/icon/icon'
-import { HOME_FEW_POSTS } from '@/api/home'
 import { can } from '@/constants/roles'
-import type { Role } from '@/types'
+import type { HomeScale, Role } from '@/types'
 
 type Kind = 'problems' | 'products'
 
-/** Số bài (không lọc) dưới mức này thì coi là nền tảng mới lập / ít dữ liệu: cùng mức với trang chủ (HOME_FEW_POSTS) */
-export function isFewPosts(total: number | undefined, filtered: boolean) {
-  return total !== undefined && !filtered && total < HOME_FEW_POSTS
+/**
+ * Có hiện khung mời không: chỉ khi không lọc gì (sắp xếp không tính) và nền tảng mới lập / còn ít dữ liệu theo cùng
+ * mức với trang chủ (`scale` của usePlatformScale: bảng Post dưới HOME_FEW_POSTS = 20 dòng), hoặc danh sách đang trống.
+ * (Trước 11/12/2026: dưới 10 bài của riêng trang đang xem.)
+ */
+export function isFewPosts(scale: HomeScale | undefined, total: number | undefined, filtered: boolean) {
+  return total !== undefined && !filtered && (scale === 'few' || scale === 'empty' || total === 0)
 }
 
 /** Vai trò có khung mời (giảng viên / quản trị không đăng bài) */
@@ -77,7 +80,7 @@ function ctaFor(kind: Kind, role: Role | undefined, total: number): Cta | null {
 }
 
 /**
- * U-64: trang Bài toán / Sản phẩm khi nền tảng mới lập / ít bài (không lọc, dưới HOME_FEW_POSTS bài): khung mời như ở
+ * U-64: trang Bài toán / Sản phẩm khi nền tảng mới lập / ít bài (không lọc, xem isFewPosts): khung mời như ở
  * trang chủ: doanh nghiệp đăng bài toán, sinh viên đăng sản phẩm, khách đăng ký / đăng nhập. Nút mời dùng màu cam
  * (variant accent) như các nút kêu gọi khác.
  */

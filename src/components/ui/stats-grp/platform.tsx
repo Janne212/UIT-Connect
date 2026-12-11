@@ -19,6 +19,20 @@ const CELL = [
 
 const GRID = 'grid grid-cols-2 sm:grid-cols-4'
 
+const format = (v: number | string) => (typeof v === 'number' ? v.toLocaleString('vi-VN') : v)
+
+/**
+ * U-41: số thật có thể tới hàng chục nghìn (chế độ Supabase): con số dài thì thu nhỏ cả 4 ô cùng một cỡ để không tràn
+ * qua đường kẻ (ô hẹp nhất khoảng 115 px ở màn hình 1366 px); giữ chiều cao dòng 54 px để các ô không đổi chiều cao.
+ */
+function valueSize(items: PlatformStat[]) {
+  const longest = Math.max(0, ...items.map((s) => format(s.value).length))
+  if (longest <= 5) return 'text-hero'
+  if (longest === 6) return 'text-[34px] leading-[54px]'
+  if (longest === 7) return 'text-[28px] leading-[54px]'
+  return 'text-[24px] leading-[54px]'
+}
+
 /**
  * Số liệu nền tảng trên trang chủ (bài toán đang mở, sản phẩm đã duyệt...).
  * U-41: các ô rộng bằng nhau, nội dung căn giữa, ngăn bằng đường kẻ mảnh; chữ số cùng độ rộng (tabular-nums) và nhãn
@@ -53,6 +67,7 @@ export default function PlatformStats({
       </SkeletonRegion>
     )
   }
+  const size = valueSize(items)
   return (
     <dl className={`${GRID} ${className}`}>
       {/* U-25: rê chuột qua một ô thì con số sáng lên. U-32: không có nền, chỉ phát sáng + đổ bóng và nhích lên nhẹ */}
@@ -62,8 +77,10 @@ export default function PlatformStats({
           <dt className="order-last mt-1 min-h-8 max-w-[150px] text-caption text-balance text-text-2 transition-colors group-hover:text-text-strong">
             {s.label}
           </dt>
-          <dd className="font-heading text-hero font-medium tracking-tight text-brand tabular-nums transition-[text-shadow,translate] duration-200 group-hover:-translate-y-0.5 group-hover:[text-shadow:0_0_18px_rgb(59_130_246/0.55),0_6px_14px_rgb(29_78_216/0.28)] motion-reduce:group-hover:translate-y-0 dark:group-hover:[text-shadow:0_0_20px_rgb(107_147_255/0.8),0_6px_16px_rgb(0_0_0/0.55)]">
-            {typeof s.value === 'number' ? s.value.toLocaleString('vi-VN') : s.value}
+          <dd
+            className={`font-heading ${size} font-medium tracking-tight text-brand tabular-nums transition-[text-shadow,translate] duration-200 group-hover:-translate-y-0.5 group-hover:[text-shadow:0_0_18px_rgb(59_130_246/0.55),0_6px_14px_rgb(29_78_216/0.28)] motion-reduce:group-hover:translate-y-0 dark:group-hover:[text-shadow:0_0_20px_rgb(107_147_255/0.8),0_6px_16px_rgb(0_0_0/0.55)]`}
+          >
+            {format(s.value)}
           </dd>
         </div>
       ))}

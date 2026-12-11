@@ -1595,3 +1595,60 @@ reset role;
 -- D-09: bỏ bảng ItemMember
 select test.ok(to_regclass('public."ItemMember"') is null and to_regprocedure('app.tg_itemmember_check()') is null,
                'D-09: đã xóa bảng ItemMember và trigger của bảng');
+
+-- ================================================================ U-41: GIAO DIỆN THEO LƯỢNG DỮ LIỆU
+-- Mức dữ liệu theo số dòng bảng "Post" (không tính bài đã xóa mềm): 0 = mới lập, dưới home_few_posts = ít, còn lại = nhiều
+select test.ok((select value from public."SystemSetting" where setting_key = 'home_few_posts') = '20'::jsonb,
+               'U-41: ngưỡng "ít dữ liệu" là 20 dòng của bảng Post (SystemSetting.home_few_posts)');
+select test.logout(); set role anon;
+select test.ok(public.platform_scale() in ('empty', 'few', 'many') and public.home_overview() ->> 'scale' = public.platform_scale(),
+               'U-41: khách đọc được mức dữ liệu và số liệu trang chủ');
+select test.err($$select app.platform_scale()$$, '42501', 'U-41: khách không gọi thẳng hàm nội bộ app.platform_scale');
+select test.ok(exists (select 1 from jsonb_array_elements(public.home_overview() -> 'showcase') s
+                        where s ->> 'title' = 'Hệ thống gợi ý sản phẩm' and s ->> 'description' = 'Tăng 18% chuyển đổi'),
+               'U-41: kết nối hoàn thành được chấm 5 sao là dự án tiêu biểu (kèm kết quả)');
+select test.ok(not (public.home_overview() ? 'contact_email')
+               and not exists (select 1 from jsonb_array_elements(public.home_overview() -> 'partners') p
+                                where p ? 'contact_email' or p ? 'phone'),
+               'U-41: số liệu trang chủ không kèm email, số điện thoại của doanh nghiệp');
+reset role;
+select test.ok((select (o ->> 'products')::int = (select count(*) from public."PortfolioItem" i join public."Post" p on p.id = i.id
+                                                  where p.review_status = 'approved' and p.hidden_at is null and p.deleted_at is null)
+                  and (o ->> 'connections')::int = (select count(*) from public."ConnectionRequest" where status in ('in_progress', 'completed'))
+                  and (select count(*) from jsonb_object_keys(o -> 'faculty_products')) > 0
+                from (select public.home_overview() as o) x),
+               'U-41: số sản phẩm công khai, số kết nối đã chấp nhận, sản phẩm theo khoa đúng với dữ liệu');
+
+-- Ba mức đổi theo số dòng; chạy trong giao dịch rồi hoàn tác để không ảnh hưởng dữ liệu
+begin;
+select test.logout();
+create temp table u41 on commit drop as select count(*) as n from public."Post" where deleted_at is null;
+-- bài chờ duyệt tính vào mức dữ liệu nhưng không vào số sản phẩm công khai, khách không đọc được bài đó
+create temp table u41_before on commit drop as select (public.home_overview() ->> 'products')::int as products;
+grant select on u41_before to anon;
+select test.login('A'); set local role authenticated;
+select test.remember('U41P', public.create_portfolio_item(test.req('item') || jsonb_build_object(
+  'post_type', 'product', 'team_id', test.id('TEAM_A'), 'title', 'Sản phẩm chờ duyệt U-41',
+  'summary', 'Sản phẩm vừa gửi duyệt', 'description', repeat('Sản phẩm vừa gửi duyệt của nhóm. ', 3))));
+reset role;
+select test.logout();
+update public."SystemSetting" set value = to_jsonb((select n from u41) + 1) where setting_key = 'home_few_posts';
+set local role anon;
+select test.ok(public.platform_scale() = 'many', 'U-41: đủ home_few_posts dòng (tính cả bài chờ duyệt) -> nhiều');
+select test.ok((public.home_overview() ->> 'products')::int = (select products from u41_before),
+               'U-41: bài chờ duyệt không tính vào số sản phẩm công khai');
+select test.ok(not exists (select 1 from public."Post" where id = test.id('U41P')), 'U-41: khách không đọc được bài chờ duyệt');
+reset role;
+update public."Post" set deleted_at = now() where id = test.id('U41P');
+set local role anon;
+select test.ok(public.platform_scale() = 'few', 'U-41: bài đã xóa mềm không tính -> dưới home_few_posts dòng -> ít');
+reset role;
+set local session_replication_role = replica;
+delete from public."Post";
+set local session_replication_role = origin;
+set local role anon;
+select test.ok(public.platform_scale() = 'empty' and public.home_overview() ->> 'scale' = 'empty'
+               and (public.home_overview() ->> 'products')::int = 0,
+               'U-41: chưa có bài nào -> mới lập');
+reset role;
+rollback;
