@@ -1,6 +1,6 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import Icon from '@/components/ui/icon/icon'
 import PartnerLogoItem from '@/components/ui/partner-logo-item/partner-logo-item'
 import type { PartnerLogoItemProps } from '@/components/ui/partner-logo-item/partner-logo-item'
@@ -15,6 +15,14 @@ export interface PartnerInfo extends PartnerLogoItemProps {
   /** Thành tựu tiêu biểu với UIT */
   highlight: string
 }
+
+/**
+ * U-89: dải logo chạy với tốc độ cố định (px / giây), không phụ thuộc số doanh nghiệp. Trước: một vòng luôn 32 giây nên
+ * càng nhiều doanh nghiệp chạy càng nhanh (24 doanh nghiệp của bộ dữ liệu large: khoảng 108 px / giây).
+ */
+const PARTNER_SPEED = 40
+/** Bề rộng một ô logo trong dải chạy: logo 112 px (partner-logo-item.tsx) + khoảng cách pr-8 (32 px) */
+const PARTNER_ITEM_W = 144
 
 /** U-41: từ số doanh nghiệp này dải logo mới tự chạy; ít hơn thì logo đứng yên, căn giữa (dải chạy cần đủ logo lấp khung) */
 export const PARTNER_SCROLL_MIN = 6
@@ -112,10 +120,17 @@ export default function PartnerStrip({ partners }: { partners: PartnerInfo[] }) 
         <div
           className={
             scrolling
-              ? `flex w-max animate-[marquee_32s_linear_infinite] py-2 group-hover:[animation-play-state:paused] motion-reduce:animate-none ${
+              ? `flex w-max animate-[marquee_var(--marquee-duration)_linear_infinite] py-2 group-hover:[animation-play-state:paused] motion-reduce:animate-none ${
                   open ? '[animation-play-state:paused]' : ''
                 }`
               : 'flex flex-wrap justify-center gap-y-4 py-2'
+          }
+          style={
+            scrolling
+              ? ({
+                  '--marquee-duration': `${(partners.length * PARTNER_ITEM_W) / PARTNER_SPEED}s`,
+                } as CSSProperties)
+              : undefined
           }
         >
           {(scrolling ? [...partners, ...partners] : partners).map((item, i) => {

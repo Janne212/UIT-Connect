@@ -402,6 +402,12 @@ Kiểm thử: `typecheck`, `build`; `test:backend` 23/23 (`SEED=none`, thêm ki�
 |---|---|---|---|
 | U-88 | Thêm mục "Bảo mật và riêng tư" vào popup avatar: đổi email, mật khẩu và các chức năng bảo mật, riêng tư | Trang `/settings/security` cho cả 4 vai trò (mục cuối popup avatar, route trong `PROTECTED_ROUTES`). Đổi email (nhập mật khẩu hiện tại; Supabase gửi liên kết xác nhận tới email cũ và mới, hiện email đang chờ xác nhận), đổi mật khẩu (nhập mật khẩu hiện tại; xong thì đăng xuất các thiết bị khác), tài khoản Google / Apple chưa có mật khẩu thì gửi email đặt mật khẩu, xem cách đăng nhập, đăng xuất khỏi mọi thiết bị, bảng ai thấy thông tin nào + phiên bản Điều khoản / Chính sách đã đồng ý. Không cần migration. Chưa làm: tự xóa / tự khóa tài khoản (trang ghi "liên hệ quản trị viên"), danh sách từng thiết bị đang đăng nhập (Supabase Auth không cho client đọc), ẩn / hiện từng trường hồ sơ (cần thêm cột + đổi quyền đọc theo cột) | `security-settings.tsx`, `src/api/auth.ts`, `actions.ts` (`changePasswordAction`, `changeEmailAction`, `signOutEverywhereAction`), `reads.ts` (`securityInfo`), `auth/confirm/route.ts`, `constants/roles.ts` |
 
+**Chỉnh sửa giao diện (yêu cầu 11/12/2026, nhánh `fix/chinh-sua-giao-dien`)**
+
+| Mã | Yêu cầu | Đã làm | Vị trí chính |
+|---|---|---|---|
+| U-89 | Dải "Doanh nghiệp đã hợp tác" chạy tốc độ cố định, chậm hơn; nền header trong hơn; thêm ảnh thật vào mục giới thiệu đầu tiên của trang Giới thiệu | Dải logo: 40 px / giây cố định (thời gian một vòng = số doanh nghiệp × 144 px / 40); trước một vòng luôn 32 giây nên 24 doanh nghiệp (bộ large) chạy khoảng 108 px / giây. Header: độ đục tối đa của nền kính 0,74 → 0,45. Khung ảnh ở phần đầu trang chủ: 5 ảnh thật (WebP, rộng tối đa 1200 px) thay 5 ảnh minh họa tạm `slide-1…5.svg` (đã xóa) | `partner-strip.tsx`, `site-header.tsx`, `src/constants/home.ts` (`HERO_SLIDES`), `public/images/hero/photo-1…5.webp` |
+
 Kiểm thử: `typecheck`, `build`. Chưa bấm thử trên trình duyệt, chưa có ảnh chụp.
 
 ## 21. Chưa sửa và tồn đọng

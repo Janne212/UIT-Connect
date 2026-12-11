@@ -39,7 +39,8 @@ export default function SiteHeader() {
   const pathname = usePathname()
   const { scrollY } = useScroll()
   const glass = useTransform(scrollY, [0, FULL_GLASS_AT], [0, 1], { clamp: true })
-  const bgAlpha = useTransform(glass, [0, 1], [0, 0.74])
+  // U-89: nền kính trong hơn (độ đục tối đa 0,74 -> 0,45)
+  const bgAlpha = useTransform(glass, [0, 1], [0, 0.45])
   const blur = useTransform(glass, [0, 1], [0, 14])
   const saturate = useTransform(glass, [0, 1], [100, 160])
   const backgroundColor = useMotionTemplate`rgb(var(--header-glass) / ${bgAlpha})`
