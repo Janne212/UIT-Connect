@@ -261,10 +261,36 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 - Xóa mềm: `Post.deleted_at`, `StudentTeam.deleted_at`. Không xóa cứng bài (trừ bài chờ duyệt chưa có kết nối, B-10), nhóm, kết nối. Rút yêu cầu = trạng thái `withdrawn`, không xóa dòng.
 - Mức dữ liệu của nền tảng (U-41): `empty` (mới lập) = bảng `Post` chưa có dòng nào, `few` (ít) = dưới `home_few_posts` (20) dòng, `many` (nhiều) = còn lại; đếm mọi loại bài, mọi trạng thái duyệt, bỏ bài đã xóa mềm. Khách không đọc được bài chưa duyệt và kết nối nên RPC `platform_scale()` (mức) và `home_overview()` (mức + số liệu trang chủ: bài toán đang mở, sản phẩm công khai và theo khoa, kết nối đã chấp nhận, tối đa 24 DN đã hợp tác, tối đa 12 dự án tiêu biểu = kết nối hoàn thành được DN chấm 5 sao hoặc `is_showcase`) chạy `SECURITY DEFINER`, cấp cho `anon` + `authenticated`, chỉ trả số đếm và trường trang chủ cần (không email, số điện thoại, đề xuất, tệp). Hàm nội bộ `app.platform_scale()` không cấp cho client. Cảm nhận, thành tích ở trang chủ vẫn là nội dung tĩnh (`src/constants/home.ts`) chọn theo mức.
 - `updated_at` do `tg_set_updated_at` cập nhật (bỏ qua thay đổi chỉ ở `view_count`, `search_tsv`, `search_owner`).
-- Danh mục khởi tạo trong migration: 7 khoa, 12 ngành (`Major`, L-09), 14 lý do, 24 nhãn (thêm 12 lĩnh vực ở `20261211000002`, U-83), các khóa `SystemSetting`; bổ sung bằng `on conflict do nothing`.
-- **Lĩnh vực và công nghệ (U-83)**, gợi ý ở form đăng bài toán / sản phẩm và bộ lọc trang danh sách (`FIELDS`, `SKILLS` trong `src/constants/options.ts`):
-  - **Lĩnh vực** (18, danh mục cố định ở bảng `Tag`, `tag_kind = 'field'`; tên ngoài danh mục bị chặn "Lĩnh vực … không có trong danh mục", nên thêm / đổi tên phải có migration và sửa `FIELDS` cùng lúc): Trí tuệ nhân tạo · Dữ liệu & Phân tích · Web / Mobile · An toàn thông tin · Hệ nhúng & IoT · Thị giác máy tính (6 lĩnh vực đầu, dữ liệu mẫu và seed đang dùng) · Xử lý ngôn ngữ tự nhiên · Điện toán đám mây & DevOps · Mạng máy tính & Viễn thông · Kỹ thuật phần mềm · Hệ thống thông tin doanh nghiệp · Thương mại điện tử · Blockchain & Fintech · Thiết kế UI/UX · Game & Đồ họa máy tính · Robot & Tự động hóa · Công nghệ giáo dục · Y tế số. Chọn theo hướng đào tạo của 6 khoa UIT và bài toán doanh nghiệp hay đặt.
-  - **Công nghệ / kỹ năng** (gợi ý, người dùng gõ thêm được; chưa có nhãn thì `app.ensure_tag` tự tạo nhãn `technology`): AI và dữ liệu (Machine Learning, Deep Learning, NLP, Computer Vision, LLM, PyTorch, TensorFlow, Data, Power BI, Apache Spark); ngôn ngữ (Python, JavaScript, TypeScript, Java, C++, C#, Go, Kotlin, Swift, Dart, SQL); web và di động (Web, Mobile, React, Next.js, Node.js, Vue.js, Spring Boot, .NET, Django, FastAPI, Flutter, React Native); hạ tầng và cơ sở dữ liệu (Cloud, AWS, Docker, Kubernetes, CI/CD, Linux, PostgreSQL, MongoDB, Firebase); nhúng, IoT, robot (IoT, Arduino, ESP32, ROS); khác (Security, Blockchain, UI/UX, Figma, Unity). Giữ 12 mục cũ (Machine Learning, Python, NLP, Computer Vision, Security, Web, Mobile, IoT, Data, Cloud, React, PyTorch): dữ liệu mẫu và bộ lọc khớp theo tên.
+- Danh mục khởi tạo trong migration: 7 khoa, 12 ngành (`Major`, L-09), 14 lý do, nhãn (lĩnh vực: `20261211000002` U-83, `20261211000003` U-86), các khóa `SystemSetting`; bổ sung bằng `on conflict do nothing`.
+- **Lĩnh vực và công nghệ (U-86, thay danh sách của U-83)**, gợi ý ở form đăng bài toán / sản phẩm và bộ lọc trang danh sách (`FIELD_CATALOG` / `FIELDS`, `SKILL_GROUPS` / `SKILLS` trong `src/constants/options.ts`). Giao diện chỉ hiện tên; mô tả và nhóm để quản lý dữ liệu.
+  - **Lĩnh vực** (12, danh mục cố định ở bảng `Tag`, `tag_kind = 'field'`; tên ngoài danh mục bị chặn "Lĩnh vực … không có trong danh mục", nên thêm / đổi tên phải có migration và sửa `FIELD_CATALOG` cùng lúc):
+
+    | Lĩnh vực | Mô tả (quản lý dữ liệu) |
+    |---|---|
+    | Trí tuệ nhân tạo (AI) | AI, Deep Learning, Generative AI |
+    | Dữ liệu & Phân tích | Data Science, Data Analytics, Big Data |
+    | Khoa học máy tính | Algorithms, Distributed Computing |
+    | Phát triển phần mềm | Software Engineering, Software Development |
+    | Web / Mobile | Website, Web Application, Mobile Application |
+    | An toàn thông tin | Cybersecurity, Network Security |
+    | Thị giác máy tính | Computer Vision, Image Processing |
+    | Xử lý ngôn ngữ tự nhiên | NLP, Language Models |
+    | Hệ nhúng & IoT | Embedded Systems, Internet of Things |
+    | Robotics & Tự động hóa | Robotics, Autonomous Systems |
+    | Điện toán đám mây & DevOps | Cloud Computing, DevOps, Infrastructure |
+    | Blockchain & Fintech | Blockchain, Smart Contracts, Financial Technology |
+
+    Migration `20261211000003` đổi tên tại chỗ (giữ id, bài cũ theo tên mới) "Trí tuệ nhân tạo" → "Trí tuệ nhân tạo (AI)", "Kỹ thuật phần mềm" → "Phát triển phần mềm", "Robot & Tự động hóa" → "Robotics & Tự động hóa"; thêm "Khoa học máy tính"; tắt (`is_active = false`, không xóa) 7 lĩnh vực của U-83 không còn dùng (Mạng máy tính & Viễn thông, Hệ thống thông tin doanh nghiệp, Thương mại điện tử, Thiết kế UI/UX, Game & Đồ họa máy tính, Công nghệ giáo dục, Y tế số): bài cũ vẫn hiện lĩnh vực đó, bài mới / bài sửa không chọn được. Seed (`01_demo`, `02_bulk_lib`) dùng 6 lĩnh vực: Trí tuệ nhân tạo (AI), Dữ liệu & Phân tích, Web / Mobile, An toàn thông tin, Hệ nhúng & IoT, Thị giác máy tính.
+  - **Công nghệ / kỹ năng** (ô "Công nghệ sử dụng" của sản phẩm, "Kỹ năng mong muốn" của bài toán, bộ lọc "Công nghệ"; gợi ý, người dùng gõ thêm được, chưa có nhãn thì `app.ensure_tag` tự tạo nhãn `technology`), 76 mục chia 7 nhóm:
+    - AI & Machine Learning: Machine Learning, Deep Learning, Generative AI, Large Language Models (LLM), Natural Language Processing (NLP), Computer Vision, Reinforcement Learning, MLOps
+    - Programming Languages: Python, Java, JavaScript, TypeScript, C, C++, C#, PHP, Go, Rust, Kotlin, Swift, R, SQL
+    - Frameworks & Libraries: PyTorch, TensorFlow, Keras, Scikit-learn, OpenCV, Hugging Face, LangChain, React, Next.js, Vue.js, Angular, Node.js, Django, FastAPI, Spring Boot, .NET, Flutter, React Native
+    - Data & Database: Pandas, NumPy, Apache Spark, Apache Kafka, Hadoop, PostgreSQL, MySQL, MongoDB, Redis, Elasticsearch
+    - Cloud, DevOps & Infrastructure: Docker, Kubernetes, Git, GitHub, GitLab, Linux, AWS, Microsoft Azure, Google Cloud Platform, CI/CD, Terraform
+    - Security & Blockchain: Network Security, Ethical Hacking, Penetration Testing, Cryptography, Solidity, Ethereum, Smart Contracts
+    - Embedded, IoT & Robotics: Arduino, ESP32, Raspberry Pi, ROS / ROS 2, NVIDIA Jetson, Microcontrollers, PLC, Computer Hardware
+
+    Nhãn công nghệ cũ ngoài danh sách (seed còn "Web", "Data", "Security", "Cloud", "IoT", "RAG"…) vẫn giữ trên bài và vẫn hiện; chỉ không còn trong gợi ý và bộ lọc.
 - Bảng `ItemMember` đã xóa (D-09, migration `20261210000005`): tác giả sản phẩm nhóm là thành viên đang hoạt động (L-18).
 - `PostDeletionLog` (chỉ chủ đọc, không ai sửa): lịch sử bài chờ duyệt đã xóa hẳn. `SpamReport`: chỉ GV / admin đọc, cập nhật.
 
@@ -274,6 +300,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 - Frontend: `normalizeKeyword()` (bỏ dấu, ký tự đặc biệt) → `prefixTsQuery()` → `textSearch('search_tsv', 'tu1:* & tu2:*', { config: 'simple' })`: mọi từ khớp theo **tiền tố** (D-03), gõ dở "Nguy", "h" vẫn ra kết quả; index GIN vẫn dùng được (bộ large: `h:*` trang đầu 0,14 ms, đếm 45.668 bài 25 ms). Ô tìm của trang Bài toán / Sản phẩm tự lọc sau khi ngừng gõ 0,4 giây. Trang Duyệt bài dùng chung cột này. Chế độ dữ liệu mẫu (`src/api/problems.ts`, `products.ts`) khớp chuỗi con của tiêu đề, tóm tắt, tên DN / nhóm / tác giả.
 - Lọc nhiều nhãn: bài có **ít nhất một** nhãn đã chọn trong cùng một ô lọc; giữa các ô (Lĩnh vực, Công nghệ, Trạng thái / Phân loại) là **và**. Lĩnh vực (`fields`) và Công nghệ (`skills`; giao diện trước ghi "Kỹ năng") chọn được nhiều giá trị (U-19).
 - U-84: bộ lọc so nhãn theo **slug** (`tagSlug` ở `src/lib/format.ts`, cùng cách tính với `app.slugify`), như lúc đăng bài `app.ensure_tag` gắn nhãn theo slug: "python", "PYTHON" khớp nhãn "Python"; trước đây so tên chính xác nên nhãn công nghệ do người đầu tiên gõ khác hoa thường (vd "kubernetes") không lọc ra được. Chế độ dữ liệu mẫu so cùng cách (`hasAnyTag`). Ở form, ô Lĩnh vực chỉ chọn trong danh mục (`TagInput strict`); ô công nghệ gõ trùng một gợi ý (khác hoa thường, dấu) luôn lưu đúng tên gợi ý, kể cả khi rời ô.
+- U-86: tên trong danh mục dạng "Tên (Viết tắt)" hoặc "A / B" (có khoảng trắng hai bên "/") khớp cả nhãn chỉ ghi một phần (`tagSlugs`, `canonicalTag` ở `src/lib/format.ts`): lọc "Large Language Models (LLM)" ra cả bài gắn nhãn "LLM", "Natural Language Processing (NLP)" ↔ "NLP", "ROS / ROS 2" ↔ "ROS", lĩnh vực "Trí tuệ nhân tạo (AI)" ↔ "Trí tuệ nhân tạo" (bộ nhớ trình duyệt của chế độ dữ liệu mẫu). "CI/CD" không tách. Ở form, gõ "NLP" lưu thành "Natural Language Processing (NLP)"; mở bài cũ để sửa hay mở lại bản nháp thì tên cũ đổi sang tên trong danh mục (`canonicalTags`).
 - Trang vượt quá số trang (kết quả vừa ít đi): `catalog()` bắt `PGRST103`, trả trang rỗng kèm tổng số; giao diện lùi về trang cuối (D-14).
 
 **Tệp**
