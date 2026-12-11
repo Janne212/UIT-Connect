@@ -8,6 +8,11 @@ import { todayVN } from '@/lib/time'
 /** Số mục mỗi trang của trang danh sách. U-16: 12 (lưới 3 cột = 4 hàng; Figma cũ: 6) */
 export const PAGE_SIZE = 12
 
+/**
+ * U-83: danh mục lĩnh vực theo các hướng của 6 khoa UIT và bài toán doanh nghiệp thường đặt (docs/NGHIEP-VU.md
+ * mục 16.1). Lĩnh vực là danh mục cố định ở bảng "Tag" (tên không có trong bảng bị chặn khi đăng bài): thêm / đổi tên
+ * thì thêm migration (vd 20261211000002_field_catalog.sql). Giữ 6 lĩnh vực đầu: dữ liệu mẫu và seed đang dùng.
+ */
 export const FIELDS = [
   'Trí tuệ nhân tạo',
   'Dữ liệu & Phân tích',
@@ -15,23 +20,84 @@ export const FIELDS = [
   'An toàn thông tin',
   'Hệ nhúng & IoT',
   'Thị giác máy tính',
+  'Xử lý ngôn ngữ tự nhiên',
+  'Điện toán đám mây & DevOps',
+  'Mạng máy tính & Viễn thông',
+  'Kỹ thuật phần mềm',
+  'Hệ thống thông tin doanh nghiệp',
+  'Thương mại điện tử',
+  'Blockchain & Fintech',
+  'Thiết kế UI/UX',
+  'Game & Đồ họa máy tính',
+  'Robot & Tự động hóa',
+  'Công nghệ giáo dục',
+  'Y tế số',
 ]
 
 export const FIELD_OPTIONS: SelectOption[] = FIELDS.map((f) => ({ value: f, label: f }))
 
+/**
+ * U-83: gợi ý công nghệ / kỹ năng của form đăng bài và bộ lọc "Kỹ năng", xếp theo nhóm. Người dùng vẫn gõ được
+ * công nghệ ngoài danh sách (database tự tạo nhãn). Giữ 12 mục cũ: dữ liệu mẫu và bộ lọc đang khớp theo tên.
+ */
 export const SKILLS = [
+  // AI và dữ liệu
   'Machine Learning',
-  'Python',
+  'Deep Learning',
   'NLP',
   'Computer Vision',
-  'Security',
+  'LLM',
+  'PyTorch',
+  'TensorFlow',
+  'Data',
+  'Power BI',
+  'Apache Spark',
+  // Ngôn ngữ lập trình
+  'Python',
+  'JavaScript',
+  'TypeScript',
+  'Java',
+  'C++',
+  'C#',
+  'Go',
+  'Kotlin',
+  'Swift',
+  'Dart',
+  'SQL',
+  // Web và di động
   'Web',
   'Mobile',
-  'IoT',
-  'Data',
-  'Cloud',
   'React',
-  'PyTorch',
+  'Next.js',
+  'Node.js',
+  'Vue.js',
+  'Spring Boot',
+  '.NET',
+  'Django',
+  'FastAPI',
+  'Flutter',
+  'React Native',
+  // Hạ tầng và cơ sở dữ liệu
+  'Cloud',
+  'AWS',
+  'Docker',
+  'Kubernetes',
+  'CI/CD',
+  'Linux',
+  'PostgreSQL',
+  'MongoDB',
+  'Firebase',
+  // Nhúng, IoT, robot
+  'IoT',
+  'Arduino',
+  'ESP32',
+  'ROS',
+  // Khác
+  'Security',
+  'Blockchain',
+  'UI/UX',
+  'Figma',
+  'Unity',
 ]
 
 export const SKILL_OPTIONS: SelectOption[] = SKILLS.map((s) => ({ value: s, label: s }))

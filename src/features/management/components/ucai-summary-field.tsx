@@ -112,9 +112,13 @@ export default function UcaiSummaryField({
           text = await readPdfText(pdfs, ctrl.signal)
         } catch (e) {
           if (ctrl.signal.aborted) return
-          setState('error')
-          setMessage((e as Error).message)
-          return
+          // U-81: không đọc được tệp (bản scan, có mật khẩu…) thì tóm tắt ô mô tả nếu đủ dài
+          if (source.trim().length < 20) {
+            setState('error')
+            setMessage((e as Error).message)
+            return
+          }
+          text = source
         }
         if (ctrl.signal.aborted) return
         setState('thinking')
@@ -189,7 +193,6 @@ export default function UcaiSummaryField({
   useEffect(() => () => abortRef.current?.abort(), [])
 
   const busy = state === 'reading' || state === 'thinking' || state === 'erasing' || state === 'writing'
-  const filesLabel = pdfs.length > 1 ? `Từ ${pdfs.length} tệp PDF` : 'Từ tệp PDF'
 
   return (
     <FormField
@@ -198,29 +201,19 @@ export default function UcaiSummaryField({
       required
       error={error}
       labelAction={
-        <span className="inline-flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => run('description')}
-            disabled={busy}
-            className="inline-flex items-center gap-1 text-caption font-semibold text-brand hover:underline disabled:opacity-50 disabled:no-underline"
-          >
-            <Icon name="sparkles" size={12} />
-            {value ? 'Tóm tắt lại' : 'UCAI tóm tắt'}
-          </button>
-          {pdfs.length > 0 && (
-            <button
-              type="button"
-              onClick={() => run('files')}
-              disabled={busy}
-              title={`Tóm tắt nội dung ${pdfs.map((f) => f.name).join(', ')}`}
-              className="inline-flex items-center gap-1 text-caption font-semibold text-brand hover:underline disabled:opacity-50 disabled:no-underline"
-            >
-              <Icon name="file" size={12} />
-              {filesLabel}
-            </button>
-          )}
-        </span>
+        // U-81: một nút duy nhất (bỏ nút "Từ tệp PDF"). Có tệp PDF đính kèm thì tóm tắt nội dung tệp, không thì tóm
+        // tắt ô mô tả. Server tự chọn cách tóm tắt như cũ: mô hình AI nếu đã cấu hình và còn hạn mức, không thì trích
+        // câu (src/app/api/ai/summarize/route.ts, docs/NGHIEP-VU.md mục 18.3).
+        <button
+          type="button"
+          onClick={() => run(pdfs.length > 0 ? 'files' : 'description')}
+          disabled={busy}
+          title={pdfs.length > 0 ? `Tóm tắt nội dung ${pdfs.map((f) => f.name).join(', ')}` : undefined}
+          className="inline-flex items-center gap-1 text-caption font-semibold text-brand hover:underline disabled:opacity-50 disabled:no-underline"
+        >
+          <Icon name="sparkles" size={12} />
+          {value ? 'Tóm tắt lại' : 'UCAI tóm tắt'}
+        </button>
       }
       hint={
         state === 'error' ? (

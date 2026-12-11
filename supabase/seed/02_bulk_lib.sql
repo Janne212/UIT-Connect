@@ -174,7 +174,7 @@ language sql stable as $$
          end $$;
 
 -- ---------------------------------------------------------------- 3. LĨNH VỰC VÀ NGÀNH
--- 6 lĩnh vực = 6 nhãn lĩnh vực của frontend (FIELDS). Mỗi lĩnh vực: công nghệ, yêu cầu, kết quả bàn giao, mục tiêu,
+-- 6 lĩnh vực = 6 nhãn lĩnh vực đầu của frontend (FIELDS; U-83 thêm 12 lĩnh vực, seed chưa sinh bài cho các lĩnh vực đó). Mỗi lĩnh vực: công nghệ, yêu cầu, kết quả bàn giao, mục tiêu,
 -- 6 mẫu tiêu đề bài toán (ptpl, mỗi mẫu 6 giá trị pa), 6 mẫu mô tả sản phẩm (itpl, ia), phương pháp + bài toán của bài báo.
 create table seed_bulk.domain (
   d integer primary key, field text not null, techs text[] not null, reqs text[] not null, dels text[] not null,

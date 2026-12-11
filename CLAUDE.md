@@ -1,7 +1,7 @@
 # CLAUDE.md — UIT Connect
 
 > Tài liệu chính của repo cho thành viên nhóm và Claude Code. File này được **nạp vào mọi phiên** của Claude Code nên chỉ giữ điều cần dùng mọi lúc (dưới 40.000 ký tự); phần chi tiết nằm ở `docs/` (bảng dưới), đọc khi cần.
-> Bộ tài liệu gộp ngày 08/12/2026 từ 8 tài liệu cũ (`docs/BACKENDRULES.md`, `docs/rpc-contract.md`, `docs/FLOW.md`, `docs/UCAI-BACKEND.md`, `docs/BACKEND-GIAI-DOAN-1.md`, `docs/DOI-CHIEU-FRONTEND-BACKEND.md`, `FLAW.md`, `MOCK-INSTRUCTION.md`; đã xóa) và đã đối chiếu với code của nhánh `feature/backend-giai-doan-2`.
+> Bộ tài liệu gộp ngày 08/12/2026 từ 8 tài liệu cũ (đã xóa; tên ở D-11, `docs/TRANG-THAI.md`) và đã đối chiếu với code của nhánh `feature/backend-giai-doan-2`.
 > **Tài liệu khác code thì code đúng:** luật dữ liệu theo `supabase/migrations/` (hàm / trigger lấy bản ở migration mới nhất), giao diện theo `src/`. Sửa code làm đổi hành vi thì sửa tài liệu tương ứng trong cùng PR.
 
 **Ký hiệu.** SV = sinh viên, DN = doanh nghiệp, GV = giảng viên, khách = người chưa đăng nhập.
@@ -13,12 +13,12 @@ Số mục đánh liên tục qua các file, nên "mục 13.3" luôn chỉ đún
 
 | File | Mục | Nội dung | Đọc khi |
 |---|---|---|---|
-| `CLAUDE.md` | 1–11 | Quy tắc làm việc, git, môi trường (tóm tắt), kiến trúc, đặt tên, mẫu code, bảo mật, migration; cuối file tóm tắt luật nghiệp vụ | Luôn được nạp |
-| `docs/MOI-TRUONG.md` | 4–6 (chi tiết) | Cài Supabase local và project thật, chạy kiểm thử, kết quả gần nhất, tài khoản thử, dữ liệu mock | Cài đặt, chạy test, nạp mock |
+| `CLAUDE.md` | 1–11 | Quy tắc làm việc, git, môi trường, kiến trúc, đặt tên, mẫu code, bảo mật, migration; tóm tắt luật nghiệp vụ | Luôn được nạp |
+| `docs/MOI-TRUONG.md` | 4–6 (chi tiết) | Cài Supabase local / thật, chạy kiểm thử, kết quả gần nhất, tài khoản thử, mock | Cài đặt, chạy test, nạp mock |
 | `docs/NGHIEP-VU.md` | 12–18 | Phân quyền (ma trận, vai trò ở lớp nối, route), vòng đời trạng thái, quy tắc nghiệp vụ, `SystemSetting`, dữ liệu / tìm kiếm / tệp / thông báo / thời gian, hợp đồng ghi dữ liệu, UCAI | Sửa luật, quyền, RPC, trigger, thông báo |
-| `docs/LUONG-CHUC-NANG.md` | 19 | Luồng giao diện theo vai trò (FLOW): màn hình, các bước, kết quả, file code | Sửa màn hình hay luồng |
-| `docs/TRANG-THAI.md` | 20–23 | Đã sửa, chưa sửa và tồn đọng, lý do các quyết định, lịch sử giai đoạn 1 | Trước khi sửa lỗi hay làm chức năng mới |
-| `docs/TESTCASES.md` | Phần A–C (đánh số riêng) | Bộ test case toàn website theo 4 giai đoạn (bài thực hành 5 IE104): chiến lược kiểm thử, test case chi tiết, truy vết yêu cầu, hồi quy / retest, thống kê | Viết hay chạy test, xem test case của chức năng đang sửa |
+| `docs/LUONG-CHUC-NANG.md` | 19 | Luồng giao diện theo vai trò: màn hình, các bước, kết quả, file code | Sửa màn hình hay luồng |
+| `docs/TRANG-THAI.md` | 20–23 | Đã sửa, chưa sửa / tồn đọng, lý do quyết định, lịch sử giai đoạn 1 | Trước khi sửa lỗi hay làm chức năng mới |
+| `docs/TESTCASES.md` | Phần A–C (đánh số riêng) | Test case toàn website (bài thực hành 5 IE104): chiến lược, ca chi tiết, truy vết, hồi quy, thống kê | Viết hay chạy test, xem test case của chức năng đang sửa |
 | `HUONG-DAN-GITHUB.md` (chỉ trên nhánh `main`) | | Quy trình git của nhóm | Tóm tắt ở mục 3 |
 
 ---
@@ -103,7 +103,7 @@ Nguồn: `HUONG-DAN-GITHUB.md`, file này **chỉ có trên nhánh `main`** (đ�
 - Giá trị thật chỉ ghi vào `.env.local` (thư mục gốc repo, cạnh `package.json`, đã bỏ qua khi commit); sửa xong thì khởi động lại `npm run dev`. `.env.example` chỉ có tên biến, **giá trị để trống**.
 - **Supabase local:** mở Docker Desktop, đợi **Engine running** → `npm install` → `npx supabase start` → `npx supabase status` lấy `API URL` (`http://127.0.0.1:54321`), `Publishable key`, `Secret key` điền vào `.env.local`. Studio: `http://127.0.0.1:54323`. Chạy migration mới: `npx supabase migration up --local`; chạy lại từ đầu kèm seed: `npx supabase db reset` hoặc `npm run mock:*`.
 - **Project thật:** `npx supabase link` → `npx supabase db push` → **sau đó** mới bật hook `public.custom_access_token_hook` → cấu hình Auth → cuối cùng mới điền URL + key vào `.env.local`. **Không** nạp `supabase/seed/*` (mật khẩu chung `12345678`), **không** chạy `supabase db reset --linked`. Ngày 08/12/2026 project thật chưa chạy migration nào.
-- Chi tiết (máy yếu, mixed content, `supabase/config.toml`, từng bước trên Dashboard, mẫu email): `docs/MOI-TRUONG.md` mục 4.
+- Chi tiết (máy yếu, mixed content, Dashboard, mẫu email): `docs/MOI-TRUONG.md` mục 4.
 
 ## 5. Kiểm thử
 
@@ -115,7 +115,7 @@ Nguồn: `HUONG-DAN-GITHUB.md`, file này **chỉ có trên nhánh `main`** (đ�
 ## 6. Dữ liệu mock
 
 - Ba bộ cho Supabase **local**: `demo` (dữ liệu giả của frontend, 20 tài khoản), `small` (web chạy khoảng 5 tháng; mặc định của `npx supabase db reset`), `large` (web chạy khoảng 3 năm, ~56.000 bài). `npm run mock:small | mock:large | mock:demo` **xóa toàn bộ database local** rồi nạp bộ tương ứng; `npm run mock:status` cho biết đang có bộ nào. Mật khẩu chung `12345678`.
-- Không nạp lên project thật. Chưa điền biến Supabase thì web chạy dữ liệu giả của frontend (`src/api/mock`), không dùng các bộ này.
+- Không nạp lên project thật. Chưa điền biến Supabase thì web dùng dữ liệu giả `src/api/mock`, không dùng các bộ này.
 - `supabase/seed/01_demo.sql` sinh từ `src/api/mock/seed.ts` bằng `npm run seed:gen` (kiểm tra bằng `npm run seed:check`), không sửa tay. Seed ghi khi tắt trigger nên tự ghi dữ liệu dẫn xuất (quy tắc 7).
 - Tài khoản theo vai trò, câu SQL tìm tài khoản theo tình huống, nội dung dữ liệu, cách tạo bộ có quy mô khác: `docs/MOI-TRUONG.md` mục 6.
 
@@ -293,6 +293,7 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 | `20261210000004_post_required_attachments.sql` | L-28: mỗi lần gửi duyệt kiểm tra đủ lĩnh vực, công nghệ / kỹ năng, kết quả nổi bật (sản phẩm), quyền lợi + kết quả mong đợi (bài toán); L-11: tệp bài đăng JPG, PNG, PDF ≤ 10 MB (`post_attachment_allowed_mime`) |
 | `20261210000005_drop_item_member.sql` | D-09: xóa bảng `ItemMember` (không còn dùng từ L-18) |
 | `20261211000001_platform_scale.sql` | U-41: mức dữ liệu của nền tảng theo số dòng `Post` (`SystemSetting.home_few_posts` = 20), RPC `platform_scale`, `home_overview` (số liệu trang chủ cho cả khách) |
+| `20261211000002_field_catalog.sql` | U-83: thêm 12 lĩnh vực (`Tag`) |
 
 1. Chạy theo thứ tự tên file trên database **trống**; mỗi file là một giao dịch.
 2. `0001`, `0002` là bản chép nguyên văn của nhóm: **không sửa**. Sửa lỗi bằng migration mới thay thế hàm, ghi rõ lỗi, mã FLAW và cách sửa ở đầu file. `supabase/migrations/` là nguồn duy nhất của schema; file gốc ngoài repo không chạy lên database nữa.
@@ -325,6 +326,7 @@ Bản đầy đủ, kèm nơi kiểm tra từng luật: `docs/NGHIEP-VU.md` mụ
 - **Thông báo** chỉ tạo qua `app.notify()`; `link_path` do `app.notification_link` tính theo route frontend; thông báo mới đẩy qua Realtime.
 - **Tệp:** bucket private `post-attachments` (JPG, PNG, PDF ≤ 10 MB, L-11), `connection-attachments` (20 MB; proposal PDF / DOCX / PPTX, C-05), bucket công khai `avatars` (1 MB); tải xuống qua `/attachments/[id]` → RPC `attachment_link` → signed URL 60 giây.
 - **Tìm kiếm:** cột `Post.search_tsv` (tiêu đề + tóm tắt + tên chủ bài `search_owner`), khớp theo đầu từ (`prefixTsQuery`, D-03); ô tìm kiếm tự lọc khi ngừng gõ.
+- **Lĩnh vực / công nghệ (U-83, `src/constants/options.ts`):** lĩnh vực cố định ở `Tag` (thêm cần migration): Trí tuệ nhân tạo, Dữ liệu & Phân tích, Web / Mobile, An toàn thông tin, Hệ nhúng & IoT, Thị giác máy tính, Xử lý ngôn ngữ tự nhiên, Điện toán đám mây & DevOps, Mạng máy tính & Viễn thông, Kỹ thuật phần mềm, Hệ thống thông tin doanh nghiệp, Thương mại điện tử, Blockchain & Fintech, Thiết kế UI/UX, Game & Đồ họa máy tính, Robot & Tự động hóa, Công nghệ giáo dục, Y tế số. Công nghệ: gợi ý, nhãn mới tự tạo (`docs/NGHIEP-VU.md` mục 16).
 - **Thời gian:** lưu UTC; "hôm nay" theo giờ VN (`app.today_vn()`, `src/lib/time.ts`); hạn bài toán từ hôm nay trở đi.
 
 ## Trước khi sửa lỗi hay làm chức năng
