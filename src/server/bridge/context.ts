@@ -33,6 +33,16 @@ export class BridgeError extends Error {
   }
 }
 
+/**
+ * U-88: cách đăng nhập của tài khoản ('email' = email + mật khẩu, 'google', 'apple'). Gộp danh tính (identities) với
+ * app_metadata.providers: tài khoản nạp bằng seed có thể không có dòng auth.identities.
+ */
+export function loginProviders(user: { identities?: { provider: string }[]; app_metadata?: { providers?: unknown; provider?: unknown } }) {
+  const meta = user.app_metadata ?? {}
+  const fromMeta = Array.isArray(meta.providers) ? meta.providers : typeof meta.provider === 'string' ? [meta.provider] : []
+  return [...new Set([...(user.identities ?? []).map((i) => i.provider), ...fromMeta.filter((p): p is string => typeof p === 'string')])]
+}
+
 export function requireUser(viewer: Viewer, ...roles: Role[]) {
   if (!viewer.user) throw new BridgeError('Vui lòng đăng nhập để tiếp tục')
   if (roles.length && !roles.includes(viewer.user.role)) throw new BridgeError('Bạn không có quyền thực hiện thao tác này')

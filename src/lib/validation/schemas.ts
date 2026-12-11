@@ -166,6 +166,14 @@ export const resetPasswordSchema = z
   .object({ password: passwordField, confirm: z.string() })
   .refine((v) => v.password === v.confirm, { message: 'Mật khẩu nhập lại không khớp', path: ['confirm'] });
 
+// U-88: trang Bảo mật và riêng tư. Đổi mật khẩu / email phải nhập lại mật khẩu hiện tại (tài khoản Google / Apple
+// chưa đặt mật khẩu thì đổi email không cần, xem changeEmailAction)
+export const changePasswordSchema = z
+  .object({ current: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại'), password: passwordField, confirm: z.string() })
+  .refine((v) => v.password === v.confirm, { message: 'Mật khẩu nhập lại không khớp', path: ['confirm'] })
+  .refine((v) => v.password !== v.current, { message: 'Mật khẩu mới phải khác mật khẩu hiện tại', path: ['password'] });
+export const changeEmailSchema = z.object({ email: emailField('Email mới'), current: z.string().max(72) });
+
 export const profileSchema = z.object({
   full_name: z.string().trim().min(1, 'Họ tên không được trống').max(120, 'Họ tên tối đa 120 ký tự'),
   avatar_url: optionalHttpUrl('Ảnh đại diện'),
