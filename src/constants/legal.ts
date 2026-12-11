@@ -19,7 +19,7 @@ export const PRIVACY: DocSection[] = [
     nav: 'Phạm vi áp dụng',
     title: '01. Phạm vi áp dụng',
     blocks: [
-      'Chính sách áp dụng cho thông tin cá nhân được cung cấp hoặc phát sinh khi bạn truy cập và sử dụng UIT Connect — nền tảng kết nối doanh nghiệp với sinh viên Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.',
+      'Chính sách áp dụng cho thông tin cá nhân được cung cấp hoặc phát sinh khi bạn truy cập và sử dụng UIT Connect - nền tảng kết nối doanh nghiệp với sinh viên Trường Đại học Công nghệ Thông tin, ĐHQG-HCM.',
       'Đối tượng áp dụng gồm khách truy cập, sinh viên, đại diện doanh nghiệp và các cá nhân tham gia hoạt động kết nối trên nền tảng. Chính sách giải thích cách thu thập, sử dụng, chia sẻ và bảo vệ dữ liệu, cũng như cách bạn thực hiện quyền liên quan. Thông tin của bên thứ ba được xử lý theo chính sách riêng của bên đó.',
     ],
   },
@@ -129,7 +129,7 @@ export const TERMS: DocSection[] = [
     nav: 'Chấp thuận điều khoản',
     title: '01. Chấp thuận và phạm vi áp dụng',
     blocks: [
-      'Điều khoản này áp dụng khi bạn truy cập hoặc sử dụng UIT Connect — nền tảng kết nối doanh nghiệp với sinh viên Trường Đại học Công nghệ Thông tin, ĐHQG-HCM. “Bạn” bao gồm khách truy cập, sinh viên và người đại diện doanh nghiệp.',
+      'Điều khoản này áp dụng khi bạn truy cập hoặc sử dụng UIT Connect - nền tảng kết nối doanh nghiệp với sinh viên Trường Đại học Công nghệ Thông tin, ĐHQG-HCM. “Bạn” bao gồm khách truy cập, sinh viên và người đại diện doanh nghiệp.',
       'Bằng việc xác nhận đồng ý khi đăng ký, bạn chấp thuận các điều khoản này. Nếu không đồng ý, vui lòng không tạo tài khoản hoặc sử dụng các tính năng yêu cầu chấp thuận. Người đại diện doanh nghiệp phải có thẩm quyền thực hiện hoạt động trên nền tảng.',
     ],
   },

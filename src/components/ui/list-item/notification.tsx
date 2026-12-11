@@ -28,12 +28,16 @@ export default function NotificationListItem({
   unread,
   onOpen,
 }: NotificationListItemProps) {
+  // U-58: ở nền sáng brand-soft/60 gần trùng brand-softer nên hover chưa đọc không thấy gì: nền sáng dùng
+  // brand-soft đủ đậm, nền tối giữ /60 như cũ
   return (
     <button
       type="button"
       onClick={onOpen}
       className={`flex w-full animate-fade-in items-start gap-4 border-b border-line-2 px-5 py-4 text-left transition-colors last:border-0 ${
-        unread ? 'bg-brand-softer hover:bg-brand-soft/60' : 'bg-white hover:bg-surface-2'
+        unread
+          ? 'bg-brand-softer hover:bg-brand-soft dark:hover:bg-brand-soft/60'
+          : 'bg-white hover:bg-surface-2'
       }`}
     >
       <span

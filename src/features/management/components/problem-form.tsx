@@ -81,7 +81,7 @@ const EMPTY: Values = {
     '• Được hướng dẫn chuyên môn: Nhận sự hỗ trợ và định hướng từ đội ngũ chuyên môn của doanh nghiệp\n• Trải nghiệm dự án thực tế: Tham gia giải quyết bài toán thực tế\n• Chứng nhận tham gia: Nhận giấy chứng nhận sau khi hoàn thành dự án',
   expectedText:
     '• Sản phẩm hoàn chỉnh: Đáp ứng các chức năng và yêu cầu nghiệp vụ đã đề ra\n• Mã nguồn và tài liệu: Bàn giao mã nguồn, tài liệu kỹ thuật, hướng dẫn cài đặt\n• Báo cáo tổng kết: Tổng hợp kết quả thực hiện và đề xuất phát triển tiếp theo',
-  teamSize: '3 – 5 sinh viên',
+  teamSize: '3 - 5 sinh viên',
 }
 
 /** Form đăng / sửa bài toán (Figma: 17. Form thêm bài toán (DN)) - Luồng 10, 12, 13, 15 */

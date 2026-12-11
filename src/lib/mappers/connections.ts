@@ -16,6 +16,8 @@ export function toConnection(c: ConnectionRow, companyOwnerId = c.Company?.owner
   const expired = c.status === 'expired'
   const companyReview = c.ConnectionReview.find((r) => r.reviewer_side === 'company')
   const proposal = c.Attachment.find((a) => a.attachment_kind === 'proposal')
+  // U-55: sản phẩm hoàn thiện doanh nghiệp gửi kèm khi hoàn thành
+  const deliverable = c.Attachment.find((a) => a.attachment_kind === 'deliverable')
   const progress = c.ConnectionMilestone.filter((m) => m.status === 'completed').reduce((max, m) => Math.max(max, m.target_percent), 0)
   const byProduct = !c.problem_id
   const reason = c.ReasonOption?.label ?? undefined
@@ -41,6 +43,7 @@ export function toConnection(c: ConnectionRow, companyOwnerId = c.Company?.owner
     progress: c.phase === 'closing' ? 100 : progress,
     createdAt: dateVN(c.created_at),
     updatedAt: c.updated_at,
+    expiresAt: c.expires_at,
     rejectReason: expired ? 'Hết hạn phản hồi' : c.status === 'rejected' ? reason : undefined,
     rejectNote: expired ? 'Bên nhận chưa phản hồi trong thời hạn.' : c.status === 'rejected' ? c.reason_note ?? undefined : undefined,
     cancelReason: c.status === 'cancelled' ? reason : undefined,
@@ -53,6 +56,9 @@ export function toConnection(c: ConnectionRow, companyOwnerId = c.Company?.owner
             deliverable: c.deliverable_name ?? '',
             result: c.outcome_summary ?? '',
             comment: companyReview?.comment ?? '',
+            deliverableFile: deliverable
+              ? { id: deliverable.id, name: deliverable.file_name ?? deliverable.label ?? 'Sản phẩm hoàn thiện', size: formatSize(deliverable.size_bytes) }
+              : undefined,
           }
         : undefined,
     message: c.message ?? undefined,

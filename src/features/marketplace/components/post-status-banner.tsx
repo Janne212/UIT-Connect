@@ -23,7 +23,7 @@ export default function PostStatusBanner({
     rejected: owner
       ? // U-45: không có lý do (bài hết hạn duyệt) thì không để dấu hai chấm treo "Bài đăng bị từ chối: "
         [review.rejectReason, review.rejectNote].filter(Boolean).length
-        ? `Bài đăng bị từ chối: ${[review.rejectReason, review.rejectNote].filter(Boolean).join(' — ')}`
+        ? `Bài đăng bị từ chối: ${[review.rejectReason, review.rejectNote].filter(Boolean).join(' - ')}`
         : 'Bài đăng bị từ chối.'
       : 'Bài đăng chưa được duyệt nên chưa hiện công khai.',
     hidden: 'Bài đăng đang bị ẩn khỏi danh sách công khai.',

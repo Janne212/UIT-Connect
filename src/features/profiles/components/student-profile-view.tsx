@@ -18,6 +18,7 @@ import { listMyGroups } from '@/api/groups'
 import { listProductsByStudent } from '@/api/products'
 import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
+import CompletedConnections from './completed-connections'
 import ProfileSkeleton from './profile-skeleton'
 import PostRowList from './post-row-list'
 import ProfileTabs from './profile-tabs'
@@ -32,7 +33,8 @@ export default function StudentProfileView({
   initialTab: 'intro' | 'products'
 }) {
   const { session } = useSession()
-  const [tab, setTab] = useState(initialTab)
+  // U-52: thêm tab "Kết nối đã hoàn thành" (chỉ đổi trong trang, không có đường dẫn riêng)
+  const [tab, setTab] = useState<'intro' | 'products' | 'connections'>(initialTab)
   const [query, setQuery] = useState('')
   const { data: student, loading, error, reload } = useApi(() => getStudent(id), [id])
   const groups = useApi(() => listMyGroups(id), [id])
@@ -143,14 +145,15 @@ export default function StudentProfileView({
           tabs={[
             { key: 'intro', label: 'Giới thiệu' },
             { key: 'products', label: 'Sản phẩm' },
+            { key: 'connections', label: 'Kết nối đã hoàn thành' },
           ]}
           activeKey={tab}
           onTabChange={(k) => {
-            setTab(k as 'intro' | 'products')
+            setTab(k as 'intro' | 'products' | 'connections')
             setQuery('')
           }}
           search={query}
-          onSearchChange={tab === 'products' ? setQuery : undefined}
+          onSearchChange={tab !== 'intro' ? setQuery : undefined}
         >
           {tab === 'intro' ? (
             <>
@@ -182,6 +185,8 @@ export default function StudentProfileView({
                 )}
               </ProfileSection>
             </>
+          ) : tab === 'connections' ? (
+            <CompletedConnections studentId={id} query={query} />
           ) : (
             <PostRowList
               query={query}

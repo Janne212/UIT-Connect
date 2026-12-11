@@ -143,6 +143,13 @@ export function can(role: Role | null | undefined, permission: Permission): bool
 
 /** Chỉ dành cho khách: đã đăng nhập thì chuyển về trang chủ của vai trò */
 export const GUEST_ONLY_ROUTES = ['/login', '/register', '/forgot-password']
+/**
+ * L-12: trang đặt mật khẩu mới. Không nằm trong GUEST_ONLY_ROUTES vì liên kết khôi phục mở một phiên tạm (đã đăng nhập),
+ * nhưng cũng là màn xác thực: không có header.
+ */
+export const RESET_PASSWORD_PATH = '/reset-password'
+/** Các trang xác thực (không có header) */
+export const AUTH_SCREEN_ROUTES = [...GUEST_ONLY_ROUTES, RESET_PASSWORD_PATH]
 
 /** `exact`: chỉ đúng đường dẫn đó; `childrenOnly`: chỉ các trang con (`/problems/<id>`), không gồm chính `/problems` */
 interface RouteRule {

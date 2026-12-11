@@ -47,7 +47,7 @@ export default function LatestPosts() {
         description={description}
         action={
           action && (
-            <LinkButton href={action[0]} size="md">
+            <LinkButton href={action[0]} variant="accent" size="md">
               {action[1]}
             </LinkButton>
           )

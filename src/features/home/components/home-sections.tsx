@@ -192,11 +192,11 @@ function FirstPartner({ role }: { role?: Role }) {
         viên duyệt từng bài trước khi công khai.
       </p>
       {role === 'company' ? (
-        <LinkButton href="/forms/problem" size="md" className="mt-5">
+        <LinkButton href="/forms/problem" variant="accent" size="md" className="mt-5">
           Đăng bài toán đầu tiên
         </LinkButton>
       ) : !role ? (
-        <LinkButton href="/register/company" size="md" className="mt-5">
+        <LinkButton href="/register/company" variant="accent" size="md" className="mt-5">
           Đăng ký doanh nghiệp
         </LinkButton>
       ) : null}

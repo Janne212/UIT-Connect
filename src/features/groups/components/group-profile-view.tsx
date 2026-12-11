@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import PageContainer from '@/components/shared/page-container/page-container'
 import MemberCard from '@/components/ui/card/member'
 import ContentCardGrid from '@/components/ui/content-card-grid/grp-product'
@@ -13,8 +13,10 @@ import { getGroup } from '@/api/groups'
 import { listProductsByGroup } from '@/api/products'
 import { getStudentSync } from '@/api/users'
 import { useApi } from '@/hooks/use-api'
+import { useSwipe } from '@/hooks/use-drag'
 import { paginate } from '@/lib/format'
 import ProfileSkeleton from '@/features/profiles/components/profile-skeleton'
+import CompletedConnections from '@/features/profiles/components/completed-connections'
 import CardGridSkeleton from '@/features/marketplace/components/card-grid-skeleton'
 import ProductCardItem from '@/features/marketplace/components/product-card-item'
 
@@ -27,6 +29,14 @@ export default function GroupProfileView({ id }: { id: string }) {
   const products = useApi(() => listProductsByGroup(id), [id])
   const [memberPage, setMemberPage] = useState(1)
   const [productPage, setProductPage] = useState(1)
+  // U-48: vuốt / giữ chuột kéo ngang hàng thẻ thành viên để qua trang (như nút ‹ ›)
+  const memberRow = useRef<HTMLDivElement>(null)
+  const memberPages = Math.max(1, Math.ceil((group?.members.length ?? 0) / MEMBERS_PER_PAGE))
+  useSwipe(
+    memberRow,
+    (dir) => setMemberPage((p) => Math.min(memberPages, Math.max(1, p + dir))),
+    memberPages > 1,
+  )
 
   // U-39: khung chờ đúng bố cục trang hồ sơ nhóm
   if (loading && group === undefined) return <ProfileSkeleton kind="group" />
@@ -67,7 +77,12 @@ export default function GroupProfileView({ id }: { id: string }) {
           <h2 className="text-heading">Thành viên nhóm</h2>
           <span className="text-caption font-semibold text-brand">{group.members.length} thành viên</span>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div
+          ref={memberRow}
+          className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${
+            members.totalPages > 1 ? 'cursor-grab touch-pan-y data-dragging:cursor-grabbing data-dragging:select-none' : ''
+          }`}
+        >
           {members.items.map((m) => (
             <MemberCard
               key={m.studentId}
@@ -120,6 +135,13 @@ export default function GroupProfileView({ id }: { id: string }) {
           prods.items.map((p) => <ProductCardItem key={p.id} product={p} />)
         )}
       </ContentCardGrid>
+      {/* U-52: kết nối nhóm đã hoàn thành với doanh nghiệp (trang hồ sơ nhóm không có thanh tab nên là một khối riêng) */}
+      <section>
+        <h2 className="mb-5 text-section">Kết nối đã hoàn thành</h2>
+        <div className="rounded-card border border-line bg-white px-4 pt-4 pb-5 shadow-card sm:px-5">
+          <CompletedConnections groupId={group.id} />
+        </div>
+      </section>
     </PageContainer>
   )
 }

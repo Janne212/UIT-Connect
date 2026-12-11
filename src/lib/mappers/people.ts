@@ -10,7 +10,7 @@ const initials = (name: string) =>
 /** "06/2026 – 09/2026" hoặc "09/2025 – NAY" (đúng định dạng dữ liệu mẫu) */
 function period(start: string, end: string | null) {
   const mmYYYY = (d: string) => `${d.slice(5, 7)}/${d.slice(0, 4)}`
-  return `${mmYYYY(start)} – ${end ? mmYYYY(end) : 'NAY'}`
+  return `${mmYYYY(start)} - ${end ? mmYYYY(end) : 'NAY'}`
 }
 
 export function toStudent(p: ProfileRow): Student {
@@ -34,7 +34,7 @@ export function toStudent(p: ProfileRow): Student {
         .map((t) => t.Tag!.name),
       foreign: tags
         .filter((t) => t.Tag!.tag_kind === 'foreign_language')
-        .map((t) => (t.level_label ? `${t.Tag!.name} — ${t.level_label}` : t.Tag!.name)),
+        .map((t) => (t.level_label ? `${t.Tag!.name} - ${t.level_label}` : t.Tag!.name)),
     },
     experiences: [...(p.ProfileExperience ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)

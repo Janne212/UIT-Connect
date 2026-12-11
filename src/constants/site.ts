@@ -3,7 +3,7 @@ import type { FooterColumn, FooterContactItem, FooterSocial } from '@/components
 export const SITE = {
   name: 'UIT Connect',
   description:
-    'Nền tảng kết nối trực tiếp bài toán chuyển đổi số từ doanh nghiệp đến nguồn nhân lực trẻ xuất sắc thuộc Trường Đại học Công nghệ Thông tin – ĐHQG-HCM.',
+    'Nền tảng kết nối trực tiếp bài toán chuyển đổi số từ doanh nghiệp đến nguồn nhân lực trẻ xuất sắc thuộc Trường Đại học Công nghệ Thông tin - ĐHQG-HCM.',
   supportEmail: 'connect@uit.edu.vn',
   copyright: '© 2026 UIT Connect. Mọi quyền được bảo lưu.',
 }

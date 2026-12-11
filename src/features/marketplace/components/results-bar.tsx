@@ -82,7 +82,7 @@ export default function ResultsBar({
           <>
             Hiển thị{' '}
             <span className="font-semibold text-ink tabular-nums">
-              {from}–{to}
+              {from}-{to}
             </span>{' '}
             trên <span className="font-semibold text-ink tabular-nums">{total}</span> {itemLabel}
           </>

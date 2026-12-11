@@ -335,6 +335,8 @@ export interface Connection {
   progress: number
   createdAt: string
   updatedAt: string
+  /** U-51: hạn phản hồi của yêu cầu đang chờ (thời điểm ISO); quá hạn mà bên nhận chưa phản hồi thì yêu cầu hết hạn */
+  expiresAt?: string
   rejectReason?: string
   rejectNote?: string
   cancelReason?: string
@@ -342,9 +344,13 @@ export interface Connection {
   cancelledBy?: Role
   completion?: {
     rating: number
+    /** Tên sản phẩm bàn giao (có thể trống) */
     deliverable: string
+    /** Mô tả ngắn kết quả (như Abstract), hiện ở trang bài toán đã giải quyết (U-55) */
     result: string
     comment: string
+    /** U-55: tệp sản phẩm hoàn thiện doanh nghiệp gửi kèm khi hoàn thành (không bắt buộc) */
+    deliverableFile?: Attachment
   }
   /** Thư ngỏ của bên gửi (UC1: nội dung trong ô email; UC2: email mời của doanh nghiệp) */
   message?: string

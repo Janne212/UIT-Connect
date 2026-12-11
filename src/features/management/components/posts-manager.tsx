@@ -147,19 +147,19 @@ export default function PostsManager() {
       ? {
           key: 'proposals',
           header: 'Số đề xuất',
-          render: (r) => (r.status === 'rejected' ? '—' : r.proposals),
+          render: (r) => (r.status === 'rejected' ? '-' : r.proposals),
         }
       : { key: 'category', header: 'Phân loại', render: (r) => r.category },
     isCompany
       ? {
           key: 'deadline',
           header: 'Hạn nhận',
-          render: (r) => (r.status === 'rejected' ? '—' : formatDate(r.deadline)),
+          render: (r) => (r.status === 'rejected' ? '-' : formatDate(r.deadline)),
         }
       : {
           key: 'proposals',
           header: 'Số đề xuất',
-          render: (r) => (r.status === 'rejected' ? '—' : r.proposals),
+          render: (r) => (r.status === 'rejected' ? '-' : r.proposals),
         },
     {
       key: 'more',
@@ -214,9 +214,10 @@ export default function PostsManager() {
       />
       <ListPanel
         tabs={[
+          // U-79: thứ tự theo vòng đời bài: Tất cả -> Chờ duyệt -> Đã duyệt -> Từ chối -> Đã ẩn
           { key: 'all', label: 'Tất cả' },
-          { key: 'approved', label: 'Đã duyệt' },
           { key: 'pending', label: 'Chờ duyệt' },
+          { key: 'approved', label: 'Đã duyệt' },
           { key: 'rejected', label: 'Từ chối' },
           // U-45: ô thống kê có "Đã ẩn" nhưng trước không có tab để lọc bài đã ẩn
           { key: 'hidden', label: 'Đã ẩn' },

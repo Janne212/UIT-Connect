@@ -33,11 +33,11 @@ const dateTimeFmt = new Intl.DateTimeFormat('vi-VN', {
 });
 
 export function formatDate(value: string | null | undefined): string {
-  return value ? dateFmt.format(new Date(value)) : '—';
+  return value ? dateFmt.format(new Date(value)) : '-';
 }
 
 export function formatDateTime(value: string | null | undefined): string {
-  return value ? dateTimeFmt.format(new Date(value)) : '—';
+  return value ? dateTimeFmt.format(new Date(value)) : '-';
 }
 
 /**
@@ -84,5 +84,5 @@ export function daysLeft(date: string | null | undefined): number {
 }
 
 export function formatVnd(value: number | null | undefined): string {
-  return value == null ? '—' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
+  return value == null ? '-' : `${new Intl.NumberFormat('vi-VN').format(value)} đ`;
 }

@@ -83,7 +83,7 @@ export async function updateAccount(me: Session, id: string, patch: AdminAccount
   }
   let code = patch.studentCode !== undefined ? patch.studentCode.trim() : (acc.studentCode ?? '')
   if (role !== 'student') code = ''
-  else if (code && !/^[0-9]{6,12}$/.test(code)) throw new ApiError('MSSV gồm 6–12 chữ số', 'studentCode')
+  else if (code && !/^[0-9]{6,12}$/.test(code)) throw new ApiError('MSSV gồm 6-12 chữ số', 'studentCode')
   if (code && db.accounts.some((a) => a.id !== id && a.studentCode === code)) {
     throw new ApiError('MSSV này đã thuộc tài khoản khác', 'studentCode')
   }

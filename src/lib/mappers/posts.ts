@@ -82,7 +82,7 @@ export function toProblem(p: ProblemRow): Problem {
     tags: tags.techs,
     collaboration: COLLABORATION_TYPE_LABEL[bp.collaboration_type],
     deadline: bp.deadline_on,
-    teamSize: `${bp.team_size_min} – ${bp.team_size_max} sinh viên`,
+    teamSize: `${bp.team_size_min} - ${bp.team_size_max} sinh viên`,
     postedAt: postedAt(p),
     views: p.view_count,
     status: toPostStatus(p),
@@ -101,7 +101,7 @@ function timeline(start: string | null, end: string | null) {
   const [ys, ms] = start.split('-').map(Number)
   if (!end) return `Từ tháng ${ms}/${ys}`
   const [ye, me] = end.split('-').map(Number)
-  return ys === ye ? `Tháng ${ms} – Tháng ${me}/${ye}` : `Tháng ${ms}/${ys} – Tháng ${me}/${ye}`
+  return ys === ye ? `Tháng ${ms} - Tháng ${me}/${ye}` : `Tháng ${ms}/${ys} - Tháng ${me}/${ye}`
 }
 
 export function toProduct(p: ItemRow): Product {

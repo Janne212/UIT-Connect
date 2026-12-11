@@ -166,7 +166,7 @@ function compose(ctx: Context, m: MailRow, senderId: string): OutgoingMail {
   const linkLabel = path.startsWith('/problems/') ? 'Xem bài toán và phản hồi lời mời' : 'Xem chi tiết kết nối';
   const footer = `Email được gửi từ UIT Connect thay cho ${sender?.name ?? senderParty}. Trả lời email này để liên hệ trực tiếp với người gửi.`;
 
-  const text = [m.body.trim(), '', '———', ...details, ...(link ? ['', `${linkLabel}: ${link}`] : []), '', footer].join('\n');
+  const text = [m.body.trim(), '', '---', ...details, ...(link ? ['', `${linkLabel}: ${link}`] : []), '', footer].join('\n');
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14px;line-height:1.6;color:#1f2937;max-width:640px">
 <p>${htmlText(m.body.trim())}</p>
 <hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0">

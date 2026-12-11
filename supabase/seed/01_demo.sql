@@ -129,7 +129,7 @@ insert into public."ProfileTag" (profile_id, tag_id, level_label, sort_order) va
   ('cc03d2c1-0b78-5d1d-895b-e97d64072916', app.ensure_tag('FastAPI', array['technology','skill','programming_language']::public."TagKind"[], 'technology'), null, 6),
   ('cc03d2c1-0b78-5d1d-895b-e97d64072916', app.ensure_tag('Docker', array['technology','skill','programming_language']::public."TagKind"[], 'technology'), null, 7),
   ('cc03d2c1-0b78-5d1d-895b-e97d64072916', app.ensure_tag('Git', array['technology','skill','programming_language']::public."TagKind"[], 'technology'), null, 8),
-  ('cc03d2c1-0b78-5d1d-895b-e97d64072916', app.ensure_tag('Tiếng Anh', array['foreign_language']::public."TagKind"[], 'foreign_language'), 'IELTS 7.0', 9),
+  ('cc03d2c1-0b78-5d1d-895b-e97d64072916', app.ensure_tag('Tiếng Anh - IELTS 7.0', array['foreign_language']::public."TagKind"[], 'foreign_language'), null, 9),
   ('204a3790-0a24-5c05-abe1-0def6c3621be', app.ensure_tag('Python', array['programming_language']::public."TagKind"[], 'programming_language'), null, 0),
   ('204a3790-0a24-5c05-abe1-0def6c3621be', app.ensure_tag('SQL', array['programming_language']::public."TagKind"[], 'programming_language'), null, 1),
   ('204a3790-0a24-5c05-abe1-0def6c3621be', app.ensure_tag('Git', array['technology','skill','programming_language']::public."TagKind"[], 'technology'), null, 2),
@@ -544,7 +544,7 @@ Doanh nghiệp cung cấp dữ liệu mẫu, môi trường thử nghiệm và m
   ('f079b586-a5da-5b45-893e-364ee8eff1fe', 'business_problem', 'Ứng dụng nhỏ đặt lịch cho cửa hàng', 'Giúp tiệm tóc, spa nhận lịch hẹn và nhắc khách qua tin nhắn.', 'Giúp tiệm tóc, spa nhận lịch hẹn và nhắc khách qua tin nhắn.
 
 Doanh nghiệp cung cấp dữ liệu mẫu, môi trường thử nghiệm và một kỹ sư hướng dẫn theo dõi tiến độ hằng tuần. Nhóm sinh viên đề xuất hướng tiếp cận, làm bản thử nghiệm và trình bày kết quả với đội kỹ thuật.', 'b443791d-e53e-5931-89e5-211553776b11', 'approved', pg_temp.seed_at(-231780), null, 1453, pg_temp.seed_at(-231840), pg_temp.seed_at(-231840)),
-  ('8c2a24de-1ef2-5962-ac19-09af2bd59116', 'business_problem', 'Dịch tin nhắn Việt – Anh trong nhóm chat', 'Dịch theo ngữ cảnh hội thoại, giữ nguyên tên riêng và biểu tượng cảm xúc.', 'Dịch theo ngữ cảnh hội thoại, giữ nguyên tên riêng và biểu tượng cảm xúc.
+  ('8c2a24de-1ef2-5962-ac19-09af2bd59116', 'business_problem', 'Dịch tin nhắn Việt - Anh trong nhóm chat', 'Dịch theo ngữ cảnh hội thoại, giữ nguyên tên riêng và biểu tượng cảm xúc.', 'Dịch theo ngữ cảnh hội thoại, giữ nguyên tên riêng và biểu tượng cảm xúc.
 
 Doanh nghiệp cung cấp dữ liệu mẫu, môi trường thử nghiệm và một kỹ sư hướng dẫn theo dõi tiến độ hằng tuần. Nhóm sinh viên đề xuất hướng tiếp cận, làm bản thử nghiệm và trình bày kết quả với đội kỹ thuật.', 'b443791d-e53e-5931-89e5-211553776b11', 'approved', pg_temp.seed_at(-665220), null, 1626, pg_temp.seed_at(-665280), pg_temp.seed_at(-665280)),
   ('0362b709-f8dc-5974-a610-7effc55007a6', 'business_problem', 'Tự động cắt ảnh đại diện theo khuôn mặt', 'Xác định khuôn mặt và bố cục để ảnh đại diện đẹp ở mọi kích thước hiển thị.', 'Xác định khuôn mặt và bố cục để ảnh đại diện đẹp ở mọi kích thước hiển thị.
@@ -703,7 +703,7 @@ Nhóm xây dựng sản phẩm với GNN, PyTorch Geometric, Graph, chạy thử
   ('fea90dee-473f-5b9c-8ae4-7e87aec190dc', 'paper', 'Xây dựng hệ thống gợi ý môn học tự chọn cá nhân hóa cho sinh viên', 'Gợi ý môn tự chọn dựa trên kết quả học tập, sở thích và định hướng nghề nghiệp.', 'Gợi ý môn tự chọn dựa trên kết quả học tập, sở thích và định hướng nghề nghiệp.
 
 Nhóm xây dựng sản phẩm với PyTorch, DGL, chạy thử với người dùng thật và ghi lại kết quả để tiếp tục cải tiến.', 'cc03d2c1-0b78-5d1d-895b-e97d64072916', 'pending', null, null, 860, pg_temp.seed_at(-5760), pg_temp.seed_at(-5760)),
-  ('cefbb003-f12c-5046-a145-0c09ac751b63', 'paper', 'EduBot – Trợ lý ảo AI gia sư cá nhân hóa tích hợp Graph RAG', 'Trợ lý ảo gia sư cho học sinh THPT dựa trên mô hình RAG & Đồ thị tri thức.', 'Trợ lý ảo gia sư cho học sinh THPT dựa trên mô hình RAG & Đồ thị tri thức.
+  ('cefbb003-f12c-5046-a145-0c09ac751b63', 'paper', 'EduBot - Trợ lý ảo AI gia sư cá nhân hóa tích hợp Graph RAG', 'Trợ lý ảo gia sư cho học sinh THPT dựa trên mô hình RAG & Đồ thị tri thức.', 'Trợ lý ảo gia sư cho học sinh THPT dựa trên mô hình RAG & Đồ thị tri thức.
 
 Nhóm xây dựng sản phẩm với RAG, Knowledge Graph, LLM, chạy thử với người dùng thật và ghi lại kết quả để tiếp tục cải tiến.', 'cc03d2c1-0b78-5d1d-895b-e97d64072916', 'rejected', null, null, 860, pg_temp.seed_at(-17280), pg_temp.seed_at(-17280)),
   ('e6d32f8b-1f48-5173-9840-659db509e806', 'project', 'Hệ thống giám sát và cảnh báo giao dịch bất thường', 'Giám sát luồng giao dịch theo thời gian thực và cảnh báo sớm hành vi bất thường.', 'Giám sát luồng giao dịch theo thời gian thực và cảnh báo sớm hành vi bất thường.
@@ -964,7 +964,7 @@ Nhóm trình bày quá trình phân tích yêu cầu, thiết kế, kết quả 
   ('cbb3491c-a739-5bfa-b4e7-285c3a1e7ce9', 'paper', 'Đo độ dễ đọc của văn bản tiếng Việt', 'Xây thang đo độ khó văn bản cho học sinh tiểu học dựa trên đặc trưng ngôn ngữ.', 'Xây thang đo độ khó văn bản cho học sinh tiểu học dựa trên đặc trưng ngôn ngữ.
 
 Bài báo mô tả phương pháp, thực nghiệm trên dữ liệu công khai và so sánh với các nghiên cứu trước.', '1c92caed-2925-5f9b-9e03-33072e552278', 'approved', pg_temp.seed_at(-781860), null, 1507, pg_temp.seed_at(-781920), pg_temp.seed_at(-781920)),
-  ('4fbc5ea7-133c-51a7-88b9-9df75f348040', 'product', 'Từ điển thuật ngữ CNTT Anh – Việt', 'Tra thuật ngữ kèm ví dụ ngữ cảnh, gợi ý cách dịch thống nhất cho giáo trình.', 'Tra thuật ngữ kèm ví dụ ngữ cảnh, gợi ý cách dịch thống nhất cho giáo trình.
+  ('4fbc5ea7-133c-51a7-88b9-9df75f348040', 'product', 'Từ điển thuật ngữ CNTT Anh - Việt', 'Tra thuật ngữ kèm ví dụ ngữ cảnh, gợi ý cách dịch thống nhất cho giáo trình.', 'Tra thuật ngữ kèm ví dụ ngữ cảnh, gợi ý cách dịch thống nhất cho giáo trình.
 
 Sản phẩm đã chạy thử với người dùng trong trường; nhóm tiếp tục cải tiến theo góp ý thu được.', '1c92caed-2925-5f9b-9e03-33072e552278', 'approved', pg_temp.seed_at(-516900), null, 138, pg_temp.seed_at(-516960), pg_temp.seed_at(-516960)),
   ('3b1b087b-2827-56f9-9677-e71486507a5c', 'project', 'Phát hiện câu hỏi trùng trên diễn đàn hỏi đáp', 'Gợi ý câu hỏi đã có lời giải ngay khi sinh viên đang gõ câu hỏi mới.', 'Gợi ý câu hỏi đã có lời giải ngay khi sinh viên đang gõ câu hỏi mới.

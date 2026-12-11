@@ -1,7 +1,7 @@
 /**
- * UCAI - tóm tắt mô tả bài toán / sản phẩm.
+ * UCAI - tóm tắt mô tả bài toán / sản phẩm; U-54: tóm tắt mô tả proposal ở form tạo kết nối (kind 'proposal', 2-3 câu).
  *
- * POST /api/ai/summarize   body: { text: string, kind: 'problem' | 'product' }
+ * POST /api/ai/summarize   body: { text: string, kind: 'problem' | 'product' | 'proposal' }
  * Trả về chữ thuần, gửi dần từng phần (streaming) để giao diện hiện chữ chạy ra như Copilot.
  *
  * Cấu hình trong .env.local (xem .env.example). Dùng chuẩn "OpenAI-compatible chat completions",
@@ -24,13 +24,20 @@ const SYSTEM_PROMPT = {
     'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả bài toán của doanh nghiệp thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu rõ cần giải quyết điều gì. Không mở đầu bằng "Bài toán này", không dùng dấu ngoặc kép, không xuống dòng.',
   product:
     'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả sản phẩm của nhóm sinh viên thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu sản phẩm làm gì và điểm nổi bật. Không mở đầu bằng "Sản phẩm này", không dùng dấu ngoặc kép, không xuống dòng.',
+  proposal:
+    'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả proposal sinh viên gửi doanh nghiệp thành 2-3 câu tiếng Việt, tối đa 400 ký tự: hướng giải quyết, công nghệ dự kiến, kế hoạch và kết quả mong đợi. Giữ ngôi xưng của người viết, không bịa thêm thông tin, không dùng dấu ngoặc kép, không xuống dòng.',
 }
 
-/** Tóm tắt giả lập: câu đầu của mô tả, tối đa ~160 ký tự */
-function localSummary(text: string) {
+/** Độ dài tối đa (ký tự) của bản tóm tắt theo loại */
+const SUMMARY_MAX = { problem: 160, product: 160, proposal: 400 } as const
+
+/** Tóm tắt giả lập: câu đầu của mô tả (proposal: hai câu đầu), cắt theo độ dài tối đa của loại */
+function localSummary(text: string, kind: keyof typeof SUMMARY_MAX) {
   const clean = text.replace(/\s+/g, ' ').trim()
-  const first = clean.split(/(?<=[.!?])\s/)[0] ?? clean
-  return first.length > 160 ? first.slice(0, 157).trimEnd() + '…' : first
+  const sentences = clean.split(/(?<=[.!?])\s/)
+  const first = sentences.slice(0, kind === 'proposal' ? 2 : 1).join(' ') || clean
+  const max = SUMMARY_MAX[kind]
+  return first.length > max ? first.slice(0, max - 3).trimEnd() + '…' : first
 }
 
 const encoder = new TextEncoder()
@@ -122,7 +129,7 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, { status: 400 })
   }
   const text = typeof body.text === 'string' ? body.text.slice(0, MAX_INPUT).trim() : ''
-  const kind = body.kind === 'product' ? 'product' : 'problem'
+  const kind = body.kind === 'product' || body.kind === 'proposal' ? body.kind : 'problem'
   if (text.length < 20) {
     return Response.json({ error: 'Mô tả quá ngắn để tóm tắt (cần ít nhất 20 ký tự).' }, { status: 400 })
   }
@@ -130,7 +137,7 @@ export async function POST(request: Request) {
   const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
   const apiKey = process.env.AI_API_KEY
   if (!apiKey) {
-    return new Response(streamText(localSummary(text)), { headers: { ...headers, 'X-UCAI-Mode': 'mock' } })
+    return new Response(streamText(localSummary(text, kind)), { headers: { ...headers, 'X-UCAI-Mode': 'mock' } })
   }
 
   const baseUrl = (
@@ -149,7 +156,7 @@ export async function POST(request: Request) {
         model,
         stream: true,
         temperature: 0.3,
-        max_tokens: 200,
+        max_tokens: kind === 'proposal' ? 400 : 200,
         messages: [
           { role: 'system', content: SYSTEM_PROMPT[kind] },
           { role: 'user', content: text },

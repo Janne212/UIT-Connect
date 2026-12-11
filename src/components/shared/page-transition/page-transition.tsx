@@ -8,17 +8,26 @@ import { usePathname } from 'next/navigation'
  * Không dựng lại cây trang (không dùng key) nên không mất state; hiệu ứng chạy bằng Web Animations ngay sau khi
  * trang mới được gắn vào (useLayoutEffect, trước khi vẽ nên không nháy nội dung mới). Chỉ đổi query (?page=…) thì
  * không chạy. Lần tải trang đầu tiên không chạy.
+ * U-78: đổi giữa các địa chỉ của cùng một màn (Đăng ký sinh viên ↔ doanh nghiệp, đổi tại chỗ bằng history, U-71) cũng
+ * không chạy: trước đây cả trang mờ đi rồi trồi lên lại mỗi lần bấm công tắc nên trông giật.
  */
+const SAME_SCREEN = [/^\/register\/(student|company)$/]
+const sameScreen = (a: string, b: string) => SAME_SCREEN.some((re) => re.test(a) && re.test(b))
+
 export default function PageTransition({ children }: { children: ReactNode }) {
   const pathname = usePathname()
   const ref = useRef<HTMLDivElement>(null)
   const first = useRef(true)
+  const prev = useRef(pathname)
 
   useLayoutEffect(() => {
     if (first.current) {
       first.current = false
       return
     }
+    const from = prev.current
+    prev.current = pathname
+    if (sameScreen(from, pathname)) return
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     ref.current?.animate(
       [

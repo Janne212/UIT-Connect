@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useEffect, useState, type ReactNode } from 'react'
 import Avatar from '@/components/ui/avatar/avatar'
 import StatusBadge from '@/components/ui/badge/status-badge'
@@ -38,6 +39,7 @@ import { CONNECTION_CANCEL_REASONS, CONNECTION_REJECT_REASONS, CONNECTION_STATUS
 import { useDbVersion } from '@/hooks/use-api'
 import { formatDate } from '@/lib/format'
 import type { Attachment, Connection, ConnectionMail, Session } from '@/types'
+import AttachmentList from '@/features/marketplace/components/attachment-list'
 import CompleteConnectionModal from './complete-connection-modal'
 import { infoRows, RichText } from './connection-helpers'
 import EditRequestModal from './edit-request-modal'
@@ -332,7 +334,12 @@ export default function ConnectionDetailModal({
                 tone="solid"
                 className="!rounded-[4px] text-[8px]"
               />
-              {company?.name}
+              {/* U-49: tên doanh nghiệp mở trang hồ sơ doanh nghiệp */}
+              {company ? (
+                <Link href={`/profiles/company/${company.id}`} className="hover:text-brand hover:underline">
+                  {company.name}
+                </Link>
+              ) : null}
             </p>
             <p className="mt-0.5 text-small text-text-2">
               {formatDate(c.createdAt)}
@@ -340,6 +347,10 @@ export default function ConnectionDetailModal({
                 {' '}
                 · {direction === 'sent' ? 'Bạn đã gửi' : 'Bạn nhận được'}
               </span>
+              {/* U-51: yêu cầu đang chờ: hạn bên nhận phải phản hồi */}
+              {c.status === 'pending' && c.expiresAt && (
+                <span className="text-caption font-semibold text-warning"> · Hạn phản hồi {formatDate(c.expiresAt)}</span>
+              )}
             </p>
           </div>
           <div className="flex shrink-0 items-center gap-1">
@@ -389,10 +400,18 @@ export default function ConnectionDetailModal({
                       />
                     ))}
                   </p>
-                  <p className="mt-1">
-                    <strong>Bàn giao:</strong> {c.completion.deliverable}
-                  </p>
+                  {c.completion.deliverable && (
+                    <p className="mt-1">
+                      <strong>Bàn giao:</strong> {c.completion.deliverable}
+                    </p>
+                  )}
                   {c.completion.result && <p>{c.completion.result}</p>}
+                  {/* U-55: tệp sản phẩm hoàn thiện doanh nghiệp gửi kèm khi hoàn thành */}
+                  {c.completion.deliverableFile && (
+                    <div className="mt-2">
+                      <AttachmentList items={[c.completion.deliverableFile]} signedIn />
+                    </div>
+                  )}
                   {c.completion.comment && (
                     <p className="mt-1 text-text-2 italic">“{c.completion.comment}”</p>
                   )}

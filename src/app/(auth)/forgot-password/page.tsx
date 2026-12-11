@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import AuthPromoPanel from '@/components/ui/auth-layout/auth-promo-panel'
 import AuthFormFrame from '@/features/auth/components/auth-form-frame'
 import ForgotPasswordForm from '@/features/auth/components/forgot-password-form'
@@ -11,7 +12,9 @@ export default function ForgotPasswordPage() {
     <>
       <AuthPromoPanel title="Lấy lại quyền truy cập" steps={RESET_STEPS} />
       <AuthFormFrame title="Quên mật khẩu">
-        <ForgotPasswordForm />
+        <Suspense>
+          <ForgotPasswordForm />
+        </Suspense>
       </AuthFormFrame>
     </>
   )

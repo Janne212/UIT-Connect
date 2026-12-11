@@ -14,14 +14,13 @@ export interface FacultyCardProps {
   logo: string
   /** U-28: website chính thức của khoa (mở ở tab mới) */
   website: string
-  /** Logo màu trắng: đặt trên nền xanh đậm thay vì nền trắng */
-  darkLogo?: boolean
 }
 
 /**
  * Thẻ "Năng lực theo từng khoa" ở trang chủ.
  * U-28: thay chữ viết tắt bằng logo khoa; cả thẻ là link tới website khoa. Rê chuột: logo phóng nhẹ, có vệt sáng quét
  * qua và dòng địa chỉ website đổi màu. Ô logo luôn nền trắng (logo khoa thiết kế cho nền sáng), cả ở chế độ tối.
+ * U-53: mọi khoa cùng nền trắng (bỏ nền xanh riêng cho logo trắng của khoa IS: logo đã đổi sang màu xanh đậm).
  */
 export default function FacultyCard({
   code,
@@ -30,7 +29,6 @@ export default function FacultyCard({
   productCount,
   logo,
   website,
-  darkLogo = false,
 }: FacultyCardProps) {
   // U-39: logo không tải được (mạng yếu) thì hiện mã khoa thay cho biểu tượng ảnh vỡ
   const [broken, setBroken] = useState(false)
@@ -48,17 +46,13 @@ export default function FacultyCard({
       aria-label={`Khoa ${name}: mở website ${host} ở tab mới`}
       className="group card-hover flex h-full flex-col overflow-hidden rounded-card border border-line bg-white shadow-card"
     >
-      <span
-        className={`relative grid h-[96px] place-items-center overflow-hidden border-b border-line px-6 ${
-          darkLogo ? 'bg-gradient-to-br from-[#0b2a6f] to-[#1d4ed8]' : 'bg-[#ffffff]'
-        }`}
-      >
+      <span className="relative grid h-[96px] place-items-center overflow-hidden border-b border-line bg-[#ffffff] px-6">
         {broken ? (
           // ô logo luôn nền trắng (U-28) nên chữ dùng màu cố định, không đổi theo chế độ tối
           <span
             role="img"
             aria-label={`Logo Khoa ${name}`}
-            className={`font-heading text-[26px] font-extrabold tracking-tight ${darkLogo ? 'text-on-brand' : 'text-[#1d4ed8]'}`}
+            className="font-heading text-[26px] font-extrabold tracking-tight text-[#1d4ed8]"
           >
             {code}
           </span>
