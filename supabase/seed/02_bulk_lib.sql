@@ -174,8 +174,10 @@ language sql stable as $$
          end $$;
 
 -- ---------------------------------------------------------------- 3. LĨNH VỰC VÀ NGÀNH
--- 6 lĩnh vực trong danh mục 12 lĩnh vực của frontend (FIELDS, U-86; seed chưa sinh bài cho 6 lĩnh vực còn lại). Mỗi lĩnh vực: công nghệ, yêu cầu, kết quả bàn giao, mục tiêu,
+-- Đủ 12 lĩnh vực của danh mục (FIELD_CATALOG ở src/constants/options.ts, U-86), viết đúng tên trong danh mục. Mỗi lĩnh vực:
+-- công nghệ (chỉ lấy tên trong SKILL_GROUPS, bảng seed_bulk.skill bên dưới), yêu cầu, kết quả bàn giao, mục tiêu,
 -- 6 mẫu tiêu đề bài toán (ptpl, mỗi mẫu 6 giá trị pa), 6 mẫu mô tả sản phẩm (itpl, ia), phương pháp + bài toán của bài báo.
+-- Công nghệ đầu danh sách là công nghệ chính (mô tả bài lấy 3–4 công nghệ đầu).
 create table seed_bulk.domain (
   d integer primary key, field text not null, techs text[] not null, reqs text[] not null, dels text[] not null,
   goals text[] not null, ptpl text[] not null, pa text[] not null, itpl text[] not null, ia text[] not null,
@@ -184,7 +186,8 @@ create table seed_bulk.domain (
 
 insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl, ia, methods, tasks) values
 (1, 'Trí tuệ nhân tạo (AI)',
- array['Python','PyTorch','TensorFlow','Machine Learning','NLP','LLM','RAG','LangChain','Transformer','Hugging Face','FastAPI','Docker'],
+ array['Python','PyTorch','TensorFlow','Machine Learning','Deep Learning','Generative AI','Large Language Models (LLM)','LangChain',
+       'Hugging Face','Scikit-learn','FastAPI','MLOps','Docker'],
  array['Nắm vững Python và các thư viện học máy','Có kinh nghiệm huấn luyện mô hình học sâu','Hiểu biết về xử lý ngôn ngữ tự nhiên tiếng Việt',
        'Biết triển khai mô hình dưới dạng API','Đọc hiểu tốt tài liệu tiếng Anh','Kỹ năng làm việc nhóm và báo cáo tiến độ'],
  array['Mô hình đã huấn luyện kèm báo cáo đánh giá','Mã nguồn và tài liệu hướng dẫn triển khai','API dự đoán chạy trên môi trường thử nghiệm',
@@ -211,7 +214,7 @@ insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl
  array['phân loại văn bản tiếng Việt','hỏi đáp trên tài liệu dài','tóm tắt tin tức','nhận dạng thực thể có tên','phát hiện tin giả',
        'dịch máy Anh – Việt','sinh câu hỏi tự động','phân tích cảm xúc']),
 (2, 'Dữ liệu & Phân tích',
- array['SQL','Python','Pandas','Spark','Kafka','Airflow','Power BI','Tableau','PostgreSQL','Data','Analytics','Dashboard'],
+ array['SQL','Python','Pandas','NumPy','Apache Spark','Apache Kafka','PostgreSQL','MySQL','Hadoop','Scikit-learn','R','Elasticsearch'],
  array['Thành thạo SQL và mô hình hóa dữ liệu','Biết dùng Python để xử lý dữ liệu','Có kinh nghiệm với công cụ trực quan hóa',
        'Hiểu quy trình ETL/ELT','Tư duy phân tích và trình bày số liệu','Cẩn thận với dữ liệu nhạy cảm của khách hàng'],
  array['Dashboard tương tác kèm hướng dẫn sử dụng','Pipeline dữ liệu tự động chạy hằng ngày','Báo cáo phân tích và đề xuất hành động',
@@ -238,7 +241,8 @@ insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl
  array['dự báo doanh số bán lẻ','phân khúc khách hàng','chấm điểm tín dụng','dự báo nhu cầu điện','phát hiện gian lận thẻ',
        'dự đoán khách hàng rời bỏ','tối ưu tồn kho','dự báo giá nông sản']),
 (3, 'Web / Mobile',
- array['JavaScript','TypeScript','React','Next.js','Node.js','Flutter','Firebase','Kotlin','PostgreSQL','MongoDB','Web','Mobile','UI/UX','Figma','Docker'],
+ array['TypeScript','React','Next.js','Node.js','Flutter','JavaScript','React Native','Vue.js','Angular','Kotlin','Swift',
+       'PostgreSQL','MongoDB','Docker'],
  array['Thành thạo một framework web hoặc di động','Có kinh nghiệm thiết kế REST API','Hiểu nguyên tắc thiết kế giao diện người dùng',
        'Biết dùng Git và quy trình review mã','Có khả năng viết kiểm thử tự động','Chủ động trao đổi với đội ngũ sản phẩm'],
  array['Ứng dụng chạy được trên môi trường thử nghiệm','Mã nguồn kèm tài liệu kiến trúc','Bộ thiết kế giao diện trên Figma',
@@ -265,7 +269,8 @@ insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl
  array['ứng dụng thương mại điện tử','hệ thống học trực tuyến','ứng dụng ngân hàng số','nền tảng đặt lịch','ứng dụng y tế từ xa',
        'hệ thống quản lý bệnh viện','ứng dụng giao đồ ăn','cổng dịch vụ công']),
 (4, 'An toàn thông tin',
- array['Security','SIEM','ELK','Kafka','Python','Docker','Kubernetes','Anomaly Detection','Wireshark','Suricata','Machine Learning'],
+ array['Network Security','Penetration Testing','Python','Linux','Ethical Hacking','Cryptography','Elasticsearch','Apache Kafka',
+       'Docker','Kubernetes','Machine Learning'],
  array['Nắm vững kiến thức mạng máy tính và giao thức','Có kinh nghiệm với công cụ kiểm thử bảo mật','Hiểu các lỗ hổng phổ biến theo OWASP Top 10',
        'Biết phân tích nhật ký hệ thống','Cam kết bảo mật thông tin của doanh nghiệp','Có giải thưởng CTF là lợi thế'],
  array['Báo cáo đánh giá rủi ro và mức độ nghiêm trọng','Bộ quy tắc phát hiện đã kiểm thử','Hệ thống giám sát chạy trên môi trường thử nghiệm',
@@ -292,7 +297,8 @@ insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl
  array['phát hiện mã độc Android','phát hiện xâm nhập mạng','phát hiện email lừa đảo','phân tích nhật ký web','phát hiện botnet IoT',
        'đánh giá lỗ hổng hợp đồng thông minh','phát hiện tên miền độc hại','phân loại lưu lượng mã hóa']),
 (5, 'Hệ nhúng & IoT',
- array['C++','IoT','ESP32','MQTT','Arduino','Raspberry Pi','FreeRTOS','Edge','EdgeAI','Energy','Python','Dashboard'],
+ array['C','ESP32','Arduino','Raspberry Pi','C++','Microcontrollers','Python','NVIDIA Jetson','Computer Hardware','Linux',
+       'Node.js','MongoDB'],
  array['Có kinh nghiệm lập trình vi điều khiển','Hiểu các giao thức truyền thông IoT','Biết thiết kế mạch và đọc sơ đồ nguyên lý',
        'Có khả năng xây dựng dashboard giám sát','Sẵn sàng thử nghiệm tại hiện trường','Kỹ năng ghi chép và báo cáo kỹ thuật'],
  array['Thiết bị mẫu hoạt động ổn định','Firmware và mã nguồn backend','Dashboard theo dõi dữ liệu thời gian thực',
@@ -319,7 +325,7 @@ insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl
  array['giám sát nông nghiệp thông minh','bảo trì dự đoán động cơ','quản lý năng lượng tòa nhà','giám sát chất lượng nước',
        'theo dõi sức khỏe người cao tuổi','cảnh báo cháy sớm','quản lý bãi đỗ xe','giám sát kho lạnh']),
 (6, 'Thị giác máy tính',
- array['Computer Vision','OpenCV','YOLO','PyTorch','OCR','ONNX','Deep Learning','Quantization','Edge','Python','Docker'],
+ array['Computer Vision','OpenCV','PyTorch','Deep Learning','Python','TensorFlow','Keras','NVIDIA Jetson','FastAPI','Docker'],
  array['Nắm vững xử lý ảnh và học sâu','Có kinh nghiệm với các mô hình phát hiện đối tượng','Biết tối ưu mô hình để chạy trên thiết bị biên',
        'Có khả năng thu thập và gán nhãn dữ liệu ảnh','Hiểu các độ đo đánh giá mô hình thị giác','Kỹ năng trình bày kết quả thực nghiệm'],
  array['Mô hình nhận diện kèm báo cáo độ chính xác','Ứng dụng demo chạy với camera thực tế','Bộ dữ liệu ảnh đã gán nhãn',
@@ -343,26 +349,194 @@ insert into seed_bulk.domain (d, field, techs, reqs, dels, goals, ptpl, pa, itpl
        'kích thước kiện hàng','hư hại xe','chất lượng trái cây','diện tích cây trồng','độ chín nông sản','tồn kho'],
  array['mạng YOLO cải tiến','Vision Transformer','học ít mẫu','lượng tử hóa mô hình','phân đoạn ảnh ngữ nghĩa','theo vết đa đối tượng'],
  array['nhận dạng biển số xe Việt Nam','phát hiện lỗi bề mặt sản phẩm','đếm phương tiện giao thông','nhận dạng chữ viết tay tiếng Việt',
-       'phát hiện người không đội mũ bảo hiểm','phân loại bệnh trên lá lúa','nhận diện khuôn mặt đeo khẩu trang','ước lượng tư thế người']);
+       'phát hiện người không đội mũ bảo hiểm','phân loại bệnh trên lá lúa','nhận diện khuôn mặt đeo khẩu trang','ước lượng tư thế người']),
+(7, 'Khoa học máy tính',
+ array['C++','Python','Java','Go','Rust','Apache Spark','Hadoop','Linux','Redis','Git'],
+ array['Nắm vững cấu trúc dữ liệu và giải thuật','Có kinh nghiệm lập trình C++ hoặc Java','Hiểu nguyên lý hệ thống phân tán',
+       'Biết đo đạc và phân tích hiệu năng chương trình','Đọc hiểu tốt bài báo khoa học tiếng Anh','Kỹ năng trình bày và viết báo cáo kỹ thuật'],
+ array['Thuật toán cài đặt kèm phân tích độ phức tạp','Mã nguồn có kiểm thử và số liệu đo hiệu năng','Báo cáo so sánh với lời giải hiện tại',
+       'Bộ dữ liệu kiểm thử và kịch bản đánh giá','Tài liệu mô tả thiết kế hệ thống'],
+ array['rút ngắn thời gian tính toán','giảm chi phí hạ tầng','xử lý được lượng dữ liệu lớn hơn','nâng cao độ tin cậy của hệ thống'],
+ array['Tối ưu thuật toán %s cho %s','Xây dựng hệ thống xử lý phân tán %s cho %s','Tăng tốc %s bằng tính toán song song cho %s',
+       'Thiết kế cấu trúc dữ liệu %s cho %s','Giải bài toán lập lịch %s cho %s','Đánh giá hiệu năng %s cho %s'],
+ array['xếp lịch giao hàng','tìm đường ngắn nhất','phân bổ hàng vào kho','sắp xếp ca làm việc','ghép cặp đơn hàng','tìm kiếm sản phẩm',
+       'nhật ký truy cập','dữ liệu giao dịch','dữ liệu cảm biến','tìm kiếm toàn văn','báo cáo hằng ngày','đồng bộ đa chi nhánh',
+       'mô phỏng tài chính','xử lý ảnh hàng loạt','tính giá sản phẩm','phân tích nhật ký','đối soát giao dịch','tính toán tồn kho',
+       'chỉ mục tìm kiếm','bộ đệm truy vấn','đồ thị quan hệ khách hàng','hàng đợi ưu tiên đơn hàng','bản đồ tuyến đường','cây danh mục sản phẩm',
+       'ca trực nhân viên','phòng họp','xe giao hàng','dây chuyền sản xuất','lịch thi','bảo trì thiết bị',
+       'cơ sở dữ liệu','hệ thống tìm kiếm','dịch vụ API','hàng đợi tin nhắn','bộ nhớ đệm','cụm máy chủ'],
+ array['thư viện thuật toán %s cho %s','hệ thống phân tán %s cho %s','công cụ mô phỏng %s cho %s','bộ giải %s cho %s',
+       'công cụ đo hiệu năng %s cho %s','công cụ trực quan hóa thuật toán %s cho %s'],
+ array['đồ thị','tìm đường','so khớp chuỗi','nén dữ liệu','sắp xếp ngoài','quy hoạch động',
+       'lưu trữ khóa giá trị','xử lý luồng sự kiện','tính toán MapReduce','đồng thuận Raft','hàng đợi tin nhắn','bộ đệm phân tán',
+       'hàng đợi khách hàng','giao thông đô thị','mạng máy tính','lập lịch CPU','quản lý bộ nhớ','luồng hàng trong kho',
+       'xếp thời khóa biểu','định tuyến xe','phân ca làm việc','bài toán ràng buộc','cắt vật liệu','xếp hàng vào container',
+       'cơ sở dữ liệu','dịch vụ API','ứng dụng web','hàng đợi tin nhắn','truy vấn SQL','mã nguồn Python',
+       'sắp xếp','đồ thị','cây nhị phân','quy hoạch động','tìm kiếm','học máy'],
+ array['thuật toán xấp xỉ','tìm kiếm cục bộ có ràng buộc','lập trình song song trên GPU','thuật toán ngẫu nhiên hóa',
+       'học tăng cường cho tối ưu tổ hợp','cấu trúc dữ liệu bền vững'],
+ array['định tuyến xe có khung thời gian','xếp thời khóa biểu đại học','đồng thuận trong hệ phân tán','tìm kiếm gần đúng trên vector',
+       'nén chỉ mục văn bản','phân hoạch đồ thị lớn','lập lịch tác vụ trên cụm máy','so khớp chuỗi trên dữ liệu gen']),
+(8, 'Phát triển phần mềm',
+ array['Java','Spring Boot','C#','.NET','TypeScript','Node.js','PostgreSQL','MySQL','Redis','Git','GitHub','CI/CD','Docker','PHP','Django'],
+ array['Thành thạo ít nhất một ngôn ngữ hướng đối tượng','Hiểu nguyên tắc thiết kế phần mềm và mẫu thiết kế','Có kinh nghiệm viết kiểm thử đơn vị',
+       'Biết dùng Git và quy trình review mã','Quen làm việc theo quy trình Scrum','Chủ động trao đổi với người dùng nội bộ'],
+ array['Phần mềm chạy được trên môi trường thử nghiệm','Mã nguồn kèm tài liệu kiến trúc','Bộ kiểm thử tự động và báo cáo độ phủ',
+       'Tài liệu đặc tả yêu cầu đã thống nhất','Hướng dẫn cài đặt và vận hành'],
+ array['giảm sai sót do thao tác thủ công','rút ngắn thời gian phát hành','dễ bảo trì và mở rộng hệ thống','chuẩn hóa quy trình làm việc'],
+ array['Xây dựng phần mềm quản lý %s cho %s','Hiện đại hóa hệ thống %s của %s','Phát triển module %s cho %s',
+       'Tự động hóa kiểm thử %s cho %s','Xây dựng API %s cho %s','Tách hệ thống %s thành microservice cho %s'],
+ array['kho hàng','nhân sự','tài sản','hợp đồng','công văn','bảo hành',
+       'kế toán','bán hàng','quản lý kho','chấm công','tính lương','quản lý khách hàng',
+       'báo cáo tự động','phân quyền người dùng','phê duyệt nhiều cấp','nhắc việc','xuất hóa đơn','nhập liệu hàng loạt',
+       'ứng dụng web','API nội bộ','ứng dụng di động','hệ thống thanh toán','phần mềm kế toán','cổng khách hàng',
+       'đặt hàng','tra cứu tồn kho','quản lý khách hàng','tích hợp đối tác','thanh toán','vận chuyển',
+       'bán hàng','quản lý đơn hàng','quản lý kho','chăm sóc khách hàng','đặt lịch','thanh toán'],
+ array['phần mềm quản lý %s cho %s','hệ thống %s cho %s','công cụ tự động %s cho %s','module %s cho %s','bộ kiểm thử %s cho %s',
+       'nền tảng %s cho %s'],
+ array['kho hàng','thư viện','phòng khám','nhà hàng','ký túc xá','câu lạc bộ',
+       'quản lý đồ án','đặt phòng họp','quản lý công việc','quản lý tài liệu','chấm công','quản lý văn bản',
+       'sinh báo cáo','sinh mã nguồn','review mã','triển khai phần mềm','sao lưu dữ liệu','nhập liệu',
+       'phân quyền','phê duyệt','thanh toán','thông báo','tìm kiếm','xuất hóa đơn',
+       'giao diện web','API','hiệu năng','bảo mật','hồi quy','ứng dụng di động',
+       'quản lý dự án','hỏi đáp nội bộ','đánh giá nhân sự','quản lý học phần','đặt lịch','chia sẻ mã nguồn'],
+ array['kiến trúc hướng miền (DDD)','kiểm thử dựa trên thuộc tính','phân tích tĩnh mã nguồn','sinh mã bằng mô hình ngôn ngữ lớn',
+       'tái cấu trúc tự động','kiểm thử đột biến'],
+ array['phát hiện mã xấu','dự đoán lỗi phần mềm','ước lượng công sức dự án','sinh ca kiểm thử tự động','phát hiện mã trùng lặp',
+       'tách hệ thống nguyên khối','đánh giá chất lượng mã nguồn','sửa lỗi tự động']),
+(9, 'Xử lý ngôn ngữ tự nhiên',
+ array['Natural Language Processing (NLP)','Large Language Models (LLM)','Python','Hugging Face','PyTorch','LangChain','Generative AI',
+       'Deep Learning','Elasticsearch','FastAPI'],
+ array['Nắm vững Python và thư viện Hugging Face','Hiểu kiến trúc Transformer và mô hình ngôn ngữ lớn','Có kinh nghiệm xử lý văn bản tiếng Việt',
+       'Biết đánh giá mô hình bằng các độ đo phù hợp','Biết xây dựng hệ thống hỏi đáp có truy xuất tài liệu','Đọc hiểu tốt tài liệu tiếng Anh'],
+ array['Mô hình ngôn ngữ đã tinh chỉnh kèm báo cáo đánh giá','Bộ dữ liệu văn bản đã gán nhãn','API xử lý văn bản trên môi trường thử nghiệm',
+       'Mã nguồn huấn luyện và suy luận','Báo cáo phân tích lỗi của mô hình'],
+ array['giảm thời gian đọc và xử lý văn bản','trả lời khách hàng nhanh hơn','khai thác tri thức từ tài liệu nội bộ',
+       'nâng cao chất lượng chăm sóc khách hàng'],
+ array['Xây dựng trợ lý hỏi đáp %s cho %s','Phân tích cảm xúc %s cho %s','Tóm tắt %s bằng mô hình ngôn ngữ cho %s',
+       'Trích xuất thông tin từ %s cho %s','Phân loại %s tiếng Việt cho %s','Tìm kiếm ngữ nghĩa trên %s cho %s'],
+ array['quy trình nội bộ','chính sách bảo hành','sản phẩm','thủ tục hành chính','quy chế nhân sự','hướng dẫn sử dụng',
+       'bình luận mạng xã hội','đánh giá sản phẩm','phản hồi khách hàng','khảo sát nhân viên','tin tức thương hiệu','cuộc gọi tổng đài',
+       'biên bản cuộc họp','báo cáo tài chính','tin tức thị trường','hồ sơ bệnh án','hợp đồng','email khách hàng',
+       'hóa đơn','hợp đồng lao động','hồ sơ ứng viên','văn bản pháp lý','đơn khiếu nại','chứng từ vận chuyển',
+       'yêu cầu hỗ trợ','email đến','tin tức','phản ánh khách hàng','văn bản hành chính','câu hỏi thường gặp',
+       'tài liệu nội bộ','kho văn bản pháp luật','cơ sở tri thức kỹ thuật','hồ sơ sản phẩm','lịch sử hỗ trợ khách hàng','kho bài giảng'],
+ array['chatbot %s cho %s','công cụ tóm tắt %s cho %s','mô hình phân tích cảm xúc %s cho %s','hệ thống trích xuất %s cho %s',
+       'công cụ kiểm tra %s cho %s','hệ thống tìm kiếm ngữ nghĩa %s cho %s'],
+ array['tư vấn tuyển sinh','hỏi đáp quy chế','chăm sóc khách hàng','hỗ trợ học tập','tra cứu thủ tục','luyện phỏng vấn',
+       'bài giảng','tin tức','biên bản họp','bài báo khoa học','tài liệu pháp lý','email',
+       'bình luận mạng xã hội','đánh giá sản phẩm','phản hồi sinh viên','đánh giá khóa học','bình luận phim','phản hồi khách hàng',
+       'thông tin hóa đơn','thực thể có tên','từ khóa','thông tin hợp đồng','lý lịch ứng viên','thông tin y khoa',
+       'chính tả tiếng Việt','ngữ pháp tiếng Anh','đạo văn','tin giả','văn bản do AI sinh ra','lỗi dịch thuật',
+       'tài liệu nội bộ','văn bản pháp luật','bài báo khoa học','quy chế đào tạo','câu hỏi thường gặp','hướng dẫn kỹ thuật'],
+ array['tinh chỉnh tham số hiệu quả (LoRA)','tăng cường truy xuất (RAG)','học tương phản','chưng cất tri thức','học đa nhiệm',
+       'tăng cường dữ liệu văn bản'],
+ array['phân loại văn bản tiếng Việt','hỏi đáp trên tài liệu dài','tóm tắt văn bản pháp luật','nhận dạng thực thể có tên',
+       'phát hiện tin giả','sửa lỗi chính tả tiếng Việt','sinh câu hỏi tự động','phân tích cảm xúc theo khía cạnh']),
+(10, 'Robotics & Tự động hóa',
+ array['ROS / ROS 2','C++','Python','PLC','NVIDIA Jetson','Raspberry Pi','Computer Vision','OpenCV','Reinforcement Learning','Arduino',
+       'Microcontrollers','Linux'],
+ array['Có kinh nghiệm lập trình ROS hoặc ROS 2','Hiểu động học và điều khiển robot','Biết lập trình PLC và đọc bản vẽ điện',
+       'Có kinh nghiệm với cảm biến LiDAR, camera','Sẵn sàng thử nghiệm tại nhà xưởng','Kỹ năng làm việc nhóm và báo cáo kỹ thuật'],
+ array['Robot mẫu hoặc mô hình mô phỏng hoạt động ổn định','Chương trình điều khiển và mã nguồn','Báo cáo thử nghiệm tại hiện trường',
+       'Tài liệu vận hành và bảo trì','Video minh họa kết quả'],
+ array['giảm công việc nặng nhọc cho người lao động','tăng năng suất dây chuyền','giảm sai sót trong khâu thủ công','nâng cao an toàn lao động'],
+ array['Robot %s tự hành cho %s','Tự động hóa khâu %s cho %s','Cánh tay robot %s cho %s','Điều khiển %s bằng PLC cho %s',
+       'Mô phỏng %s trên ROS cho %s','Tự động hóa %s bằng phần mềm RPA cho %s'],
+ array['giao hàng','vận chuyển pallet','dọn vệ sinh','tuần tra an ninh','kiểm kho','dẫn đường',
+       'đóng gói','phân loại hàng','dán nhãn','kiểm đếm','chiết rót','xếp pallet',
+       'gắp và đặt sản phẩm','hàn','sơn','lắp ráp linh kiện','phân loại trái cây','đóng thùng',
+       'băng chuyền','trạm bơm','lò sấy','máy đóng gói','hệ thống chiếu sáng','dây chuyền chiết rót',
+       'đội robot kho hàng','robot di động','cánh tay robot','xe tự hành','dây chuyền lắp ráp','drone kiểm tra',
+       'đối soát hóa đơn','nhập liệu đơn hàng','xử lý email','lập báo cáo','duyệt hồ sơ','tính lương'],
+ array['robot %s cho %s','hệ thống tự động %s cho %s','cánh tay robot %s cho %s','xe tự hành %s cho %s','bộ điều khiển %s cho %s',
+       'phần mềm RPA %s cho %s'],
+ array['giao hàng trong nhà','hướng dẫn khách','dọn vệ sinh','tuần tra','phục vụ bàn','hỗ trợ người cao tuổi',
+       'phân loại hàng','đóng gói','tưới cây','cho cá ăn','kiểm đếm sản phẩm','pha chế đồ uống',
+       'gắp vật thể','phân loại rác','vẽ tranh','chơi cờ','lắp ráp','phân loại trái cây',
+       'dò line','vận chuyển hàng','tránh vật cản','kiểm kho','đi theo người','đỗ xe tự động',
+       'động cơ bước','cân bằng','nhiệt độ lò sấy','băng chuyền','cánh tay robot','drone',
+       'nhập liệu','đối soát','xử lý email','lập báo cáo','tải hóa đơn','tổng hợp điểm'],
+ array['học tăng cường sâu','lập kế hoạch chuyển động','định vị và lập bản đồ đồng thời (SLAM)','học bắt chước',
+       'điều khiển dự báo mô hình','thị giác robot'],
+ array['gắp vật thể chưa biết trước','điều hướng robot trong nhà','tránh vật cản động','phối hợp nhiều robot trong kho',
+       'điều khiển cánh tay robot','phân loại rác tự động','cân bằng robot hai bánh','lái xe tự hành mô hình']),
+(11, 'Điện toán đám mây & DevOps',
+ array['Docker','Kubernetes','AWS','CI/CD','Terraform','Linux','Microsoft Azure','Google Cloud Platform','GitLab','GitHub','Go','Redis'],
+ array['Thành thạo Linux và dòng lệnh','Có kinh nghiệm với Docker và Kubernetes','Biết xây dựng pipeline CI/CD',
+       'Hiểu các dịch vụ cơ bản của AWS, Azure hoặc GCP','Biết viết hạ tầng dưới dạng mã (Terraform)','Có ý thức về bảo mật và chi phí hạ tầng'],
+ array['Pipeline CI/CD chạy tự động','Mã hạ tầng Terraform kèm tài liệu','Hệ thống giám sát và cảnh báo',
+       'Báo cáo chi phí và đề xuất tối ưu','Hướng dẫn vận hành và khôi phục sự cố'],
+ array['rút ngắn thời gian triển khai','giảm chi phí hạ tầng','tăng độ sẵn sàng của hệ thống','phát hiện sự cố sớm'],
+ array['Chuyển hệ thống %s lên đám mây cho %s','Xây dựng pipeline CI/CD cho %s của %s','Triển khai %s trên Kubernetes cho %s',
+       'Giám sát %s tập trung cho %s','Tối ưu chi phí %s cho %s','Tự động hóa %s cho %s'],
+ array['bán hàng','kế toán','quản lý kho','website','email nội bộ','lưu trữ tài liệu',
+       'ứng dụng web','ứng dụng di động','hệ thống microservice','cổng thanh toán','ứng dụng nội bộ','hệ thống API',
+       'hệ thống bán hàng','dịch vụ API','ứng dụng web','hệ thống AI','cổng thông tin','hệ thống đặt lịch',
+       'nhật ký ứng dụng','hiệu năng máy chủ','dịch vụ API','cơ sở dữ liệu','hạ tầng mạng','chi phí đám mây',
+       'hạ tầng đám mây','máy chủ','lưu trữ dữ liệu','cơ sở dữ liệu','băng thông','sao lưu',
+       'cấp phát hạ tầng bằng Terraform','môi trường thử nghiệm','sao lưu và khôi phục','cấp phát máy chủ','mở rộng theo tải',
+       'cập nhật bản vá bảo mật'],
+ array['nền tảng triển khai %s cho %s','pipeline CI/CD %s dùng cho %s','hệ thống giám sát %s cho %s','công cụ tối ưu chi phí %s cho %s',
+       'mẫu hạ tầng %s cho %s','cụm Kubernetes %s cho %s'],
+ array['ứng dụng web','microservice','mô hình học máy','website tĩnh','ứng dụng di động','API',
+       'có kiểm thử tự động','có quét bảo mật','đa môi trường','triển khai không gián đoạn','tự động khôi phục phiên bản','đa nhánh Git',
+       'nhật ký ứng dụng','hiệu năng máy chủ','dịch vụ API','cơ sở dữ liệu','container','chi phí đám mây',
+       'máy chủ đám mây','lưu trữ','cơ sở dữ liệu','băng thông','GPU','sao lưu',
+       'Terraform','máy chủ web','cụm cơ sở dữ liệu','mạng riêng ảo','môi trường thử nghiệm','sao lưu tự động',
+       'tự mở rộng theo tải','triển khai tại chỗ','đa vùng','chi phí thấp','có giám sát tập trung','dùng máy ảo'],
+ array['tự động mở rộng dựa trên dự báo tải','lập lịch container tiết kiệm năng lượng','phát hiện bất thường trên số liệu giám sát',
+       'kiến trúc không máy chủ (serverless)','tối ưu chi phí bằng học tăng cường','kỹ thuật hỗn loạn (chaos engineering)'],
+ array['tự động mở rộng microservice','dự báo tải máy chủ','phát hiện sự cố từ nhật ký','lập lịch container trên cụm',
+       'tối ưu chi phí đám mây','khởi động nguội của hàm serverless','di chuyển máy ảo','phân tích nguyên nhân gốc sự cố']),
+(12, 'Blockchain & Fintech',
+ array['Solidity','Ethereum','Smart Contracts','Cryptography','TypeScript','Node.js','Go','Python','PostgreSQL','Apache Kafka',
+       'Java','Spring Boot'],
+ array['Hiểu nguyên lý blockchain và hợp đồng thông minh','Có kinh nghiệm lập trình Solidity hoặc Go',
+       'Nắm kiến thức cơ bản về nghiệp vụ tài chính, thanh toán','Biết các lỗ hổng phổ biến của hợp đồng thông minh',
+       'Cẩn thận với dữ liệu tài chính của khách hàng','Kỹ năng làm việc nhóm và báo cáo tiến độ'],
+ array['Hợp đồng thông minh đã kiểm thử trên mạng thử nghiệm','Ứng dụng demo kết nối ví điện tử','Báo cáo kiểm toán bảo mật mã nguồn',
+       'Mã nguồn kèm tài liệu kiến trúc','Báo cáo đánh giá hiệu năng giao dịch'],
+ array['minh bạch hóa giao dịch','giảm chi phí đối soát','rút ngắn thời gian thanh toán','phát hiện sớm gian lận tài chính'],
+ array['Truy xuất nguồn gốc %s bằng blockchain cho %s','Xây dựng hợp đồng thông minh %s cho %s','Phát hiện gian lận %s cho %s',
+       'Số hóa %s cho %s','Xây dựng ví điện tử %s cho %s','Chấm điểm %s cho %s'],
+ array['nông sản','thuốc','hàng nhập khẩu','thực phẩm tươi sống','linh kiện điện tử','cà phê',
+       'chia sẻ doanh thu','thanh toán theo tiến độ','quản lý điểm thưởng','ký quỹ giao dịch','bảo hiểm tự động','phát hành chứng chỉ',
+       'giao dịch thẻ','hoàn tiền','khuyến mãi','yêu cầu bồi thường','chuyển khoản','tài khoản ảo',
+       'chứng từ thanh toán','hợp đồng tín dụng','sổ cái nội bộ','hồ sơ vay vốn','điểm thưởng khách hàng','hóa đơn đối tác',
+       'đa tiền tệ','khách hàng thân thiết','thanh toán QR','tích điểm','nạp rút tự động','trả sau',
+       'tín dụng khách hàng','rủi ro khoản vay','uy tín người bán','rủi ro đối tác','khả năng trả nợ','mức độ gian lận'],
+ array['hệ thống truy xuất nguồn gốc %s cho %s','hợp đồng thông minh %s cho %s','ứng dụng ví %s cho %s',
+       'mô hình phát hiện gian lận %s cho %s','nền tảng %s trên blockchain cho %s','công cụ quản lý %s cho %s'],
+ array['nông sản','thuốc','thực phẩm','cà phê','hàng thủ công','dược liệu',
+       'bỏ phiếu','đấu giá','gây quỹ','ký quỹ','chia sẻ doanh thu','điểm thưởng',
+       'điểm thưởng','học bổng','thanh toán QR','đa tiền tệ','tiết kiệm','trả sau',
+       'giao dịch thẻ','hoàn tiền','khuyến mãi','chuyển khoản','tài khoản ảo','yêu cầu bồi thường',
+       'cấp văn bằng','xác thực chứng chỉ','bỏ phiếu điện tử','quản lý tài sản số','gây quỹ cộng đồng','vé sự kiện',
+       'chi tiêu cá nhân','ngân sách nhóm','danh mục đầu tư','khoản vay','hóa đơn','dòng tiền'],
+ array['kiểm chứng hình thức','học sâu trên đồ thị giao dịch','bằng chứng không tiết lộ (zero-knowledge proof)','học liên kết',
+       'phân tích tĩnh mã nguồn','mô hình Gradient Boosting'],
+ array['phát hiện lỗ hổng hợp đồng thông minh','phát hiện gian lận thẻ','chấm điểm tín dụng','truy xuất nguồn gốc nông sản',
+       'phát hiện rửa tiền','dự báo giá tiền mã hóa','tối ưu phí giao dịch','xác thực văn bằng số']);
 
 -- ngành của doanh nghiệp: tên hiển thị, tên pháp lý, nhãn ngành (CompanyTag), lĩnh vực bài toán thường đăng
 create table seed_bulk.sector (
   s integer primary key, display text not null, legal text not null, industry text not null, domains integer[] not null,
   industry_tag integer);
 insert into seed_bulk.sector (s, display, legal, industry, domains) values
-  (1,'Software','Phần mềm','Dịch vụ CNTT',array[3,1,2]),          (2,'Technology','Công nghệ','Dịch vụ CNTT',array[3,1,5]),
-  (3,'Digital','Giải pháp Số','Dịch vụ CNTT',array[3,2,1]),        (4,'Data','Dữ liệu và Phân tích','Dịch vụ CNTT',array[2,1]),
-  (5,'AI Lab','Trí tuệ Nhân tạo','Dịch vụ CNTT',array[1,6,2]),     (6,'Fintech','Công nghệ Tài chính','Tài chính - Ngân hàng',array[2,4,1]),
-  (7,'Pay','Thanh toán Điện tử','Tài chính - Ngân hàng',array[4,3,2]), (8,'Insurance','Bảo hiểm','Bảo hiểm',array[2,1,3]),
-  (9,'Logistics','Logistics','Logistics',array[2,5,6]),           (10,'Express','Giao nhận','Logistics',array[3,2,5]),
-  (11,'Retail','Bán lẻ','Bán lẻ',array[2,1,6]),                   (12,'Mart','Siêu thị','Bán lẻ',array[2,6,3]),
-  (13,'Commerce','Thương mại Điện tử','Thương mại điện tử',array[3,2,1]), (14,'Manufacturing','Sản xuất','Sản xuất',array[6,5,2]),
-  (15,'Electronics','Điện tử','Sản xuất',array[6,5]),             (16,'Energy','Năng lượng','Năng lượng',array[5,2]),
-  (17,'Healthcare','Y tế','Y tế',array[1,3,6]),                   (18,'Pharma','Dược phẩm','Y tế',array[2,6,5]),
-  (19,'Education','Giáo dục','Giáo dục',array[1,3,2]),            (20,'Telecom','Viễn thông','Viễn thông',array[4,2,5]),
-  (21,'Agritech','Nông nghiệp Công nghệ cao','Nông nghiệp',array[5,6,2]), (22,'Foods','Thực phẩm','Sản xuất',array[6,5,2]),
-  (23,'Travel','Du lịch','Du lịch - Khách sạn',array[3,1,2]),     (24,'Property','Bất động sản','Bất động sản',array[3,5,2]),
-  (25,'Cyber','An ninh mạng','Dịch vụ CNTT',array[4,1]);
+  (1,'Software','Phần mềm','Dịch vụ CNTT',array[8,3,1,11]),          (2,'Technology','Công nghệ','Dịch vụ CNTT',array[3,11,8,1]),
+  (3,'Digital','Giải pháp Số','Dịch vụ CNTT',array[3,8,2]),        (4,'Data','Dữ liệu và Phân tích','Dịch vụ CNTT',array[2,1,7]),
+  (5,'AI Lab','Trí tuệ Nhân tạo','Dịch vụ CNTT',array[1,9,6,2]),     (6,'Fintech','Công nghệ Tài chính','Tài chính - Ngân hàng',array[12,2,4]),
+  (7,'Pay','Thanh toán Điện tử','Tài chính - Ngân hàng',array[12,4,3]), (8,'Insurance','Bảo hiểm','Bảo hiểm',array[2,9,12,1]),
+  (9,'Logistics','Logistics','Logistics',array[2,7,10,5]),           (10,'Express','Giao nhận','Logistics',array[3,10,7]),
+  (11,'Retail','Bán lẻ','Bán lẻ',array[2,1,9]),                   (12,'Mart','Siêu thị','Bán lẻ',array[2,6,10]),
+  (13,'Commerce','Thương mại Điện tử','Thương mại điện tử',array[3,9,11]), (14,'Manufacturing','Sản xuất','Sản xuất',array[10,6,5]),
+  (15,'Electronics','Điện tử','Sản xuất',array[5,6,10]),             (16,'Energy','Năng lượng','Năng lượng',array[5,2,11]),
+  (17,'Healthcare','Y tế','Y tế',array[9,6,3]),                   (18,'Pharma','Dược phẩm','Y tế',array[2,12,6]),
+  (19,'Education','Giáo dục','Giáo dục',array[9,1,8]),            (20,'Telecom','Viễn thông','Viễn thông',array[11,4,2]),
+  (21,'Agritech','Nông nghiệp Công nghệ cao','Nông nghiệp',array[5,10,12]), (22,'Foods','Thực phẩm','Sản xuất',array[10,6,12]),
+  (23,'Travel','Du lịch','Du lịch - Khách sạn',array[3,9,1]),     (24,'Property','Bất động sản','Bất động sản',array[3,12,8]),
+  (25,'Cyber','An ninh mạng','Dịch vụ CNTT',array[4,11,12]);
 
 -- ---------------------------------------------------------------- 4. BẢNG TẠM (xóa cùng schema)
 create table seed_bulk.cohort (i integer primary key, yy integer not null, enroll_at timestamptz not null, n integer not null);
@@ -383,16 +557,40 @@ create index on seed_bulk.member (team_k);
 create index on seed_bulk.member (profile_id);
 
 -- ---------------------------------------------------------------- 5. NHÃN
+-- Danh mục công nghệ / kỹ năng: chép đúng SKILL_GROUPS (src/constants/options.ts, U-86), sửa một nơi thì sửa cả nơi kia.
+-- Bài đăng và hồ sơ sinh viên của bộ mock chỉ dùng nhãn trong danh mục này (không dùng nhãn cũ "NLP", "LLM", "Security"…).
+-- Nhóm nhãn khi tạo mới: ngôn ngữ lập trình → programming_language, AI & Machine Learning → skill, còn lại → technology.
+create table seed_bulk.skill (name text primary key, kind public."TagKind" not null, ord integer not null, tag_id integer);
+insert into seed_bulk.skill (name, kind, ord)
+select t.name, g.kind::public."TagKind", (g.o * 100 + t.o)::integer
+  from (values
+    (1, 'skill', array['Machine Learning','Deep Learning','Generative AI','Large Language Models (LLM)',
+                       'Natural Language Processing (NLP)','Computer Vision','Reinforcement Learning','MLOps']),
+    (2, 'programming_language', array['Python','Java','JavaScript','TypeScript','C','C++','C#','PHP','Go','Rust','Kotlin','Swift','R','SQL']),
+    (3, 'technology', array['PyTorch','TensorFlow','Keras','Scikit-learn','OpenCV','Hugging Face','LangChain','React','Next.js','Vue.js',
+                            'Angular','Node.js','Django','FastAPI','Spring Boot','.NET','Flutter','React Native']),
+    (4, 'technology', array['Pandas','NumPy','Apache Spark','Apache Kafka','Hadoop','PostgreSQL','MySQL','MongoDB','Redis','Elasticsearch']),
+    (5, 'technology', array['Docker','Kubernetes','Git','GitHub','GitLab','Linux','AWS','Microsoft Azure','Google Cloud Platform','CI/CD',
+                            'Terraform']),
+    (6, 'technology', array['Network Security','Ethical Hacking','Penetration Testing','Cryptography','Solidity','Ethereum','Smart Contracts']),
+    (7, 'technology', array['Arduino','ESP32','Raspberry Pi','ROS / ROS 2','NVIDIA Jetson','Microcontrollers','PLC','Computer Hardware'])
+  ) as g(o, kind, items)
+  cross join lateral unnest(g.items) with ordinality as t(name, o);
+
 -- Tạo nhãn còn thiếu đúng nhóm (ngôn ngữ lập trình / kỹ năng / công nghệ / ngoại ngữ / ngành / giải pháp) rồi ghi id vào bảng tạm
 create function seed_bulk.prepare_tags() returns void language plpgsql as $$
-declare v_t text;
+declare v_t text; v_bad text;
 begin
-  foreach v_t in array array['Python','C++','JavaScript','SQL','TypeScript','Java','Kotlin','Go','Dart','Swift','PHP'] loop
-    perform app.ensure_tag(v_t, array['programming_language']::public."TagKind"[], 'programming_language');
-  end loop;
-  foreach v_t in array array['Machine Learning','NLP','Computer Vision','Security','Web','Mobile','Data','UI/UX','DevOps','Data Engineering'] loop
-    perform app.ensure_tag(v_t, array['skill']::public."TagKind"[], 'skill');
-  end loop;
+  -- nhãn đã có (cùng slug, nhóm bất kỳ trong 3 nhóm công nghệ) thì dùng lại, giống app.replace_post_children khi đăng bài
+  update seed_bulk.skill s
+     set tag_id = app.ensure_tag(s.name, array['programming_language','skill','technology']::public."TagKind"[], s.kind);
+  select d.field || ': ' || t.name into v_bad
+    from seed_bulk.domain d cross join unnest(d.techs) t(name)
+   where not exists (select 1 from seed_bulk.skill s where s.name = t.name) limit 1;
+  if v_bad is not null then raise exception 'Dữ liệu mock: công nghệ "%" không có trong danh mục SKILL_GROUPS', v_bad; end if;
+  select d.field into v_bad from seed_bulk.domain d
+   where app.ensure_tag(d.field, array['field']::public."TagKind"[]) is null limit 1;
+  if v_bad is not null then raise exception 'Dữ liệu mock: lĩnh vực "%" không có trong danh mục (migration U-86)', v_bad; end if;
   foreach v_t in array array['Tiếng Anh','Tiếng Nhật','Tiếng Hàn','Tiếng Trung'] loop
     perform app.ensure_tag(v_t, array['foreign_language']::public."TagKind"[], 'foreign_language');
   end loop;
@@ -400,9 +598,9 @@ begin
     perform app.ensure_tag(v_t, array['solution']::public."TagKind"[], 'solution');
   end loop;
   update seed_bulk.domain d
-     set field_tag = app.ensure_tag(d.field, array['field']::public."TagKind"[], 'field'),
-         tech_tags = array(select app.ensure_tag(t.name, array['programming_language','skill','technology']::public."TagKind"[], 'technology')
-                             from unnest(d.techs) with ordinality as t(name, o) order by t.o);
+     set field_tag = app.ensure_tag(d.field, array['field']::public."TagKind"[]),
+         tech_tags = array(select s.tag_id from unnest(d.techs) with ordinality as t(name, o)
+                             join seed_bulk.skill s on s.name = t.name order by t.o);
   update seed_bulk.domain d
      set company_tags = array(select x from unnest(d.tech_tags) x join public."Tag" g on g.id = x where g.tag_kind = 'technology');
   update seed_bulk.sector s set industry_tag = app.ensure_tag(s.industry, array['industry']::public."TagKind"[], 'industry');
@@ -501,7 +699,7 @@ begin
               jsonb_build_object('label', 'Lĩnh vực dịch vụ', 'items', jsonb_build_array(s.industry))),
            'directions', jsonb_build_array(
               jsonb_build_object('label', 'Bài toán', 'title', 'Kết nối bài toán thực tiễn',
-                                 'description', 'Đặt hàng bài toán ' || lower(d.field) || ' từ hoạt động thực tế của doanh nghiệp.'),
+                                 'description', 'Đặt hàng bài toán ' || d.field || ' từ hoạt động thực tế của doanh nghiệp.'),
               jsonb_build_object('label', 'Nhân lực', 'title', 'Phát triển nhân lực công nghệ',
                                  'description', 'Mở cơ hội thực tập và dự án thực tế cho sinh viên công nghệ.'))),
          c.created_at, c.created_at
@@ -532,6 +730,7 @@ end $$;
 create function seed_bulk.gen_teams(cfg jsonb) returns void language plpgsql as $$
 declare
   v_now timestamptz := now();
+  v_nd integer := (select count(*) from seed_bulk.domain);
   v_span double precision := (cfg ->> 'span_days')::double precision;
   v_t integer := (cfg ->> 'teams')::integer;
   v_dis double precision := coalesce((cfg ->> 'dissolved_pct')::double precision, 0.015);
@@ -549,7 +748,7 @@ begin
     v_name := v_pre[1 + v_j % v_np] || ' ' || v_word[1 + (v_j / v_np) % v_nw] || ' ' || v_suf[1 + v_j / (v_np * v_nw)];
     v_age := greatest(0.05, v_span * power(seed_bulk.r(v_kp || 'age'), 1.2));
     v_created := v_now - seed_bulk.days(v_age);
-    v_dom := 1 + floor(seed_bulk.r(v_kp || 'dom') * 6)::integer;
+    v_dom := 1 + floor(seed_bulk.r(v_kp || 'dom') * v_nd)::integer;
     v_leader := seed_bulk.student_at(v_kp || 'leader', v_created);
     v_leader_id := seed_bulk.uid('student', v_leader);
     v_team_id := seed_bulk.uid('team', t);
@@ -607,7 +806,7 @@ begin
 
   insert into public."StudentTeam" (id, name, description, join_code, created_by, deleted_at, created_at, updated_at, team_type)
   select t.id, t.name,
-         format('%s là nhóm sinh viên UIT tập trung vào %s, thường xuyên tham gia dự án thực tế và các cuộc thi công nghệ.', t.name, lower(d.field)),
+         format('%s là nhóm sinh viên UIT tập trung vào %s, thường xuyên tham gia dự án thực tế và các cuộc thi công nghệ.', t.name, d.field),
          case when t.deleted_at is null and seed_bulk.r('team:' || t.k || ':code') < 0.9
               then 'UIT-' || upper(left(regexp_replace(app.f_unaccent(t.prefix), '[^A-Za-z0-9]', '', 'g'), 8)) || '-'
                    || lpad(upper(to_hex(((t.k::bigint * 7919) % 1048576)::integer)), 5, '0') end,
@@ -660,6 +859,7 @@ end $$;
 create function seed_bulk.gen_posts(cfg jsonb) returns void language plpgsql as $$
 declare
   v_now timestamptz := now();
+  v_nd integer := (select count(*) from seed_bulk.domain);
   v_p integer := (cfg ->> 'problems')::integer;
   v_i integer := (cfg ->> 'items')::integer;
   v_lect uuid[] := array(select id from seed_bulk.person where kind = 'lecturer' order by k);
@@ -694,14 +894,14 @@ begin
       select * into rc from seed_bulk.company where k = v_ck;
       v_type := 'business_problem';
       v_dom := case when seed_bulk.r(v_kp || 'dm') < 0.75 then seed_bulk.pick(rc.domains, v_kp || 'dmp')
-                    else 1 + floor(seed_bulk.r(v_kp || 'dmr') * 6)::integer end;
+                    else 1 + floor(seed_bulk.r(v_kp || 'dmr') * v_nd)::integer end;
       v_owner := rc.owner_id;
       v_age := greatest(0.02, extract(epoch from v_now - rc.created_at) / 86400 * seed_bulk.r(v_kp || 'age'));
     else
       select k into v_tk from seed_bulk.pick_tm where hi > seed_bulk.r(v_kp || 'tm') * v_tm_total order by hi limit 1;
       select * into rt from seed_bulk.team where k = v_tk;
       v_type := seed_bulk.wpick(array['project','product','paper'], array[35,45,20], v_kp || 'type');
-      v_dom := case when seed_bulk.r(v_kp || 'dm') < 0.75 then rt.domain else 1 + floor(seed_bulk.r(v_kp || 'dmr') * 6)::integer end;
+      v_dom := case when seed_bulk.r(v_kp || 'dm') < 0.75 then rt.domain else 1 + floor(seed_bulk.r(v_kp || 'dmr') * v_nd)::integer end;
       v_owner := rt.leader_id;
       v_age := extract(epoch from v_now - rt.created_at) / 86400;
       v_age := greatest(0.01, (v_age - least(3, v_age / 2)) * seed_bulk.r(v_kp || 'age'));   -- đăng sau khi lập nhóm
@@ -1402,9 +1602,13 @@ declare
   v_terms text := coalesce(app.setting_json('terms_version') #>> '{}', '1.0');
   v_privacy text := coalesce(app.setting_json('privacy_version') #>> '{}', '1.0');
   v_nc integer := (select count(*) from seed_bulk.company);
-  v_lang integer[] := array(select id from public."Tag" where tag_kind = 'programming_language' and is_active order by id);
-  v_skill integer[] := array(select id from public."Tag" where tag_kind = 'skill' and is_active order by id);
-  v_tech integer[] := array(select id from public."Tag" where tag_kind = 'technology' and is_active order by id);
+  -- U-86: chỉ nhãn trong danh mục SKILL_GROUPS (seed_bulk.skill), theo nhóm thật của nhãn
+  v_lang integer[] := array(select g.id from seed_bulk.skill s join public."Tag" g on g.id = s.tag_id
+                             where g.tag_kind = 'programming_language' order by s.ord);
+  v_skill integer[] := array(select g.id from seed_bulk.skill s join public."Tag" g on g.id = s.tag_id
+                              where g.tag_kind = 'skill' order by s.ord);
+  v_tech integer[] := array(select g.id from seed_bulk.skill s join public."Tag" g on g.id = s.tag_id
+                             where g.tag_kind = 'technology' order by s.ord);
   v_fl integer[] := array(select id from public."Tag" where tag_kind = 'foreign_language' and is_active
                            order by name <> 'Tiếng Anh', id);
 begin
@@ -1798,6 +2002,11 @@ begin
   if exists (select 1 from public."PostTag" x join public."Tag" g on g.id = x.tag_id
               where g.tag_kind not in ('field', 'skill', 'programming_language', 'technology')) then
     raise exception 'Dữ liệu mock: PostTag có nhãn sai nhóm'; end if;
+  -- U-86: bài của bộ mock chỉ gắn lĩnh vực đang dùng và công nghệ trong danh mục SKILL_GROUPS
+  if exists (select 1 from seed_bulk.post p join public."PostTag" x on x.post_id = p.id join public."Tag" g on g.id = x.tag_id
+              where (g.tag_kind = 'field' and not g.is_active)
+                 or (g.tag_kind <> 'field' and not exists (select 1 from seed_bulk.skill s where s.tag_id = g.id))) then
+    raise exception 'Dữ liệu mock: bài đăng gắn lĩnh vực / công nghệ ngoài danh mục'; end if;
 
   if exists (select 1 from public."StudentTeam" t
               where t.deleted_at is null and not exists (
