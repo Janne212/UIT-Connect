@@ -788,6 +788,32 @@ select test.err($$update public."ConnectionRequest" set status = 'in_progress' w
 reset role;
 select test.login('C'); set role authenticated;
 select test.err($$update public."ConnectionRequest" set status = 'in_progress' where id = test.id('CR_IND_A4')$$, '23514', 'Sinh viên đang thực hiện một đề tài khác thì không nhận thêm');
+-- U-91: bên nhận xem được ai đang bận trước khi bấm chấp nhận; chỉ người của kết nối / thành viên nhóm hỏi được
+select test.ok((select array_agg(profile_id) from public.list_busy_members(test.id('CR_IND_A4'))) = array[test.id('A')],
+               'U-91: doanh nghiệp thấy sinh viên của yêu cầu đang chờ đang tham gia kết nối khác');
+select test.err($$select * from public.list_busy_members(p_team => test.id('TEAM_A'))$$, '42501',
+                'U-91: người ngoài nhóm không hỏi được thành viên đang bận của nhóm');
+reset role;
+-- U-91: đang tham gia kết nối thì không gửi yêu cầu mới (cá nhân / nhóm có thành viên đang bận)
+select test.login('A'); set role authenticated;
+select test.ok((select count(*) from public.list_busy_members(p_team => test.id('TEAM_A'))
+                 where profile_id in (test.id('A'), test.id('B'))) = 2,
+               'U-91: trưởng nhóm thấy các thành viên đang tham gia kết nối khác');
+select test.err($$insert into public."ConnectionRequest" (problem_id, applicant_type, applicant_id, direction, requested_by) values (test.id('P5'),'individual',test.id('A'),'team_to_company',test.id('A'))$$,
+                '23514', 'U-91: sinh viên đang tham gia kết nối không gửi được yêu cầu cá nhân mới');
+select test.err($$insert into public."ConnectionRequest" (problem_id, applicant_type, team_id, direction, requested_by) values (test.id('P5'),'team',test.id('TEAM_A'),'team_to_company',test.id('A'))$$,
+                '23514', 'U-91: nhóm có thành viên đang tham gia kết nối khác không gửi được yêu cầu');
+reset role;
+select test.login('A2'); set role authenticated;
+select test.ok(not exists (select 1 from public.list_busy_members()), 'U-91: sinh viên không bận thì danh sách trống');
+begin;
+select test.remember('CR_U91', gen_random_uuid());
+insert into public."ConnectionRequest" (id, problem_id, applicant_type, applicant_id, direction, requested_by)
+values (test.id('CR_U91'), test.id('P5'), 'individual', test.id('A2'), 'team_to_company', test.id('A2'));
+select test.ok((select status from public."ConnectionRequest" where id = test.id('CR_U91')) = 'pending', 'U-91: sinh viên không bận gửi yêu cầu bình thường');
+rollback;
+reset role;
+select test.login('C'); set role authenticated;
 select test.err($$update public."ConnectionRequest" set expected_end_at = now() + interval '200 days' where id = test.id('CR_TEAM1')$$,
                 '42501', 'Mốc thời gian của vòng đời do hệ thống quản lý (không tự gia hạn)');
 reset role;

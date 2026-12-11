@@ -255,6 +255,15 @@ export const reads = {
     const connection = toConnection(row)
     return { connection, entities: await loadEntities(v, connectionRefs([connection])) }
   },
+  // U-91: sinh viên phía bên kia / trong nhóm đang tham gia kết nối khác (của một kết nối, một nhóm, hoặc chính mình)
+  async busyMembers(v: Viewer, target: { connectionId?: string; groupId?: string }) {
+    requireUser(v)
+    const args = target?.connectionId ? { p_connection: target.connectionId }
+      : target?.groupId ? { p_team: target.groupId } : {}
+    const { data, error } = await v.db.rpc('list_busy_members', args)
+    if (error) throw error
+    return (data ?? []).map((r) => ({ id: r.profile_id, name: r.full_name }))
+  },
   async connectionTtl(v: Viewer) {
     return getConnectionTtlOptions(v.db)
   },
