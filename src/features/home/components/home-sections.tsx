@@ -8,6 +8,7 @@ import AchievementCard from '@/components/ui/card/achievement'
 import FacultyCard from '@/components/ui/card/faculty'
 import TestimonialCard from '@/components/ui/card/testimonial'
 import Carousel from '@/components/ui/carousel/carousel'
+import LoadError from '@/components/ui/empty-state/load-error'
 import ProjectShowcaseCard from '@/components/ui/content-card/project-showcase'
 import Icon from '@/components/ui/icon/icon'
 import Marquee from '@/components/ui/marquee/marquee'
@@ -22,7 +23,8 @@ const CAROUSEL_MIN = 3
 const MARQUEE_MIN = 4
 
 /**
- * U-41: các khối giữa trang chủ, đổi theo lượng dữ liệu của nền tảng (useHomeData):
+ * U-41: các khối giữa trang chủ, đổi theo lượng dữ liệu của nền tảng (useHomeData; mới lập = bảng Post chưa có dòng
+ * nào, ít = dưới HOME_FEW_POSTS = 20 dòng, nhiều = còn lại; cả hai chế độ):
  * - Doanh nghiệp đã hợp tác: từ 6 doanh nghiệp thì dải logo tự chạy, ít hơn thì đứng yên căn giữa, chưa có thì thẻ mời
  *   "Trở thành doanh nghiệp đồng hành đầu tiên".
  * - Dự án đã hoàn thành, Cảm nhận: từ 3 mục là trình chiếu; 2 mục chia đôi hàng; 1 mục là thẻ nằm ngang rộng cả hàng;
@@ -42,9 +44,18 @@ export default function HomeSections({
   intro: ReactNode
   howItWorks: ReactNode
 }) {
-  const data = useHomeData()
+  const { data, error, reload } = useHomeData()
   const { session } = useSession()
-  // dữ liệu giả chưa nạp xong (vài phần trăm giây sau khi trang hiện): các khối nằm dưới màn hình đầu, chưa cần khung chờ
+  // D-02: đọc số liệu lỗi (chế độ Supabase): báo lỗi + Thử lại thay cho các khối số liệu, không coi như nền tảng trống
+  if (error)
+    return (
+      <>
+        <LoadError title="Không tải được số liệu của nền tảng" onRetry={reload} />
+        {howItWorks}
+      </>
+    )
+  // đang tải (dữ liệu giả nạp từ localStorage sau khi trang hiện; chế độ Supabase đọc ở server): các khối nằm dưới màn
+  // hình đầu, chưa cần khung chờ
   if (!data) return howItWorks
   const early = data.scale !== 'many'
   const partners = data.partners.map((p) => ({
