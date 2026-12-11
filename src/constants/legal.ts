@@ -333,7 +333,7 @@ export const STUDENT_GUIDE: DocSection[] = [
         steps: [
           [
             'Duyệt danh sách bài toán',
-            'Vào trang Bài toán doanh nghiệp, tìm theo tên bài toán hoặc tên doanh nghiệp, lọc theo lĩnh vực, kỹ năng hoặc trạng thái (đang mở, đã kết nối, đã hết hạn).',
+            'Vào trang Bài toán doanh nghiệp, tìm theo tên bài toán hoặc tên doanh nghiệp, lọc theo lĩnh vực, công nghệ hoặc trạng thái (đang mở, đã kết nối, đã hết hạn).',
           ],
           ['Đọc kỹ thông tin bài toán', 'Xem mô tả, yêu cầu, quyền lợi và thời gian thực hiện.'],
           [
@@ -434,7 +434,7 @@ export const COMPANY_GUIDE: DocSection[] = [
         steps: [
           [
             'Duyệt danh sách sản phẩm',
-            'Vào trang Sản phẩm sinh viên, tìm theo tên sản phẩm, tên nhóm hoặc tên sinh viên, lọc theo lĩnh vực, kỹ năng hoặc phân loại (dự án, sản phẩm, bài báo).',
+            'Vào trang Sản phẩm sinh viên, tìm theo tên sản phẩm, tên nhóm hoặc tên sinh viên, lọc theo lĩnh vực, công nghệ hoặc phân loại (dự án, sản phẩm, bài báo).',
           ],
           [
             'Đọc kỹ thông tin sản phẩm',

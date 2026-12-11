@@ -380,7 +380,7 @@ export const INTRO_SECTIONS: {
     description:
       'Doanh nghiệp đăng bài toán đang gặp, sinh viên từ 6 khoa của trường gửi đề xuất giải quyết. Hai bên trao đổi và theo dõi kết nối ngay trên nền tảng.',
     points: [
-      'Tìm sản phẩm, nhóm sinh viên theo lĩnh vực, kỹ năng hoặc tên',
+      'Tìm sản phẩm, nhóm sinh viên theo lĩnh vực, công nghệ hoặc tên',
       'Nhận đề xuất kết nối từ cá nhân hoặc nhóm sinh viên',
       'Chọn hình thức: hợp tác nghiên cứu (có hoặc không kinh phí), thực tập có hướng dẫn',
     ],

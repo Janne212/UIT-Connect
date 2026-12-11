@@ -19,6 +19,8 @@ export interface TagInputProps {
   id?: string
   /** Giới hạn số thẻ */
   max?: number
+  /** U-84: chỉ nhận giá trị có trong `suggestions` (ô Lĩnh vực: danh mục cố định ở database) */
+  strict?: boolean
 }
 
 /**
@@ -34,6 +36,7 @@ export default function TagInput({
   invalid,
   id,
   max,
+  strict = false,
 }: TagInputProps) {
   const [text, setText] = useState('')
   const [open, setOpen] = useState(false)
@@ -53,8 +56,13 @@ export default function TagInput({
   const panel = usePresence(open && !full && filtered.length > 0, 160)
 
   const add = (raw: string) => {
-    const tag = raw.trim().replace(/,$/, '')
-    if (!tag || value.includes(tag) || full) return
+    const typed = raw.trim().replace(/,$/, '')
+    // U-84: chữ gõ trùng một gợi ý (khác hoa thường, dấu) luôn dùng đúng tên gợi ý, kể cả khi rời ô (trước chỉ khi
+    // Enter), để nhãn của bài khớp nhãn của bộ lọc. strict: chữ không có trong gợi ý thì bỏ.
+    const known = suggestions.find((s) => normalize(s) === normalize(typed))
+    const tag = known ?? (strict ? '' : typed)
+    if (strict && typed && !known) setText('')
+    if (!tag || value.some((v) => normalize(v) === normalize(tag)) || full) return
     onChange([...value, tag])
     setText('')
     setActive(-1)
@@ -73,8 +81,9 @@ export default function TagInput({
       // U-45: trước đây Enter luôn lấy gợi ý đầu tiên, gõ "AI" thành "AI ứng dụng". Giờ chỉ lấy gợi ý
       // khi đã chọn bằng mũi tên / chuột; chữ gõ trùng một gợi ý (khác hoa thường, dấu) thì dùng tên gợi ý.
       const picked = e.key === 'Enter' && open ? filtered[active] : undefined
-      const exact = suggestions.find((s) => normalize(s) === normalize(text.trim()))
-      add(picked ?? exact ?? text)
+      // strict: Enter khi chỉ còn một gợi ý khớp chữ đang gõ thì chọn gợi ý đó
+      const only = strict && text.trim() && filtered.length === 1 ? filtered[0] : undefined
+      add(picked ?? only ?? text)
     } else if (e.key === 'Backspace' && !text && value.length) {
       onChange(value.slice(0, -1))
     }

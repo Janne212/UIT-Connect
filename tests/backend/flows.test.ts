@@ -272,6 +272,11 @@ describe('Bài đăng và duyệt bài', () => {
     assert.ok(detail?.companies.some((c) => c.id === IDS.C));
     const found = await reads.searchProblems(guest(), { query: `bai toan toi uu kho ${RUN}`, field: FIELD }, 1, 6);
     assert.ok(found.items.some((p) => p.id === ctx.p1), 'tìm không dấu + lọc lĩnh vực');
+    // U-84: bộ lọc so nhãn theo slug như lúc đăng bài (app.ensure_tag): khác hoa thường / dấu / khoảng trắng vẫn khớp
+    const bySlug = await reads.searchProblems(guest(), { query: RUN, fields: ['TRI TUE NHAN TAO'], skills: [' python ', 'machine-learning'] }, 1, 6);
+    assert.ok(bySlug.items.some((p) => p.id === ctx.p1), 'U-84: lọc lĩnh vực / công nghệ theo slug');
+    const noTag = await reads.searchProblems(guest(), { query: RUN, skills: ['Công nghệ không có'] }, 1, 6);
+    assert.equal(noTag.total, 0, 'U-84: công nghệ chưa có nhãn -> không có bài');
     // D-03: gõ dở từ cuối (và từng từ) vẫn ra kết quả: tìm theo tiền tố
     const partial = await reads.searchProblems(guest(), { query: `Bài toán tối ư kh ${RUN.slice(0, -2)}` }, 1, 6);
     assert.ok(partial.items.some((p) => p.id === ctx.p1), 'D-03: tìm theo tiền tố');

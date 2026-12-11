@@ -37,7 +37,7 @@ export const FIELDS = [
 export const FIELD_OPTIONS: SelectOption[] = FIELDS.map((f) => ({ value: f, label: f }))
 
 /**
- * U-83: gợi ý công nghệ / kỹ năng của form đăng bài và bộ lọc "Kỹ năng", xếp theo nhóm. Người dùng vẫn gõ được
+ * U-83: gợi ý công nghệ / kỹ năng của form đăng bài và bộ lọc "Công nghệ", xếp theo nhóm. Người dùng vẫn gõ được
  * công nghệ ngoài danh sách (database tự tạo nhãn). Giữ 12 mục cũ: dữ liệu mẫu và bộ lọc đang khớp theo tên.
  */
 export const SKILLS = [

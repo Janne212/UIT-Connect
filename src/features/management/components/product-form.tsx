@@ -192,7 +192,12 @@ export default function ProductForm() {
       description: !v.description.trim() ? 'Vui lòng nhập mô tả.' : undefined,
       summary: !v.summary.trim() ? 'Vui lòng nhập mô tả tóm tắt.' : undefined,
       highlightsText: !v.highlightsText.trim() ? 'Vui lòng nhập kết quả nổi bật.' : undefined,
-      fields: v.fields.length === 0 ? 'Vui lòng chọn lĩnh vực.' : undefined,
+      fields:
+        v.fields.length === 0
+          ? 'Vui lòng chọn lĩnh vực.'
+          : !FIELDS.includes(v.fields[0])
+            ? 'Hãy chọn lĩnh vực trong danh sách.' // U-84: bản nháp cũ có thể còn lĩnh vực gõ tự do
+            : undefined,
       tech: v.tech.length === 0 ? 'Vui lòng thêm ít nhất một công nghệ.' : undefined,
       link: !isUrl(v.link) ? 'Liên kết không hợp lệ.' : undefined,
       // bản nháp cũ có thể còn nhóm mà mình không còn là Trưởng nhóm
@@ -353,7 +358,9 @@ export default function ProductForm() {
                 value={v.fields}
                 onChange={(x) => set('fields', x)}
                 suggestions={FIELDS}
-                placeholder="Thêm lĩnh vực…"
+                // U-84: chỉ chọn trong danh mục (khớp bộ lọc Lĩnh vực; database chặn lĩnh vực lạ)
+                strict
+                placeholder="Chọn lĩnh vực…"
                 invalid={!!err('fields')}
                 // U-45: sản phẩm chỉ có một lĩnh vực (trước cho chọn 3, lĩnh vực thừa bị dồn sang "Công nghệ")
                 max={1}

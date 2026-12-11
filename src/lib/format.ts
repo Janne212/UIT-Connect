@@ -58,6 +58,23 @@ export function normalize(text: string) {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 }
 
+/**
+ * Slug của nhãn (lĩnh vực / công nghệ), cùng cách tính với app.slugify ở database
+ * ('C++' -> 'cpp', 'C#' -> 'csharp', 'Trí tuệ nhân tạo' -> 'tri-tue-nhan-tao'). Database gắn nhãn cho bài theo slug
+ * (app.ensure_tag), nên bộ lọc cũng so theo slug: "python", "PyTorch " vẫn khớp nhãn "Python", "PyTorch" (U-84).
+ */
+export function tagSlug(name: string) {
+  return normalize(name.replace(/\+/g, 'p').replace(/#/g, 'sharp'))
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+/** U-84: danh sách nhãn của bài có ít nhất một nhãn trong `wanted` (so theo slug như bộ lọc ở database) */
+export function hasAnyTag(tags: (string | undefined)[], wanted: string[]) {
+  const want = new Set(wanted.map(tagSlug))
+  return tags.some((t) => !!t && want.has(tagSlug(t)))
+}
+
 export function matches(query: string, ...fields: (string | undefined)[]) {
   const q = normalize(query.trim())
   if (!q) return true

@@ -375,6 +375,14 @@ Kiểm thử: `typecheck`, `build`; `test:db` 438/438 (thêm 11 kiểm tra U-41:
 | U-82 | Loại nội dung: bỏ nút chọn, giữ hiệu ứng thẻ | `RadioCard` thêm `indicator={false}`: không chấm tròn, nội dung căn giữa, vòng focus bàn phím trên cả thẻ; viền / nền khi chọn và rê chuột giữ nguyên | `radio-card.tsx`, `product-form.tsx` |
 | U-83 | Danh sách Lĩnh vực, Công nghệ sử dụng hợp bối cảnh | 18 lĩnh vực (thêm 12, giữ 6 cũ) và 51 gợi ý công nghệ chia nhóm (giữ 12 cũ); lĩnh vực là danh mục cố định nên thêm migration. Danh sách: `docs/NGHIEP-VU.md` mục 16 | `constants/options.ts`, `migrations/20261211000002_field_catalog.sql` |
 
+**Bộ lọc bài đăng (yêu cầu 11/12/2026, nhánh `fix/bo-loc-bai-dang`)**
+
+| Mã | Yêu cầu | Đã làm | Vị trí chính |
+|---|---|---|---|
+| U-84 | Lĩnh vực / Kỹ năng của bộ lọc phải khớp Lĩnh vực / Công nghệ sử dụng lúc đăng bài; đổi chữ "Kỹ năng" thành "Công nghệ" | Hai bên đã dùng chung danh sách (`FIELDS`, `SKILLS`). Lệch tìm thấy: (1) chế độ Supabase so **tên** nhãn chính xác, còn lúc đăng bài `app.ensure_tag` gắn nhãn theo **slug**, nên nhãn do người đầu tiên gõ khác hoa thường không lọc ra được; nay so theo slug (`tagSlug`, khớp `app.slugify` với cả 69 tên danh mục), dữ liệu mẫu so cùng cách (`hasAnyTag`); (2) ô Lĩnh vực ở form cho gõ tự do (database chặn, dữ liệu mẫu lưu tên lạ không lọc được): nay chỉ chọn trong danh mục (`TagInput strict`), gửi form kiểm lại; (3) ô công nghệ gõ "pytorch" rồi rời ô thì lưu nguyên chữ, chỉ Enter mới đổi về "PyTorch": nay luôn đổi về tên gợi ý. Bộ lọc, câu hướng dẫn và mô tả trang chủ ghi "Công nghệ"; nhãn "Kỹ năng mong muốn" của form bài toán giữ nguyên | `lib/format.ts`, `lib/queries/frontend.ts`, `api/problems.ts`, `api/products.ts`, `tag-input.tsx`, `problem-form.tsx`, `product-form.tsx`, `problem-list-view.tsx`, `product-list-view.tsx`, `constants/legal.ts`, `constants/home.ts` |
+
+Kiểm thử: `typecheck`, `build`; `test:backend` 23/23 (`SEED=none`, thêm kiểm tra lọc theo slug và công nghệ chưa có nhãn); so `tagSlug` với `app.slugify` trên database local: 77/77 tên giống nhau (danh mục + tên thử như "C#", ".NET", "Đồ họa"). Chưa bấm thử trên trình duyệt.
+
 ## 21. Chưa sửa và tồn đọng
 
 **Tạm hoãn / còn làm dở (từ FLAW)**

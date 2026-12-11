@@ -30,7 +30,7 @@ export interface FilterPanelProps {
   query: string
   onQueryChange: (value: string) => void
   searchPlaceholder?: string
-  /** 4 ô chọn: Lĩnh vực, Kỹ năng, Trạng thái/Phân loại, Sắp xếp */
+  /** 4 ô chọn: Lĩnh vực, Công nghệ, Trạng thái/Phân loại, Sắp xếp */
   selects: FilterSelect[]
   values: Record<string, FilterValue>
   onValueChange: (key: string, value: FilterValue) => void

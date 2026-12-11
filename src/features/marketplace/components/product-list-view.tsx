@@ -27,7 +27,7 @@ import ResultsBar, { useListLayout } from './results-bar'
 import { useMarketplaceFilters } from './use-marketplace-filters'
 
 const SELECTS = [
-  // U-19: Lĩnh vực và Kỹ năng chọn được nhiều giá trị
+  // U-19: Lĩnh vực và Công nghệ chọn được nhiều giá trị (U-84: trước ghi "Kỹ năng")
   {
     key: 'fields',
     label: 'Lĩnh vực',
@@ -35,7 +35,7 @@ const SELECTS = [
     placeholder: 'Tất cả lĩnh vực',
     multiple: true,
   },
-  { key: 'skills', label: 'Kỹ năng', options: SKILL_OPTIONS, placeholder: 'Tất cả kỹ năng', multiple: true },
+  { key: 'skills', label: 'Công nghệ', options: SKILL_OPTIONS, placeholder: 'Tất cả công nghệ', multiple: true },
   { key: 'kind', label: 'Phân loại', options: PRODUCT_KIND_OPTIONS, placeholder: 'Tất cả phân loại' },
   { key: 'sort', label: 'Sắp xếp', options: SORT_OPTIONS, placeholder: 'Mới nhất' },
 ]
