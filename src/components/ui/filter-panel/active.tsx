@@ -15,6 +15,8 @@ export interface FilterSelect {
   placeholder: string
   /** U-19: chọn nhiều giá trị (giá trị là mảng) */
   multiple?: boolean
+  /** U-87: ô chọn nhiều có ô tìm kiếm ở đầu danh sách; chữ mờ của ô tìm kiếm */
+  searchPlaceholder?: string
 }
 
 export type FilterValue = string | string[]
@@ -88,6 +90,8 @@ export default function FilterPanel({
                 options={s.options}
                 value={asArray(values[s.key])}
                 onChange={(v) => onValueChange(s.key, v)}
+                searchable={!!s.searchPlaceholder}
+                searchPlaceholder={s.searchPlaceholder}
               />
             ) : (
               <Select
