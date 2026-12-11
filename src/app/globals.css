@@ -1,0 +1,748 @@
+@import 'tailwindcss';
+
+/*
+ * UIT Connect - CSS dùng chung cho cả nhóm.
+ * Giá trị lấy từ mockup Figma và code hiện có.
+ *
+ * Quy ước: chỉ đưa vào đây màu dùng ở nhiều component.
+ * Màu hiếm (chỉ 1 component dùng) thì dùng trực tiếp bg-[#...] trong component đó
+ * (kèm dark:bg-[#...] nếu màu đó không hợp với chế độ tối).
+ *
+ * Chế độ sáng / tối (U-18): <html data-theme="dark"> đổi giá trị các biến màu bên dưới (khối html[data-theme='dark']),
+ * nên mọi class màu của Tailwind (bg-white, text-ink, border-line…) tự đổi theo. Lưu ý:
+ *  - `white` là màu NỀN của khung / thẻ (chế độ tối thành xanh đen). Chữ trắng trên nền màu dùng `text-on-brand`,
+ *    không dùng `text-white`.
+ *  - Lớp phủ tối sau popup dùng `bg-overlay/…`, không dùng `bg-ink/…` (ink là màu chữ, chế độ tối thành màu sáng).
+ *  - Chỉnh riêng cho chế độ tối: `dark:…` (biến thể khai báo bằng @custom-variant bên dưới).
+ *
+ * Font tự lưu trữ qua gói @fontsource-variable (nạp trong src/app/layout.tsx), không cần mạng khi build.
+ */
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme {
+  /* ---- Font ---- */
+  --font-sans: 'Inter Variable', 'Inter', ui-sans-serif, system-ui, Arial, sans-serif;
+  --font-heading:
+    'Plus Jakarta Sans Variable', 'Plus Jakarta Sans', 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
+}
+
+@theme {
+  /* ---- Xanh thương hiệu ---- */
+  --color-brand: #1d4ed8; /* nút chính, link, viền active */
+  --color-brand-hover: #1e40af; /* (tự suy ra, Figma không có trạng thái hover) */
+  --color-brand-active: #1e3a8a; /* (tự suy ra) */
+  --color-brand-soft: #dbe7ff; /* tab đang chọn, chip đã chọn, avatar */
+  --color-brand-softer: #eaf1ff; /* nền ảnh bìa card, hover nhẹ */
+
+  /* ---- Cam nhấn ---- */
+  --color-accent: #ff7a1a; /* nút "Thêm bài toán mới" (đúng Figma) */
+  --color-accent-hover: #e8650a; /* (tự suy ra) */
+  --color-accent-soft: #ffe8d6; /* avatar / logo doanh nghiệp */
+  --color-accent-text: #c2410c; /* chữ trên nền cam nhạt */
+
+  /* ---- Xanh ngọc (popup: khung thông tin, lựa chọn đang chọn) ---- */
+  --color-info-soft: #d6f0fb; /* khung "BÀI TOÁN / DOANH NGHIỆP / NHÓM" trong popup */
+  --color-info-softer: #eaf8fe; /* thẻ radio đang chọn trong popup */
+
+  /* ---- Chữ ---- */
+  --color-ink: #0b1b4d; /* tiêu đề */
+  --color-ink-2: #0f2972; /* tiêu đề phụ, link đậm */
+  --color-text: #0f172a; /* nội dung chính, giá trị input */
+  --color-text-strong: #334155; /* chữ xám đậm */
+  --color-text-2: #475569; /* nhãn, nội dung phụ */
+  --color-text-3: #64748b; /* chữ phụ nhạt */
+  --color-muted: #94a3b8; /* placeholder, ghi chú, disabled */
+
+  /* ---- Viền / nền trung tính ---- */
+  --color-line: #dce5f5; /* viền input, card */
+  --color-line-2: #e2e8f0;
+  --color-line-strong: #cbd5e1; /* viền xám đậm hơn */
+  --color-surface: #f1f5f9; /* chip tag, nền disabled */
+  --color-surface-2: #f2f3ff;
+  --color-white: #ffffff; /* nền khung / thẻ (chế độ tối: xanh đen) */
+
+  /* ---- Chữ trên nền màu, lớp phủ (không đổi theo chế độ) ---- */
+  --color-on-brand: #ffffff; /* chữ / icon trên nền brand, danger (thay cho text-white) */
+  --color-on-accent: #0b1b4d; /* chữ trên nút cam */
+  --color-overlay: #0b1b4d; /* lớp phủ sau popup, menu trượt: bg-overlay/30 */
+  --color-page: #f4f7ff; /* nền trang */
+  --color-skeleton: #e6ecf5; /* U-39: khối khung chờ (skeleton) khi đang tải */
+  --color-skeleton-shine: #f8fafd; /* U-39: vệt sáng chạy qua khung chờ */
+
+  /* ---- Trạng thái ---- */
+  --color-danger: #b91c1c; /* chữ lỗi, dấu *, khung nhắc nhở */
+  --color-danger-strong: #dc2727; /* khung cảnh báo, hành động nguy hiểm (hủy, từ chối) */
+  --color-danger-soft: #fef2f2;
+  --color-warning: #b45309; /* "CÒN 46 NGÀY" */
+  --color-warning-soft: #fef3c7;
+  --color-success: #15803d;
+  --color-success-soft: #dcfce7;
+
+  /* ---- Cỡ chữ (px) ---- */
+  --text-micro: 10px; /* nhãn trạng thái (badge) */
+  --text-micro--line-height: 14px;
+  --text-caption: 11px; /* nhãn form, tag, ghi chú, bản quyền, phân trang */
+  --text-caption--line-height: 16px;
+  --text-small: 12px; /* chữ trong nút nhỏ, avatar, checkbox */
+  --text-small--line-height: 18px;
+  --text-body: 13px; /* NỘI DUNG THƯỜNG (đoạn mô tả, link, nút, ô nhập) */
+  --text-body--line-height: 20px;
+  --text-article: 14px; /* đoạn văn trang Hướng dẫn / Chính sách / Điều khoản */
+  --text-article--line-height: 24px;
+  --text-subtitle: 15px; /* tiêu đề tab, tiêu đề card, tiêu đề cột footer */
+  --text-subtitle--line-height: 22px;
+  --text-heading: 18px; /* tiêu đề của nội dung, tiêu đề popup */
+  --text-heading--line-height: 26px;
+  --text-section: 22px; /* tiêu đề khối lớn, con số thống kê */
+  --text-section--line-height: 30px;
+  --text-title: 28px; /* tiêu đề trang */
+  --text-title--line-height: 36px;
+  --text-display: 32px; /* tiêu đề trang Hướng dẫn */
+  --text-display--line-height: 40px;
+  --text-hero: 44px; /* tiêu đề lớn ở trang chủ */
+  --text-hero--line-height: 54px;
+
+  /* Đoạn văn dài: chiều cao dòng 1.7 như Figma (leading-prose) */
+  --leading-prose: 1.7;
+
+  /* ---- Bo góc ---- */
+  --radius-control: 8px; /* button, input, select (cao 40px) */
+  --radius-card: 12px;
+  --radius-modal: 16px; /* popup */
+  --radius-pill: 9999px; /* tag, badge, tab */
+
+  /* ---- Bóng ---- */
+  --shadow-card: 0 1px 2px rgba(29, 78, 216, 0.04), 0 4px 16px rgba(29, 78, 216, 0.04);
+  --shadow-pop: 0 8px 24px rgba(15, 41, 114, 0.12);
+  --shadow-modal: 0 24px 64px rgba(15, 23, 42, 0.18);
+
+  /* ---- Layout ---- */
+  --container-page: 1120px;
+  --header-h: 64px; /* chiều cao header dính trên cùng */
+
+  /* ---- Hiệu ứng ---- */
+  /*
+    U-35: chuyển động êm kiểu trang Apple: nhanh lúc đầu rồi chậm dần, không nảy (trước có độ nảy 1.2), dài hơn
+    một chút. Hiệu ứng mở dùng ease-smooth; hiệu ứng đóng ngắn hơn, tăng tốc dần (ease-smooth-in).
+    Mặc định của class transition (không ghi duration / ease) cũng đổi theo.
+  */
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-smooth-in: cubic-bezier(0.4, 0, 0.9, 0.6);
+  --default-transition-duration: 220ms;
+  --default-transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-in: fade-in 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-fade-out: fade-out 180ms cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+  --animate-pop-in: pop-in 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-pop-out: pop-out 160ms cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+  --animate-slide-up: slide-up 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-drawer-in: slide-in 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-drawer-out: slide-out 240ms cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
+  --animate-toast-in: toast-in 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  --animate-tab-in: rise-in 420ms cubic-bezier(0.22, 1, 0.36, 1); /* nội dung tab mới */
+  --animate-rise-in: rise-in 640ms cubic-bezier(0.22, 1, 0.36, 1) both; /* thẻ hiện lần lượt (đặt animation-delay) */
+  --animate-dot-wave: dot-wave 1.2s ease-in-out infinite; /* ba chấm chờ (thay animate-bounce) */
+
+  /* Nền trang (PageBackground, U-23). Thời gian / độ lệch riêng từng phần tử đặt bằng style (--o, --dx, --dy…) */
+  --animate-twinkle: twinkle 4s ease-in-out infinite; /* sao (tối): chỉ đổi độ sáng, đứng yên tại chỗ */
+  --animate-sparkle: sparkle 4s ease-in-out infinite; /* sao / tia sáng 4 cánh: nhấp nháy tại chỗ */
+  --animate-sky-drift: sky-drift 30s ease-in-out infinite alternate; /* lớp sao trôi chậm */
+  --animate-meteor: meteor 17s linear infinite; /* sao băng */
+  /* U-56: chim bay ngang qua (sáng), tương ứng sao băng (tối): bay ~1/3 chu kỳ, còn lại ẩn */
+  --animate-bird-fly: bird-fly 46s linear infinite;
+  --animate-bird-bob: bird-bob 3.4s ease-in-out infinite alternate; /* nhấp nhô nhẹ khi bay */
+  --animate-bird-flap: bird-flap 0.9s ease-in-out infinite; /* vỗ cánh */
+  --animate-mote: mote 14s ease-in-out infinite; /* đốm sáng lơ lửng (sáng) */
+  --animate-cloud: cloud 50s ease-in-out infinite alternate; /* mây trôi qua lại */
+  --animate-sun-glow: sun-glow 7s ease-in-out infinite alternate;
+  --animate-sun-rays: sun-rays 150s linear infinite;
+  --animate-logo-shine: logo-shine 900ms ease-out; /* vệt sáng quét qua logo khoa khi rê chuột (U-28) */
+  --animate-shimmer: shimmer 1.8s ease-in-out infinite; /* U-39: vệt sáng chạy ngang trên khung chờ */
+  --animate-float: float 7s ease-in-out infinite; /* U-43: ảnh giới thiệu ở trang chủ bồng bềnh lên xuống nhẹ */
+
+  @keyframes shimmer {
+    from {
+      background-position: 150% 0;
+    }
+    to {
+      background-position: -50% 0;
+    }
+  }
+
+  @keyframes logo-shine {
+    0% {
+      opacity: 0;
+      transform: translateX(0) skewX(-12deg);
+    }
+    20% {
+      opacity: 1;
+    }
+    100% {
+      opacity: 0;
+      transform: translateX(650%) skewX(-12deg);
+    }
+  }
+
+  @keyframes twinkle {
+    0%,
+    100% {
+      opacity: var(--o, 0.9);
+    }
+    50% {
+      opacity: calc(var(--o, 0.9) * 0.2);
+    }
+  }
+  @keyframes sparkle {
+    0%,
+    100% {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.2;
+      transform: scale(0.6);
+    }
+  }
+  @keyframes sky-drift {
+    to {
+      transform: translate(var(--dx, 10px), var(--dy, -6px));
+    }
+  }
+  @keyframes meteor {
+    0% {
+      opacity: 0;
+      transform: translate(0, 0);
+    }
+    1.5% {
+      opacity: 1;
+    }
+    7%,
+    100% {
+      opacity: 0;
+      transform: translate(var(--mx, -280px), var(--my, 140px));
+    }
+  }
+  @keyframes bird-fly {
+    0% {
+      opacity: 0;
+      transform: translate(0, 0);
+    }
+    3%,
+    30% {
+      opacity: 1;
+    }
+    34%,
+    100% {
+      opacity: 0;
+      transform: translate(var(--fx, 60vw), var(--fy, -40px));
+    }
+  }
+  @keyframes bird-bob {
+    to {
+      transform: translateY(6px);
+    }
+  }
+  @keyframes bird-flap {
+    0%,
+    100% {
+      transform: scaleY(1);
+    }
+    50% {
+      transform: scaleY(0.3);
+    }
+  }
+  @keyframes mote {
+    0%,
+    100% {
+      opacity: 1;
+      transform: translate3d(0, 0, 0);
+    }
+    50% {
+      opacity: 0.35;
+      transform: translate3d(var(--dx, 6px), var(--dy, -16px), 0);
+    }
+  }
+  @keyframes cloud {
+    to {
+      transform: translateX(var(--shift, 60px));
+    }
+  }
+  @keyframes sun-glow {
+    from {
+      opacity: 0.8;
+      transform: scale(1);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1.07);
+    }
+  }
+  @keyframes sun-rays {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  @keyframes toast-in {
+    from {
+      opacity: 0;
+      transform: translateY(16px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px) scale(0.98);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes marquee {
+    from {
+      transform: translateX(0);
+    }
+    to {
+      transform: translateX(-50%);
+    }
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: none;
+    }
+  }
+  @keyframes slide-up {
+    from {
+      opacity: 0;
+      transform: translateY(12px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes fade-out {
+    to {
+      opacity: 0;
+    }
+  }
+  @keyframes pop-out {
+    to {
+      opacity: 0;
+      transform: translateY(4px) scale(0.98);
+    }
+  }
+  @keyframes slide-out {
+    to {
+      transform: translateX(-100%);
+    }
+  }
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: none;
+    }
+  }
+  @keyframes float {
+    0%,
+    100% {
+      transform: translateY(0);
+    }
+    50% {
+      transform: translateY(-8px);
+    }
+  }
+  @keyframes dot-wave {
+    0%,
+    70%,
+    100% {
+      opacity: 0.3;
+      transform: scale(0.8);
+    }
+    35% {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    -webkit-text-size-adjust: 100%;
+    /*
+      U-35: luôn giữ chỗ cho thanh cuộn. Mở popup / menu điện thoại khóa cuộn trang (overflow: hidden); trước đây thanh
+      cuộn biến mất làm cả trang xô ngang khoảng 15 px (Windows). Nền html cùng màu trang để dải giữ chỗ không lộ màu khác.
+    */
+    scrollbar-gutter: stable;
+    background: var(--color-page);
+  }
+
+  html {
+    color-scheme: light;
+  }
+  html[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--color-page);
+    color: var(--color-text);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    line-height: var(--text-body--line-height);
+    -webkit-font-smoothing: antialiased;
+    /* clip (không phải hidden) để position: sticky vẫn hoạt động */
+    overflow-x: clip;
+  }
+
+  /* Thanh cuộn mảnh, chỉ đậm lên khi rê chuột */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(29 78 216 / 0.22) transparent;
+  }
+  *:hover {
+    scrollbar-color: rgb(29 78 216 / 0.45) transparent;
+  }
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(29 78 216 / 0.22);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(29 78 216 / 0.45);
+  }
+
+  /* Ẩn nút hiện mật khẩu / xoá chữ có sẵn của Edge (đã có nút riêng) */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    font-family: var(--font-heading);
+    color: var(--color-ink);
+    font-weight: 700;
+    letter-spacing: -0.2px;
+    margin: 0;
+    /* Tiêu đề trang / mục: chia đều các dòng, không để 1 chữ rơi xuống dòng cuối */
+    text-wrap: balance;
+  }
+
+  /* U-37: tiêu đề trong thẻ (h3, h4) chạy hết chiều ngang rồi mới xuống dòng, chỉ tránh dòng cuối còn 1 chữ.
+     "balance" chia đều các dòng nên tiêu đề dài hơn 1 dòng một chút bị bẻ ở khoảng nửa thẻ */
+  h3,
+  h4 {
+    text-wrap: pretty;
+  }
+
+  /* Đoạn văn: tránh dòng cuối chỉ còn 1 từ */
+  p,
+  li,
+  dd,
+  blockquote,
+  figcaption {
+    text-wrap: pretty;
+  }
+
+  /* Cỡ mặc định theo vai trò (ghi đè được bằng class text-*) */
+  h1 {
+    font-size: var(--text-title);
+    line-height: var(--text-title--line-height);
+  }
+  h2 {
+    font-size: var(--text-heading);
+    line-height: var(--text-heading--line-height);
+  }
+  h3 {
+    font-size: var(--text-subtitle);
+    line-height: var(--text-subtitle--line-height);
+  }
+
+  p {
+    margin: 0;
+  }
+
+  button {
+    font-family: inherit;
+    cursor: pointer;
+  }
+
+  button:disabled,
+  input:disabled,
+  select:disabled {
+    cursor: not-allowed;
+  }
+
+  /* Focus nhìn thấy được khi dùng bàn phím */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+/* Hiệu ứng bóng đổ nhẹ khi rê chuột qua một khối (thẻ trên trang chủ, danh sách...) */
+/*
+ * U-39: khung chờ (Skeleton, src/components/ui/skeleton): khối màu nhạt giữ đúng chỗ nội dung sắp hiện, vệt sáng chạy
+ * ngang lặp lại (sáng -> mờ). Màu theo token nên giao diện tối tự đổi; người dùng bật "giảm chuyển động" thì đứng yên.
+ */
+@utility skeleton {
+  background-color: var(--color-skeleton);
+  background-image: linear-gradient(
+    100deg,
+    transparent 35%,
+    var(--color-skeleton-shine) 50%,
+    transparent 65%
+  );
+  background-size: 200% 100%;
+  background-repeat: no-repeat;
+  animation: var(--animate-shimmer);
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@utility card-hover {
+  /* U-35: dài hơn, đường cong êm (trước 200 ms ease) */
+  transition:
+    box-shadow 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 320ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  &:hover {
+    box-shadow: 0 12px 28px -8px rgba(29, 78, 216, 0.16);
+    border-color: rgb(29 78 216 / 0.22);
+    transform: translateY(-2px);
+  }
+}
+
+@layer components {
+  /* Panel bên trái màn đăng nhập/đăng ký (đúng giá trị Figma, node "aside · UC") */
+  .bg-auth-panel {
+    background-image: linear-gradient(
+      141.43deg,
+      #ffe9d6 6.1385%,
+      #dce8ff 35.43%,
+      #afd3f0 75.337%,
+      #cbf7ed 109.15%
+    );
+  }
+
+  /* Ảnh bìa mặc định (khi bài đăng chưa có ảnh) */
+  .bg-cover-placeholder {
+    background-image:
+      radial-gradient(circle at 85% 20%, rgba(255, 233, 214, 0.9), transparent 45%),
+      radial-gradient(circle at 10% 90%, rgba(203, 247, 237, 0.8), transparent 45%),
+      linear-gradient(135deg, #1e3a8a 0%, #1d4ed8 55%, #3b82f6 100%);
+  }
+
+  /* Khung chứa nội dung trang (căn giữa, rộng tối đa 1200px) */
+  .page-container {
+    width: 100%;
+    max-width: calc(var(--container-page) + 2 * var(--page-gutter));
+    margin-inline: auto;
+    padding-inline: var(--page-gutter);
+    --page-gutter: 20px;
+  }
+  @media (min-width: 640px) {
+    .page-container {
+      --page-gutter: 40px;
+    }
+  }
+  @media (min-width: 1280px) {
+    .page-container {
+      --page-gutter: 64px;
+    }
+  }
+
+  /* Đoạn văn dài (trang Hướng dẫn, Chính sách, Điều khoản, mô tả chi tiết) */
+  .prose-uc p + p {
+    margin-top: 10px;
+  }
+  .prose-uc ul {
+    margin: 8px 0;
+    padding-left: 20px;
+    list-style: disc;
+  }
+  .prose-uc li + li {
+    margin-top: 4px;
+  }
+  .prose-uc strong {
+    color: var(--color-text-strong);
+    font-weight: 600;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Header dính trên cùng (U-09): trong suốt ở đầu trang, mờ nền dần khi cuộn */
+/* ------------------------------------------------------------------ */
+:root {
+  /* màu nền kính của header (r g b), độ đục do JS tính theo vị trí cuộn */
+  --header-glass: 244 247 255;
+  --header-line: 220 229 245;
+}
+
+/* ------------------------------------------------------------------ */
+/* Chế độ tối (U-18)                                                   */
+/* Không nằm trong @layer nên thắng các biến của @theme (nằm trong layer theme). */
+/* ------------------------------------------------------------------ */
+html[data-theme='dark'] {
+  --color-brand: #6b93ff;
+  --color-brand-hover: #86a7ff;
+  --color-brand-active: #4f7cf0;
+  --color-brand-soft: #24356c;
+  --color-brand-softer: #1a2750;
+
+  --color-accent: #ff8a33;
+  --color-accent-hover: #ff9f57;
+  --color-accent-soft: #3b2616;
+  --color-accent-text: #ffb27a;
+
+  --color-info-soft: #133149;
+  --color-info-softer: #10263a;
+
+  --color-ink: #eaf0ff;
+  --color-ink-2: #c3d3ff;
+  --color-text: #e3e9f6;
+  --color-text-strong: #ced7e8;
+  --color-text-2: #a9b5cb;
+  --color-text-3: #8c99b3;
+  --color-muted: #66728d;
+
+  /* U-23: thẻ (white) sáng hơn nền trang một bậc, viền rõ hơn, để nội dung nổi lên trên nền sao */
+  --color-line: #2c3b66;
+  --color-line-2: #253259;
+  --color-line-strong: #3b4c7c;
+  --color-surface: #1e2a4f;
+  --color-surface-2: #1b2648;
+  --color-white: #141e3c;
+  --color-page: #060a17;
+  --color-skeleton: #1f2b52;
+  --color-skeleton-shine: #2e3d6b;
+
+  --color-on-brand: #ffffff;
+  --color-on-accent: #0b1b4d;
+  --color-overlay: #01040d;
+
+  --color-danger: #f87171;
+  --color-danger-strong: #ef4444;
+  --color-danger-soft: #3a1720;
+  --color-warning: #fbbf24;
+  --color-warning-soft: #392b0e;
+  --color-success: #4ade80;
+  --color-success-soft: #0f3020;
+
+  /* viền sáng mảnh ở mép trên (inset) + bóng đậm: thẻ trông nổi lên thay vì lõm xuống */
+  --shadow-card:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 1px 2px rgba(0, 0, 0, 0.4),
+    0 12px 32px -10px rgba(0, 0, 0, 0.65);
+  --shadow-pop: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 8px 24px rgba(0, 0, 0, 0.5);
+  --shadow-modal: 0 24px 64px rgba(0, 0, 0, 0.6);
+
+  --header-glass: 8 13 30;
+  --header-line: 39 52 90;
+}
+
+html[data-theme='dark'] .bg-auth-panel {
+  background-image: linear-gradient(
+    141.43deg,
+    #2a1f2b 6.1385%,
+    #16224a 35.43%,
+    #102a45 75.337%,
+    #0f3336 109.15%
+  );
+}
+
+html[data-theme='dark'] .card-hover:hover {
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.55);
+  border-color: rgb(107 147 255 / 0.35);
+}
+
+/*
+ * U-35: khối hiện dần khi cuộn tới (kiểu trang Apple): mờ và thấp hơn 28 px rồi trồi lên. Chỉ ẩn khi có
+ * html[data-motion] (THEME_INIT_SCRIPT đặt khi người dùng không bật "giảm chuyển động"), nên khi chưa chạy JavaScript
+ * hoặc đã giảm chuyển động thì nội dung vẫn hiện đủ. Component Reveal thêm data-shown khi khối vào màn hình.
+ */
+html[data-motion] [data-reveal] {
+  transition:
+    opacity 900ms cubic-bezier(0.22, 1, 0.36, 1),
+    translate 900ms cubic-bezier(0.22, 1, 0.36, 1);
+  transition-delay: var(--reveal-delay, 0ms);
+}
+html[data-motion] [data-reveal]:not([data-shown]) {
+  opacity: 0;
+  translate: 0 28px;
+}
+
+/* U-35: ảnh hiện dần khi tải xong (FadeImage) */
+html[data-motion] img[data-fade]:not([data-loaded]) {
+  opacity: 0;
+}
+
+/*
+ * U-35: đổi sáng / tối bằng View Transition (src/lib/theme.ts): cả trang hòa dần sang màu mới, kể cả gradient, bóng,
+ * ảnh (những thứ transition màu không đổi mượt được).
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 480ms;
+  animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/*
+ * Đổi chế độ: chuyển màu nền / chữ mượt (tắt khi người dùng chọn giảm chuyển động).
+ * U-23: phần tử có class theme-anim (nền trang, nút gạt sáng / tối) giữ hiệu ứng riêng (mặt trời lặn, trăng mọc,
+ * nút gạt trượt); trước đây rule này ghi đè transition của chúng nên đổi chế độ bị giật.
+ */
+html.theme-switching,
+html.theme-switching *:not(.theme-anim, .theme-anim *),
+html.theme-switching *:not(.theme-anim, .theme-anim *)::before,
+html.theme-switching *:not(.theme-anim, .theme-anim *)::after {
+  transition:
+    background-color 300ms ease,
+    border-color 300ms ease,
+    color 300ms ease,
+    fill 300ms ease !important;
+}
