@@ -265,7 +265,8 @@ export default function ProblemForm() {
 
         <FormSection
           title="Thông tin chung"
-          note="Thông tin chung được sinh tự động từ các tệp đính kèm, cần kiểm tra lại."
+          // UCAI: chỉ Mô tả tóm tắt được viết tự động (từ mô tả hoặc tệp PDF), các ô khác người dùng tự nhập
+          note="Mô tả tóm tắt do UCAI viết từ phần mô tả hoặc tệp PDF đính kèm, cần kiểm tra lại."
         >
           <FormField label="Tiêu đề bài toán" htmlFor="title" required error={err('title')}>
             <TextInput
@@ -295,6 +296,7 @@ export default function ProblemForm() {
             source={v.description}
             kind="problem"
             trigger={ucaiTrigger}
+            attachments={v.attachments}
             error={err('summary')}
           />
         </FormSection>

@@ -36,6 +36,7 @@ Bảng biến môi trường và nơi ghi giá trị thật: `CLAUDE.md` mục 4
 | `npm run typecheck` | `npm install` | Kiểu TypeScript |
 | `npm run build` | | Build Next.js |
 | `npm run test:db` (`supabase/tests/local/run.sh`) | PostgreSQL 15+ có contrib `unaccent`; biến `PGURL` | Migration, trigger, RLS, RPC, hook trong phiên mới của `supabase_auth_admin` (`20_tests.sql`): **427 kiểm tra** |
+| `npm run test:ucai` (`tests/ucai/ucai.test.ts`) | `npm install` (không cần mạng, khóa AI hay Supabase) | UCAI (`docs/NGHIEP-VU.md` mục 18.4): tóm tắt trích câu, route `/api/ai/summarize` với mô hình giả nói chuẩn OpenAI, rút chữ PDF, hết hạn mức Gemini: **21 kiểm tra** |
 | `npm run test:backend` (`tests/backend/run.sh`) | thêm PostgREST 12 (`POSTGREST_BIN`, hoặc `POSTGREST_DOCKER=1` để chạy image `postgrest/postgrest:v12.2.12`) | **22 kịch bản** end-to-end theo FLOW qua PostgREST với RLS thật, đúng đường frontend gọi: Zod + `lib/services` (ghi), `server/bridge/reads` (đọc) |
 
 - `SEED=none|demo|small|large` nạp bộ mock trước khi test; `REUSE_DB=1` dùng lại database của lần chạy trước (bỏ bước nạp).

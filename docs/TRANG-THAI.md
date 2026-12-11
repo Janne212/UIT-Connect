@@ -301,6 +301,16 @@ Người giao việc chốt hướng cho 12 mục của mục 21; các mục dư
 | D-09 | Chọn hướng phù hợp | Xóa bảng `ItemMember` (kèm policy) và hàm `app.tg_itemmember_check`; bỏ phần nhúng `ItemMember` còn sót trong query | migration `20261210000005`, `queries/posts.ts`, `src/types/database.ts` |
 | D-20 | Bộ mock `small` / `large` không nạp được sau PR #15: `seed_bulk.verify()` báo "có hoạt động xảy ra trước khi tài khoản được tạo" (tìm thấy khi chạy `test:backend` với `SEED=large` sau khi gộp `develop`) | Tài khoản của bộ demo tạo ngày `2026-05-01` nhưng các bài mẫu thêm ở U-40 đăng từ 2024. `scripts/generate-seed.ts`: `ACCOUNT_CREATED` = `2024-09-01` (trước mọi hoạt động của dữ liệu mẫu), sinh lại `01_demo.sql` | `scripts/generate-seed.ts`, `supabase/seed/01_demo.sql` |
 
+**UCAI tóm tắt miễn phí, tóm tắt từ tệp PDF (yêu cầu 10/12/2026, nhánh `feature/ucai-tom-tat-tep`)**
+
+| Yêu cầu | Trước khi sửa | Đã làm | Vị trí chính |
+|---|---|---|---|
+| Tóm tắt nội dung tệp | UCAI chỉ tóm tắt ô mô tả, nhưng form ghi "Thông tin chung được sinh tự động từ các tệp đính kèm" | Ô Mô tả tóm tắt có nút **Từ tệp PDF**; thêm tệp PDF khi ô còn trống thì tự tóm tắt. Trình duyệt rút chữ bằng `unpdf` (tải khi dùng tới; 30 trang / tệp, 60.000 ký tự), API giữ hợp đồng `{ text, kind }`. Ghi chú của form và hướng dẫn đăng bài sửa cho đúng (chỉ Mô tả tóm tắt được viết tự động) | `ucai-summary-field.tsx`, `src/lib/ucai/pdf-text.ts`, `problem-form.tsx`, `product-form.tsx`, `constants/legal.ts` |
+| Hoàn toàn miễn phí | Không có khóa → "chế độ giả lập" lấy câu đầu; có khóa → Gemini; mô hình lỗi / `429` → người dùng chỉ thấy lỗi; mô hình tự chạy (Ollama) không dùng được vì bắt buộc khóa | Ba tầng (`docs/NGHIEP-VU.md` mục 18.3): mô hình mở tự chạy không cần khóa (`AI_BASE_URL` + `AI_MODEL`), gói miễn phí đám mây, **tóm tắt trích câu** (TF-IDF theo âm tiết) làm mặc định và dự phòng (`X-UCAI-Mode: local` / `fallback`, giao diện ghi "Tóm tắt nhanh"). Thêm `AI_TIMEOUT_MS`; văn bản dài rút gọn bằng trích câu thay vì cắt 6.000 ký tự đầu; bỏ phần `<think>`; dừng ở 320 ký tự | `src/app/api/ai/summarize/route.ts`, `src/lib/ucai/extractive.ts`, `.env.example` |
+| Phân tích khả thi hai cách | | Mục 18.5: cách 1 (gói miễn phí đám mây; mô hình mở tự chạy), cách 2 (tự fine-tune mô hình nhỏ), bảng so sánh, kết luận; quy trình fine-tune mục 18.6 | `docs/NGHIEP-VU.md` |
+
+Kiểm thử: `npm run test:ucai` mới (21/21: trích câu, route với mô hình giả nói chuẩn OpenAI, hết hạn mức Gemini, rút chữ PDF); `typecheck`, `build`; rút chữ PDF tiếng Việt thử trong Node và trong Edge không giao diện. Chưa chạy với mô hình thật (máy chưa cài Ollama, chưa có khóa) và chưa bấm thử trên form (D-21).
+
 ## 21. Chưa sửa và tồn đọng
 
 **Tạm hoãn / còn làm dở (từ FLAW)**
@@ -338,6 +348,7 @@ Người giao việc chốt hướng cho 12 mục của mục 21; các mục dư
 | D-16 | Email kết nối (C-06) chờ gửi (máy chủ chưa đặt `SMTP_HOST` / `SUPABASE_SECRET_KEY`) hoặc gửi lỗi chỉ được gửi lại khi người gửi bấm **Gửi lại**; chưa có job tự gửi lại. Chế độ dữ liệu mẫu không gửi email thật (ghi nhận là Đã gửi) | Job định kỳ có `CRON_SECRET` gọi bộ gửi cho email `pending` / `failed` (tối đa 5 lần thử) |
 | D-17 | Yêu cầu 10/12/2026 chỉ quy định email cho SV gửi yêu cầu, DN mời và SV phản hồi lời mời. DN chấp nhận / từ chối yêu cầu của SV vẫn chưa kèm email (database đã cho phép: email `accept` / `reject` của người vừa phản hồi). Proposal bắt buộc (UC1) và thông tin nhóm bắt buộc (UC3) chỉ kiểm ở giao diện + `src/api` (tệp tải lên sau khi tạo yêu cầu nên database không bắt buộc được) | Nhóm quyết định có thêm email cho phía DN không |
 | D-19 | 6 file đọc cũ của giai đoạn 1 trong `src/lib/queries/` không còn nơi nào dùng ngoài nhau: `tracking.ts`, `dashboard.ts`, `notifications.ts`, `posts.ts`, `connections.ts`, `teams.ts` (lớp nối đọc qua `frontend.ts`, `catalog.ts`, `companies.ts`). Tìm thấy khi làm D-09 (`posts.ts` còn nhúng `ItemMember`) | Xóa như D-01 sau khi nhóm đồng ý; trước đó sửa schema thì vẫn phải giữ chúng biên dịch được |
+| D-21 | UCAI (mục 18): chưa đọc được ảnh JPG / PNG, PDF bản scan và tệp đã lưu của bài đang sửa (chỉ còn `id`); chưa chạy với mô hình thật và chưa bấm thử nút **Từ tệp PDF** trên form (nhánh `feature/ucai-tom-tat-tep` chỉ thử bằng `test:ucai`, Node, Edge không giao diện) | Cài Ollama + `qwen2.5:7b` rồi thử TC-AI-07, 11, 12 trên form; ảnh / scan: OCR (tesseract.js) hoặc mô hình đọc được ảnh; tệp đã lưu: route tải tệp qua `attachment_link` bằng phiên người dùng |
 
 ## 22. Lý do các quyết định
 

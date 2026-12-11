@@ -1,46 +1,51 @@
 /**
- * UCAI - tóm tắt mô tả bài toán / sản phẩm.
+ * UCAI - tóm tắt mô tả bài toán / sản phẩm, hoặc chữ rút từ tệp PDF đính kèm (trình duyệt rút chữ, xem
+ * src/lib/ucai/pdf-text.ts). Xem docs/NGHIEP-VU.md mục 18.
  *
  * POST /api/ai/summarize   body: { text: string, kind: 'problem' | 'product' }
  * Trả về chữ thuần, gửi dần từng phần (streaming) để giao diện hiện chữ chạy ra như Copilot.
+ * Header X-UCAI-Mode: ai (mô hình viết) | local (chưa cấu hình mô hình) | fallback (mô hình lỗi, quá tải, quá giờ).
  *
- * Cấu hình trong .env.local (xem .env.example). Dùng chuẩn "OpenAI-compatible chat completions",
- * nên đổi nhà cung cấp (Gemini, OpenAI, OpenRouter, Ollama...) chỉ cần đổi 3 biến:
- *   AI_BASE_URL, AI_API_KEY, AI_MODEL
- * Chưa cấu hình AI_API_KEY -> chạy chế độ giả lập (lấy câu đầu của mô tả).
+ * Miễn phí hoàn toàn: mô hình gọi theo chuẩn "OpenAI-compatible chat completions" (biến AI_BASE_URL, AI_API_KEY,
+ * AI_MODEL, AI_TIMEOUT_MS), nên dùng được
+ *   - mô hình mã nguồn mở tự chạy (Ollama, llama.cpp, LM Studio): chỉ cần AI_BASE_URL + AI_MODEL, không cần khóa;
+ *     mô hình tự fine-tune (docs/NGHIEP-VU.md mục 18.6) cũng chạy theo cách này;
+ *   - gói miễn phí của dịch vụ đám mây (Gemini, Groq, OpenRouter...): cần AI_API_KEY.
+ * Chưa cấu hình, hoặc mô hình lỗi -> tóm tắt trích câu ngay trên server (src/lib/ucai/extractive.ts), không tốn phí.
  *
- * T-06: có cấu hình Supabase thì bắt buộc đăng nhập (sinh viên / doanh nghiệp), tối đa 20 lần / 10 phút mỗi người,
- * gọi nhà cung cấp AI tối đa 20 giây. Khoá API chỉ nằm ở server (AI_API_KEY, không có tiền tố NEXT_PUBLIC_).
+ * T-06: có cấu hình Supabase thì bắt buộc đăng nhập (sinh viên / doanh nghiệp), tối đa 20 lần / 10 phút mỗi người.
+ * Khóa API chỉ nằm ở server (AI_API_KEY, không có tiền tố NEXT_PUBLIC_).
  */
 import { getCurrentProfile } from '@/lib/auth/session'
 import { isSupabaseConfigured } from '@/lib/supabase/proxy'
+import { condense, summarizeExtractive } from '@/lib/ucai/extractive'
+import { GEMINI_BASE_URL, providerOptions } from '@/lib/ucai/provider'
 
 export const runtime = 'nodejs'
 
+/** Tối đa nhận vào (chữ rút từ tệp PDF có thể dài) */
+const MAX_SOURCE = 60_000
+/** Tối đa gửi mô hình; dài hơn thì giữ các câu tiêu biểu nhất (condense) thay vì cắt phần đầu */
 const MAX_INPUT = 6000
+const SUMMARY_MAX = 160
+/** Chặn mô hình nhỏ viết lan man: quá số ký tự này thì dừng */
+const OUTPUT_HARD_MAX = 320
 
 const SYSTEM_PROMPT = {
   problem:
-    'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả bài toán của doanh nghiệp thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu rõ cần giải quyết điều gì. Không mở đầu bằng "Bài toán này", không dùng dấu ngoặc kép, không xuống dòng.',
+    'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả bài toán của doanh nghiệp (có thể là chữ rút từ tệp đính kèm) thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu rõ cần giải quyết điều gì. Không mở đầu bằng "Bài toán này", không dùng dấu ngoặc kép, không xuống dòng.',
   product:
-    'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả sản phẩm của nhóm sinh viên thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu sản phẩm làm gì và điểm nổi bật. Không mở đầu bằng "Sản phẩm này", không dùng dấu ngoặc kép, không xuống dòng.',
-}
-
-/** Tóm tắt giả lập: câu đầu của mô tả, tối đa ~160 ký tự */
-function localSummary(text: string) {
-  const clean = text.replace(/\s+/g, ' ').trim()
-  const first = clean.split(/(?<=[.!?])\s/)[0] ?? clean
-  return first.length > 160 ? first.slice(0, 157).trimEnd() + '…' : first
+    'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả sản phẩm của nhóm sinh viên (có thể là chữ rút từ tệp đính kèm) thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu sản phẩm làm gì và điểm nổi bật. Không mở đầu bằng "Sản phẩm này", không dùng dấu ngoặc kép, không xuống dòng.',
 }
 
 const encoder = new TextEncoder()
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
-/** Gửi dần một chuỗi có sẵn (chế độ giả lập) */
+/** Gửi dần một chuỗi có sẵn (bản tóm tắt trích câu) */
 function streamText(text: string, delayFirst = 700) {
   return new ReadableStream<Uint8Array>({
     async start(controller) {
-      await sleep(delayFirst) // giả "đang nghĩ"
+      await sleep(delayFirst) // để lớp "UCAI đang tóm tắt" kịp hiện
       for (const word of text.split(/(\s+)/)) {
         controller.enqueue(encoder.encode(word))
         await sleep(28)
@@ -50,37 +55,112 @@ function streamText(text: string, delayFirst = 700) {
   })
 }
 
-/** Đọc luồng SSE của API kiểu OpenAI, chỉ lấy phần chữ */
-function relayOpenAIStream(upstream: ReadableStream<Uint8Array>) {
-  const decoder = new TextDecoder()
-  let buffer = ''
-  return new ReadableStream<Uint8Array>({
-    async start(controller) {
-      const reader = upstream.getReader()
-      try {
-        while (true) {
-          const { value, done } = await reader.read()
-          if (done) break
-          buffer += decoder.decode(value, { stream: true })
-          const lines = buffer.split('\n')
-          buffer = lines.pop() ?? ''
-          for (const line of lines) {
-            const data = line.replace(/^data:\s*/, '').trim()
-            if (!data || data === '[DONE]' || !line.startsWith('data:')) continue
-            try {
-              const delta = JSON.parse(data)?.choices?.[0]?.delta?.content
-              if (typeof delta === 'string' && delta)
-                controller.enqueue(encoder.encode(delta.replace(/\n+/g, ' ')))
-            } catch {
-              /* bỏ qua dòng không phải JSON */
-            }
-          }
+/** Bỏ phần "suy nghĩ" <think>…</think> mà một số mô hình mở (Qwen3, DeepSeek-R1) in kèm câu trả lời */
+function thinkFilter() {
+  let inside = false
+  let carry = '' // đuôi có thể là đầu của thẻ bị cắt giữa hai đoạn
+  return (delta: string) => {
+    let s = carry + delta
+    let out = ''
+    carry = ''
+    while (s) {
+      const tag = inside ? '</think>' : '<think>'
+      const at = s.indexOf(tag)
+      if (at >= 0) {
+        if (!inside) out += s.slice(0, at)
+        s = s.slice(at + tag.length)
+        inside = !inside
+        continue
+      }
+      let keep = 0
+      for (let k = Math.min(tag.length - 1, s.length); k > 0; k--)
+        if (tag.startsWith(s.slice(-k))) {
+          keep = k
+          break
         }
-      } finally {
+      if (!inside) out += s.slice(0, s.length - keep)
+      carry = s.slice(s.length - keep)
+      s = ''
+    }
+    return out
+  }
+}
+
+/** Đọc luồng SSE của API kiểu OpenAI, chỉ lấy phần chữ của câu trả lời */
+async function* textDeltas(body: ReadableStream<Uint8Array>): AsyncGenerator<string> {
+  const reader = body.getReader()
+  const decoder = new TextDecoder()
+  const visible = thinkFilter()
+  let buffer = ''
+  try {
+    while (true) {
+      const { value, done } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = lines.pop() ?? ''
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const data = line.slice(5).trim()
+        if (!data || data === '[DONE]') continue
+        let delta: unknown
+        try {
+          delta = JSON.parse(data)?.choices?.[0]?.delta?.content
+        } catch {
+          continue // bỏ qua dòng không phải JSON
+        }
+        if (typeof delta !== 'string') continue
+        const text = visible(delta).replace(/\s*\n+\s*/g, ' ')
+        if (text) yield text
+      }
+    }
+  } finally {
+    reader.cancel().catch(() => {}) // người dùng hủy / đã đủ chữ: dừng luôn mô hình
+  }
+}
+
+/** Gửi tiếp câu trả lời của mô hình, bắt đầu từ đoạn chữ đầu tiên đã đọc */
+function relay(first: string, rest: AsyncGenerator<string>) {
+  let sent = first.length
+  return new ReadableStream<Uint8Array>({
+    start(controller) {
+      controller.enqueue(encoder.encode(first))
+    },
+    async pull(controller) {
+      try {
+        const next = await rest.next()
+        if (next.done || sent >= OUTPUT_HARD_MAX) {
+          await rest.return(undefined)
+          controller.close()
+          return
+        }
+        sent += next.value.length
+        controller.enqueue(encoder.encode(next.value))
+      } catch (e) {
+        console.error('[UCAI] Luồng trả lời của mô hình bị ngắt:', e)
         controller.close()
       }
     },
+    async cancel() {
+      await rest.return(undefined)
+    },
   })
+}
+
+/**
+ * Cấu hình mô hình. Chưa có AI_BASE_URL lẫn AI_API_KEY -> null (tóm tắt trích câu).
+ * AI_BASE_URL không kèm khóa = mô hình tự chạy (Ollama: http://127.0.0.1:11434/v1/).
+ */
+function aiConfig() {
+  const baseUrl = process.env.AI_BASE_URL?.trim() ?? ''
+  const apiKey = process.env.AI_API_KEY?.trim() ?? ''
+  if (!baseUrl && !apiKey) return null
+  return {
+    baseUrl: (baseUrl || GEMINI_BASE_URL).replace(/\/?$/, '/'),
+    apiKey,
+    model: process.env.AI_MODEL?.trim() ?? '',
+    timeoutMs: Number(process.env.AI_TIMEOUT_MS) || 20_000,
+  }
 }
 
 // T-06: giới hạn số lần gọi theo người dùng (bộ nhớ của tiến trình server; đủ cho một máy chủ, nhiều máy chủ cần Redis)
@@ -96,7 +176,8 @@ function overLimit(userId: string) {
   }
   recent.push(now)
   calls.set(userId, recent)
-  if (calls.size > 5000) for (const [k, v] of calls) if (!v.some((t) => now - t < RATE_WINDOW_MS)) calls.delete(k)
+  if (calls.size > 5000)
+    for (const [k, v] of calls) if (!v.some((t) => now - t < RATE_WINDOW_MS)) calls.delete(k)
   return false
 }
 
@@ -104,7 +185,8 @@ function overLimit(userId: string) {
 async function checkCaller(): Promise<Response | null> {
   if (!isSupabaseConfigured()) return null
   const profile = await getCurrentProfile()
-  if (!profile || !profile.is_active) return Response.json({ error: 'Hãy đăng nhập để dùng UCAI.' }, { status: 401 })
+  if (!profile || !profile.is_active)
+    return Response.json({ error: 'Hãy đăng nhập để dùng UCAI.' }, { status: 401 })
   if (profile.role !== 'student' && profile.role !== 'company')
     return Response.json({ error: 'UCAI chỉ dành cho người đăng bài.' }, { status: 403 })
   if (overLimit(profile.id))
@@ -121,60 +203,63 @@ export async function POST(request: Request) {
   } catch {
     return Response.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, { status: 400 })
   }
-  const text = typeof body.text === 'string' ? body.text.slice(0, MAX_INPUT).trim() : ''
+  const text = typeof body.text === 'string' ? body.text.slice(0, MAX_SOURCE).normalize('NFC').trim() : ''
   const kind = body.kind === 'product' ? 'product' : 'problem'
   if (text.length < 20) {
     return Response.json({ error: 'Mô tả quá ngắn để tóm tắt (cần ít nhất 20 ký tự).' }, { status: 400 })
   }
 
   const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
-  const apiKey = process.env.AI_API_KEY
-  if (!apiKey) {
-    return new Response(streamText(localSummary(text)), { headers: { ...headers, 'X-UCAI-Mode': 'mock' } })
-  }
+  const extractive = (mode: 'local' | 'fallback') =>
+    new Response(streamText(summarizeExtractive(text, SUMMARY_MAX) || text.slice(0, SUMMARY_MAX)), {
+      headers: { ...headers, 'X-UCAI-Mode': mode },
+    })
 
-  const baseUrl = (
-    process.env.AI_BASE_URL ?? 'https://generativelanguage.googleapis.com/v1beta/openai/'
-  ).replace(/\/?$/, '/')
-  const model = process.env.AI_MODEL ?? ''
-  if (!model) {
+  const ai = aiConfig()
+  if (!ai) return extractive('local')
+  if (!ai.model) {
     return Response.json({ error: 'Chưa cấu hình AI_MODEL trong .env.local.' }, { status: 500 })
   }
   try {
-    const upstream = await fetch(`${baseUrl}chat/completions`, {
+    const upstream = await fetch(`${ai.baseUrl}chat/completions`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${apiKey}` },
-      signal: AbortSignal.timeout(20_000),
+      headers: {
+        'Content-Type': 'application/json',
+        ...(ai.apiKey ? { Authorization: `Bearer ${ai.apiKey}` } : {}),
+      },
+      signal: AbortSignal.timeout(ai.timeoutMs),
       body: JSON.stringify({
-        model,
+        model: ai.model,
         stream: true,
         temperature: 0.3,
-        max_tokens: 200,
+        ...providerOptions(ai.baseUrl), // Gemini: giảm phần "suy nghĩ", nới max_tokens
         messages: [
           { role: 'system', content: SYSTEM_PROMPT[kind] },
-          { role: 'user', content: text },
+          { role: 'user', content: condense(text, MAX_INPUT) },
         ],
       }),
     })
     if (!upstream.ok || !upstream.body) {
       const detail = await upstream.text().catch(() => '')
-      console.error('[UCAI] Lỗi từ nhà cung cấp AI:', upstream.status, detail.slice(0, 300))
-      return Response.json(
-        {
-          error:
-            upstream.status === 429
-              ? 'UCAI đang quá tải, thử lại sau ít phút.'
-              : 'UCAI tạm thời không phản hồi.',
-        },
-        { status: upstream.status === 429 ? 429 : 502 },
-      )
+      console.error('[UCAI] Lỗi từ mô hình, dùng tóm tắt trích câu:', upstream.status, detail.slice(0, 300))
+      return extractive('fallback')
     }
-    return new Response(relayOpenAIStream(upstream.body), { headers: { ...headers, 'X-UCAI-Mode': 'ai' } })
+    // Đợi đoạn chữ đầu tiên rồi mới trả lời, để mô hình im lặng / chỉ "suy nghĩ" vẫn chuyển được sang trích câu
+    const deltas = textDeltas(upstream.body)
+    let first = await deltas.next()
+    while (!first.done && !first.value.trim()) first = await deltas.next()
+    if (first.done) {
+      console.error('[UCAI] Mô hình không trả chữ nào, dùng tóm tắt trích câu.')
+      return extractive('fallback')
+    }
+    return new Response(relay(first.value.trimStart(), deltas), {
+      headers: { ...headers, 'X-UCAI-Mode': 'ai' },
+    })
   } catch (e) {
-    console.error('[UCAI] Không kết nối được nhà cung cấp AI:', e)
-    return Response.json(
-      { error: 'Không kết nối được UCAI. Kiểm tra mạng hoặc AI_BASE_URL.' },
-      { status: 502 },
+    console.error(
+      '[UCAI] Không gọi được mô hình (mạng, AI_BASE_URL hoặc quá AI_TIMEOUT_MS), dùng tóm tắt trích câu:',
+      e,
     )
+    return extractive('fallback')
   }
 }
