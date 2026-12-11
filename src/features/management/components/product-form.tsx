@@ -158,7 +158,8 @@ export default function ProductForm() {
       setV(loaded)
       setOriginal(loaded)
     } else {
-      const restored = draft.restore()
+      // U-80: tệp chọn từ máy của bản nháp mở lại sau (IndexedDB)
+      const restored = draft.restore((files) => setV((x) => ({ ...x, attachments: [...x.attachments, ...files] })))
       if (restored) setV(restored)
       setOriginal(empty)
     }
@@ -268,9 +269,11 @@ export default function ProductForm() {
                 value={k}
                 checked={v.kind === k}
                 onChange={(x) => set('kind', x as ProductKind)}
+                // U-82: bỏ chấm tròn, giữ hiệu ứng thẻ (viền / nền khi chọn, rê chuột); nội dung căn giữa
+                indicator={false}
                 // U-30: tên tiếng Anh luôn xuống dòng riêng và các ô cao bằng nhau, để 3 ô trông đều nhau
                 // (trước: chỉ "Sản phẩm hoàn thiện (Product)" bị xuống dòng nên ô này dài hơn hai ô kia)
-                className="h-full"
+                className="h-full py-3.5"
                 title={
                   <>
                     {PRODUCT_KIND_INFO[k].title}

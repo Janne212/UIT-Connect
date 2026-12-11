@@ -166,7 +166,8 @@ export default function ProblemForm() {
       setV(loaded)
       setOriginal(loaded)
     } else {
-      const restored = draft.restore()
+      // U-80: tệp chọn từ máy của bản nháp mở lại sau (IndexedDB)
+      const restored = draft.restore((files) => setV((x) => ({ ...x, attachments: [...x.attachments, ...files] })))
       if (restored) setV(restored)
       setOriginal(EMPTY)
     }
