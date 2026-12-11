@@ -1977,6 +1977,7 @@ export type Database = {
       delete_pending_post: { Args: { p_post: string }; Returns: string[] }
       discard_connection_request: { Args: { p_id: string }; Returns: undefined }
       get_team_join_code: { Args: { p_team: string }; Returns: string }
+      home_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       increment_post_view: { Args: { p_post: string }; Returns: undefined }
       join_team_by_code: { Args: { p_code: string }; Returns: string }
       list_spam_reports: {
@@ -1998,6 +1999,7 @@ export type Database = {
           window_start: string
         }[]
       }
+      platform_scale: { Args: Record<PropertyKey, never>; Returns: string }
       resolve_spam_report: {
         Args: { p_id: string; p_note?: string; p_status: Database['public']['Enums']['SpamReportStatus'] }
         Returns: undefined
