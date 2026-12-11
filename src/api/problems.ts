@@ -1,5 +1,5 @@
 import type { Problem, Session } from '@/types'
-import { daysLeft, matches } from '@/lib/format'
+import { daysLeft, hasAnyTag, matches } from '@/lib/format'
 import { delay, newId, read, todayISO, write } from './mock/db'
 import { pushNotification } from './notifications'
 import { BACKEND } from './backend/config'
@@ -77,10 +77,11 @@ export async function listProblems(filters: ProblemFilters = {}): Promise<Proble
     const company = db.companies.find((c) => c.id === p.companyId)
     return matches(query, p.title, p.summary, company?.name, ...p.tags)
   })
-  if (field) items = items.filter((p) => p.field === field)
-  if (fields.length) items = items.filter((p) => fields.includes(p.field))
-  if (skill) items = items.filter((p) => p.skills.includes(skill) || p.tags.includes(skill))
-  if (skills.length) items = items.filter((p) => skills.some((s) => p.skills.includes(s) || p.tags.includes(s)))
+  // U-84: so nhãn theo slug như chế độ Supabase (không phân biệt hoa thường, dấu, khoảng trắng)
+  if (field) items = items.filter((p) => hasAnyTag([p.field], [field]))
+  if (fields.length) items = items.filter((p) => hasAnyTag([p.field], fields))
+  if (skill) items = items.filter((p) => hasAnyTag([...p.skills, ...p.tags], [skill]))
+  if (skills.length) items = items.filter((p) => hasAnyTag([...p.skills, ...p.tags], skills))
   if (state) items = items.filter((p) => getProblemState(p) === state)
   items = [...items].sort((a, b) =>
     sort === 'views'

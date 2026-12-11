@@ -1,6 +1,7 @@
 import 'server-only'
 import type { DB } from '@/lib/db'
 import { normalizeKeyword, prefixTsQuery } from '@/lib/utils'
+import { tagSlug } from '@/lib/format'
 import { todayVN } from '@/lib/time'
 import type {
   AttachmentRow, CompanyRow, ConnectionRow, ItemRow, MemberRow, NotificationRow, PostBaseRow, ProblemRow, ProfileRow, TeamRow,
@@ -54,10 +55,13 @@ function normalizeItem(r: Raw): ItemRow {
 }
 
 // ---------------------------------------------------------------- Danh mục (bộ lọc theo TÊN nhãn)
+// U-84: so theo slug, không theo tên chính xác. Lúc đăng bài, app.ensure_tag gắn nhãn theo slug, nên nhãn do người
+// đầu tiên gõ ("kubernetes") giữ tên đó; trước đây chọn "Kubernetes" ở bộ lọc thì không ra bài nào.
 async function tagIdsByName(db: DB, names: string[], field: boolean): Promise<number[]> {
-  if (!names.length) return []
+  const slugs = [...new Set(names.map(tagSlug).filter(Boolean))]
+  if (!slugs.length) return []
   const kinds = field ? ['field' as const] : (['skill', 'programming_language', 'technology'] as const)
-  const { data, error } = await db.from('Tag').select('id').in('name', names).in('tag_kind', [...kinds])
+  const { data, error } = await db.from('Tag').select('id').in('slug', slugs).in('tag_kind', [...kinds])
   if (error) throw error
   return data.map((t) => t.id)
 }

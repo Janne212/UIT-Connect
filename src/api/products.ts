@@ -1,5 +1,5 @@
 import type { Product, ProductKind, Session } from '@/types'
-import { matches } from '@/lib/format'
+import { hasAnyTag, matches } from '@/lib/format'
 import { delay, evict, newId, prime, read, todayISO, write } from './mock/db'
 import { BACKEND } from './backend/config'
 import { act, call, refresh, remember } from './backend/client'
@@ -56,10 +56,11 @@ export async function listProducts(filters: ProductFilters = {}): Promise<Produc
     const authors = p.authorIds.map((id) => db.students.find((s) => s.id === id)?.name)
     return matches(query, p.title, p.summary, group, ...authors, ...p.tech)
   })
-  if (field) items = items.filter((p) => p.field === field)
-  if (fields.length) items = items.filter((p) => fields.includes(p.field))
-  if (skill) items = items.filter((p) => p.tech.includes(skill))
-  if (skills.length) items = items.filter((p) => skills.some((s) => p.tech.includes(s)))
+  // U-84: so nhãn theo slug như chế độ Supabase (không phân biệt hoa thường, dấu, khoảng trắng)
+  if (field) items = items.filter((p) => hasAnyTag([p.field], [field]))
+  if (fields.length) items = items.filter((p) => hasAnyTag([p.field], fields))
+  if (skill) items = items.filter((p) => hasAnyTag(p.tech, [skill]))
+  if (skills.length) items = items.filter((p) => hasAnyTag(p.tech, skills))
   if (kind) items = items.filter((p) => p.kind === kind)
   items = [...items].sort((a, b) =>
     sort === 'views'

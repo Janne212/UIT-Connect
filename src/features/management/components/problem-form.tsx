@@ -200,7 +200,12 @@ export default function ProblemForm() {
       title: !v.title.trim() ? 'Vui lòng nhập tiêu đề bài toán.' : undefined,
       description: !v.description.trim() ? 'Vui lòng mô tả yêu cầu bài toán.' : undefined,
       summary: !v.summary.trim() ? 'Vui lòng nhập mô tả tóm tắt.' : undefined,
-      fields: v.fields.length === 0 ? 'Vui lòng chọn lĩnh vực.' : undefined,
+      fields:
+        v.fields.length === 0
+          ? 'Vui lòng chọn lĩnh vực.'
+          : !FIELDS.includes(v.fields[0])
+            ? 'Hãy chọn lĩnh vực trong danh sách.' // U-84: bản nháp cũ có thể còn lĩnh vực gõ tự do
+            : undefined,
       skills: v.skills.length === 0 ? 'Vui lòng chọn ít nhất một kỹ năng' : undefined,
       deadline: !v.deadline
         ? 'Vui lòng chọn thời hạn.'
@@ -310,7 +315,9 @@ export default function ProblemForm() {
                 value={v.fields}
                 onChange={(x) => set('fields', x)}
                 suggestions={FIELDS}
-                placeholder="Thêm lĩnh vực…"
+                // U-84: chỉ chọn trong danh mục (khớp bộ lọc Lĩnh vực; database chặn lĩnh vực lạ)
+                strict
+                placeholder="Chọn lĩnh vực…"
                 invalid={!!err('fields')}
                 // U-45: bài toán chỉ có một lĩnh vực (trước cho chọn 3 nhưng chỉ lưu lĩnh vực đầu)
                 max={1}
