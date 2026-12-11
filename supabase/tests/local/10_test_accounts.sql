@@ -112,11 +112,11 @@ end $$;
 create or replace function test.req(p_kind text) returns jsonb
 language sql immutable as $$
   select case when p_kind = 'problem' then jsonb_build_object(
-           'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
+           'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo (AI)'), 'techs', jsonb_build_array('Python')),
            'benefits', jsonb_build_array(jsonb_build_object('title', 'Giấy chứng nhận')),
            'deliverables', jsonb_build_array(jsonb_build_object('title', 'Báo cáo kết quả')))
          else jsonb_build_object(
-           'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
+           'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo (AI)'), 'techs', jsonb_build_array('Python')),
            'highlights', jsonb_build_array(jsonb_build_object('title', 'Triển khai thử nghiệm'))) end $$;
 
 grant execute on all functions in schema test to anon, authenticated;

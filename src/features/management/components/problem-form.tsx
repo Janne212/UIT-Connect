@@ -26,6 +26,7 @@ import { COLLABORATION_OPTIONS, FIELDS, SKILLS } from '@/constants/options'
 import { useAction, useDbVersion, useHydrated } from '@/hooks/use-api'
 import { useRequiredSession } from '@/hooks/use-session'
 import { hasErrors, type Errors } from '@/lib/validate'
+import { canonicalTags } from '@/lib/format'
 import type { Attachment } from '@/types'
 import { FormSection, sameValues, useDraftAutosave } from './form-shared'
 import UcaiSummaryField from './ucai-summary-field'
@@ -153,8 +154,9 @@ export default function ProblemForm() {
         title: p.title,
         description: p.description.join('\n'),
         summary: p.summary,
-        fields: [p.field],
-        skills: p.skills,
+        // U-86: tên cũ ("Trí tuệ nhân tạo", "NLP") đổi sang tên trong danh mục mới
+        fields: canonicalTags([p.field], FIELDS),
+        skills: canonicalTags(p.skills, SKILLS),
         collaboration: p.collaboration,
         deadline: p.deadline,
         benefitsText: p.benefits
@@ -168,7 +170,13 @@ export default function ProblemForm() {
     } else {
       // U-80: tệp chọn từ máy của bản nháp mở lại sau (IndexedDB)
       const restored = draft.restore((files) => setV((x) => ({ ...x, attachments: [...x.attachments, ...files] })))
-      if (restored) setV(restored)
+      // U-86: bản nháp cũ có thể còn tên lĩnh vực / kỹ năng cũ
+      if (restored)
+        setV({
+          ...restored,
+          fields: canonicalTags(restored.fields, FIELDS),
+          skills: canonicalTags(restored.skills, SKILLS),
+        })
       setOriginal(EMPTY)
     }
     setLoadedFor(key)
@@ -329,7 +337,10 @@ export default function ProblemForm() {
                 value={v.skills}
                 onChange={(x) => set('skills', x)}
                 suggestions={SKILLS}
+                // U-86: như ô Công nghệ sử dụng của sản phẩm: tìm trong danh sách, gõ tên chưa có thì thêm mới
+                searchable
                 placeholder="Chọn ít nhất một kỹ năng…"
+                searchPlaceholder="Tìm hoặc thêm kỹ năng…"
                 invalid={!!err('skills')}
               />
             </FormField>

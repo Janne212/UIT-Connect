@@ -87,7 +87,7 @@ select test.err($$insert into public."Company" (owner_id, name, contact_email) v
 select test.err($$insert into public."Company" (owner_id, name, contact_email, representative_title) values (test.id('C'), 'Thiếu đại diện', 'x@c.vn', 'CTO')$$,
                 '23514', 'Có chức vụ đại diện thì phải có tên đại diện (ck_company_rep)');
 insert into public."CompanyTag" (company_id, tag_id)
-select id, test.tag('tri-tue-nhan-tao') from public."Company" where owner_id = test.id('C');
+select id, test.tag('tri-tue-nhan-tao-ai') from public."Company" where owner_id = test.id('C');
 select test.ok(true, 'Doanh nghiệp gắn được nhãn lĩnh vực (field)');
 select test.err($$insert into public."CompanyTag" (company_id, tag_id) select id, test.tag('python') from public."Company" where owner_id = test.id('C')$$,
                 '23514', 'Nhãn ngôn ngữ lập trình không gắn được cho doanh nghiệp');
@@ -206,7 +206,7 @@ select test.remember('PJ', public.create_portfolio_item(jsonb_build_object(
   'summary', 'Chatbot hỗ trợ sinh viên tra cứu học vụ', 'description', repeat('Mô tả chi tiết dự án EduBot. ', 3),
   'project_form', 'graduation_project', 'advisor_id', test.id('L'),
   'links', jsonb_build_array(jsonb_build_object('label', 'GitHub', 'url', 'https://github.com/uit/edubot')),
-  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python', 'LangChain')),
+  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo (AI)'), 'techs', jsonb_build_array('Python', 'LangChain')),
   'member_ids', jsonb_build_array(test.id('A'), test.id('B')),
   'highlights', jsonb_build_array(jsonb_build_object('metric_value', '92%', 'title', 'Độ chính xác')))));
 select test.ok((select review_status from public."Post" where id = test.id('PJ')) = 'pending', 'L-01: bài mới ở trạng thái chờ duyệt (pending)');
@@ -271,14 +271,14 @@ select test.login('X'); set role authenticated;
 select test.remember('PI', public.create_portfolio_item(jsonb_build_object(
   'post_type', 'product', 'title', 'Ứng dụng ghi chú cá nhân (test)',
   'summary', 'Ứng dụng ghi chú do một sinh viên tự làm', 'description', repeat('Mô tả sản phẩm cá nhân. ', 3),
-  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
+  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo (AI)'), 'techs', jsonb_build_array('Python')),
   'highlights', jsonb_build_array(jsonb_build_object('title', 'Đồng bộ nhiều thiết bị')))));
 select test.ok((select team_id is null from public."PortfolioItem" where id = test.id('PI')), 'U-03: sản phẩm cá nhân không thuộc nhóm nào');
 select test.ok((select review_status from public."Post" where id = test.id('PI')) = 'pending', 'U-03: sản phẩm cá nhân cũng chờ duyệt');
 select test.ok(app.owns_post(test.id('PI')), 'U-03: người đăng là chủ bài của sản phẩm cá nhân');
 select public.update_post(test.id('PI'), jsonb_build_object('title', 'Ứng dụng ghi chú cá nhân (test)',
   'summary', 'Ứng dụng ghi chú do một sinh viên tự làm', 'description', repeat('Mô tả đã sửa của sản phẩm cá nhân. ', 3),
-  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python'))));
+  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo (AI)'), 'techs', jsonb_build_array('Python'))));
 select test.ok((select description like 'Mô tả đã sửa của sản phẩm cá nhân.%' from public."Post" where id = test.id('PI')),
                'U-03: người đăng sửa được sản phẩm cá nhân');
 select test.err($$select public.create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),'title','X đăng cho nhóm cũ',
@@ -309,7 +309,7 @@ select test.remember('P1', public.create_business_problem(jsonb_build_object(
   'title', 'Hệ thống gợi ý sản phẩm', 'summary', 'Gợi ý sản phẩm cho sàn thương mại điện tử',
   'description', repeat('Mô tả bài toán gợi ý sản phẩm. ', 3), 'collaboration_type', 'research_funded',
   'deadline_on', (app.today_vn() + 30)::text, 'funding_amount_vnd', 50000000, 'estimated_duration_days', 60,
-  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo'), 'techs', jsonb_build_array('Python')),
+  'tag_names', jsonb_build_object('fields', jsonb_build_array('Trí tuệ nhân tạo (AI)'), 'techs', jsonb_build_array('Python')),
   'requirements', jsonb_build_array(jsonb_build_object('title', 'Python', 'description', 'Thành thạo')),
   'deliverables', jsonb_build_array(jsonb_build_object('title', 'Mô hình gợi ý')),
   'benefits', jsonb_build_array(jsonb_build_object('title', 'Hỗ trợ kinh phí')))));
@@ -416,7 +416,7 @@ select test.remember('PJ_PUBLISHED', (select md5(published_at::text)::uuid from 
 select test.login('A'); set role authenticated;
 select public.update_post(test.id('PJ'), jsonb_build_object('title', 'EduBot: trợ lý học tập v2', 'summary', 'Chatbot hỗ trợ sinh viên tra cứu học vụ',
   'description', repeat('Mô tả chi tiết dự án EduBot. ', 3), 'project_form', 'graduation_project', 'advisor_id', test.id('L'),
-  'tag_ids', jsonb_build_array(test.tag('tri-tue-nhan-tao'), test.tag('python'))));
+  'tag_ids', jsonb_build_array(test.tag('tri-tue-nhan-tao-ai'), test.tag('python'))));
 reset role;
 select test.ok((select title = 'EduBot: trợ lý học tập v2' and review_status = 'pending' from public."Post" where id = test.id('PJ')),
                'L-02: sửa bài đã duyệt -> quay về chờ duyệt');
@@ -518,7 +518,7 @@ reset role;
 -- ================================================================ 8. TÌM KIẾM
 select test.login('D'); set role authenticated;
 select test.ok((select count(*) from public."Post" p join public."PostTag" t on t.post_id = p.id
-                 where t.tag_id = test.tag('tri-tue-nhan-tao') and p.id in (test.id('PJ'), test.id('P1'), test.id('PD'))) = 2,
+                 where t.tag_id = test.tag('tri-tue-nhan-tao-ai') and p.id in (test.id('PJ'), test.id('P1'), test.id('PD'))) = 2,
                'Lọc theo nhãn lĩnh vực (1 project + 1 bài toán)');
 select test.ok((select count(*) from public."Post" where id in (test.id('P1'), test.id('P2'), test.id('P3'), test.id('P4'))
                    and search_tsv @@ to_tsquery('simple', app.f_unaccent('goi & y'))) = 1,
@@ -1543,12 +1543,12 @@ reset role;
 select test.login('C'); set role authenticated;
 select test.err_commit($$select public.create_business_problem(jsonb_build_object('title','Thiếu quyền lợi','summary','Tóm tắt đủ dài',
                          'description',repeat('x',40),'collaboration_type','other','deadline_on',(app.today_vn() + 5)::text,
-                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo'),'techs',jsonb_build_array('Python')),
+                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo (AI)'),'techs',jsonb_build_array('Python')),
                          'deliverables',jsonb_build_array(jsonb_build_object('title','Báo cáo'))))$$,
                        '23514', 'L-28: bài toán thiếu quyền lợi không gửi duyệt được');
 select test.err_commit($$select public.create_business_problem(jsonb_build_object('title','Thiếu kỹ năng','summary','Tóm tắt đủ dài',
                          'description',repeat('x',40),'collaboration_type','other','deadline_on',(app.today_vn() + 5)::text,
-                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo')),
+                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo (AI)')),
                          'benefits',jsonb_build_array(jsonb_build_object('title','Chứng nhận')),
                          'deliverables',jsonb_build_array(jsonb_build_object('title','Báo cáo'))))$$,
                        '23514', 'L-28: bài toán thiếu kỹ năng mong muốn không gửi duyệt được');
@@ -1563,13 +1563,30 @@ reset role;
 select test.login('A'); set role authenticated;
 select test.err_commit($$select public.create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),'title','Thiếu kết quả',
                          'summary','Tóm tắt đủ dài','description',repeat('x',40),
-                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo'),'techs',jsonb_build_array('Python'))))$$,
+                         'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo (AI)'),'techs',jsonb_build_array('Python'))))$$,
                        '23514', 'L-28: sản phẩm thiếu kết quả nổi bật không gửi duyệt được');
 select test.err_commit($$select public.create_portfolio_item(jsonb_build_object('post_type','product','team_id',test.id('TEAM_A'),'title','Thiếu lĩnh vực',
                          'summary','Tóm tắt đủ dài','description',repeat('x',40),
                          'tag_names',jsonb_build_object('techs',jsonb_build_array('Python')),
                          'highlights',jsonb_build_array(jsonb_build_object('title','Kết quả'))))$$,
                        '23514', 'L-28: sản phẩm thiếu lĩnh vực không gửi duyệt được');
+reset role;
+
+-- U-86: danh mục 12 lĩnh vực (20261211000003): lĩnh vực mới dùng được; lĩnh vực đã tắt và tên cũ bị chặn khi đăng bài
+select test.ok((select count(*) from public."Tag" where tag_kind = 'field' and is_active) = 12, 'U-86: đúng 12 lĩnh vực đang dùng');
+select test.ok((select name from public."Tag" where tag_kind = 'field' and slug = 'tri-tue-nhan-tao-ai') = 'Trí tuệ nhân tạo (AI)'
+               and not exists (select 1 from public."Tag" where tag_kind = 'field' and slug = 'tri-tue-nhan-tao'),
+               'U-86: "Trí tuệ nhân tạo" đổi tên tại chỗ thành "Trí tuệ nhân tạo (AI)"');
+select test.login('C'); set role authenticated;
+select test.ok(app.ensure_tag('Khoa học máy tính', array['field']::public."TagKind"[]) is not null, 'U-86: lĩnh vực mới có trong danh mục');
+select test.err($$select public.create_business_problem(test.req('problem') || jsonb_build_object('title','Lĩnh vực đã tắt',
+                  'summary','Tóm tắt đủ dài','description',repeat('x',40),'collaboration_type','other','deadline_on',(app.today_vn() + 5)::text,
+                  'tag_names',jsonb_build_object('fields',jsonb_build_array('Y tế số'),'techs',jsonb_build_array('Python'))))$$,
+                '23514', 'U-86: lĩnh vực đã tắt (Y tế số) bị chặn');
+select test.err($$select public.create_business_problem(test.req('problem') || jsonb_build_object('title','Tên lĩnh vực cũ',
+                  'summary','Tóm tắt đủ dài','description',repeat('x',40),'collaboration_type','other','deadline_on',(app.today_vn() + 5)::text,
+                  'tag_names',jsonb_build_object('fields',jsonb_build_array('Trí tuệ nhân tạo'),'techs',jsonb_build_array('Python'))))$$,
+                '23514', 'U-86: tên lĩnh vực cũ (Trí tuệ nhân tạo) bị chặn');
 reset role;
 
 -- L-11: tệp bài đăng theo frontend (JPG, PNG, PDF; 10 MB); tệp kết nối giữ PDF, DOCX, PPTX… 20 MB cho đề xuất (C-05)

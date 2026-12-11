@@ -60,7 +60,7 @@ export function normalize(text: string) {
 
 /**
  * Slug của nhãn (lĩnh vực / công nghệ), cùng cách tính với app.slugify ở database
- * ('C++' -> 'cpp', 'C#' -> 'csharp', 'Trí tuệ nhân tạo' -> 'tri-tue-nhan-tao'). Database gắn nhãn cho bài theo slug
+ * ('C++' -> 'cpp', 'C#' -> 'csharp', 'Trí tuệ nhân tạo (AI)' -> 'tri-tue-nhan-tao-ai'). Database gắn nhãn cho bài theo slug
  * (app.ensure_tag), nên bộ lọc cũng so theo slug: "python", "PyTorch " vẫn khớp nhãn "Python", "PyTorch" (U-84).
  */
 export function tagSlug(name: string) {
@@ -69,9 +69,39 @@ export function tagSlug(name: string) {
     .replace(/^-+|-+$/g, '')
 }
 
-/** U-84: danh sách nhãn của bài có ít nhất một nhãn trong `wanted` (so theo slug như bộ lọc ở database) */
+/**
+ * U-86: các slug một tên trong danh mục khớp được: cả tên, và từng phần của "Tên (Viết tắt)" hoặc "A / B"
+ * ("Large Language Models (LLM)" khớp cả nhãn "LLM"; "ROS / ROS 2" khớp "ROS"). "/" không có khoảng trắng hai bên
+ * ("CI/CD") là một tên, không tách.
+ */
+export function tagSlugs(name: string): string[] {
+  const parts = [name]
+  const abbr = name.match(/^(.+?)\s*\(([^()]+)\)\s*$/)
+  if (abbr) parts.push(abbr[1], abbr[2])
+  if (/\s\/\s/.test(name)) parts.push(...name.split(/\s+\/\s+/))
+  return [...new Set(parts.map(tagSlug).filter(Boolean))]
+}
+
+/** U-86: tên trong `list` mà `name` chỉ tới (khác hoa thường / dấu / khoảng trắng, hoặc là một phần như "NLP", "AI") */
+export function canonicalTag(name: string, list: readonly string[]): string | undefined {
+  const slug = tagSlug(name)
+  if (!slug) return undefined
+  return list.find((x) => tagSlug(x) === slug) ?? list.find((x) => tagSlugs(x).includes(slug))
+}
+
+/** U-86: đổi từng tên sang tên trong `list` (canonicalTag; không khớp thì giữ), bỏ tên trùng slug */
+export function canonicalTags(names: string[], list: readonly string[]): string[] {
+  const out: string[] = []
+  for (const n of names) {
+    const tag = canonicalTag(n, list) ?? n
+    if (!out.some((x) => tagSlug(x) === tagSlug(tag))) out.push(tag)
+  }
+  return out
+}
+
+/** U-84: danh sách nhãn của bài có ít nhất một nhãn trong `wanted` (so theo slug như bộ lọc ở database; U-86: kể cả từng phần của tên) */
 export function hasAnyTag(tags: (string | undefined)[], wanted: string[]) {
-  const want = new Set(wanted.map(tagSlug))
+  const want = new Set(wanted.flatMap(tagSlugs))
   return tags.some((t) => !!t && want.has(tagSlug(t)))
 }
 

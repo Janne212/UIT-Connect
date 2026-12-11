@@ -4,8 +4,12 @@
 
 const BANNERS = ['ai', 'data', 'web', 'security', 'iot', 'vision'] as const
 
+// U-86: tên lĩnh vực theo danh mục mới (FIELDS); giữ tên cũ "Trí tuệ nhân tạo" cho dữ liệu mẫu đã lưu trong trình duyệt
 const FIELD_BANNER: Record<string, (typeof BANNERS)[number]> = {
+  'Trí tuệ nhân tạo (AI)': 'ai',
   'Trí tuệ nhân tạo': 'ai',
+  'Xử lý ngôn ngữ tự nhiên': 'ai',
+  'Robotics & Tự động hóa': 'iot',
   'Dữ liệu & Phân tích': 'data',
   'Web / Mobile': 'web',
   'An toàn thông tin': 'security',
