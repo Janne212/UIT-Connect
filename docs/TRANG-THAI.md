@@ -418,6 +418,14 @@ Kiểm thử: `typecheck`, `build`. Chưa bấm thử trên trình duyệt, chư
 
 Kiểm thử: `test:db` 442/442 và `test:backend` 23/23 với `SEED=large`. Không đổi code TypeScript nên không chạy `typecheck` / `build`.
 
+**Thành viên đang tham gia kết nối khác (yêu cầu 11/12/2026, nhánh `fix/thanh-vien-dang-ban-ket-noi`)**
+
+| Mã | Yêu cầu | Đã làm | Vị trí chính |
+|---|---|---|---|
+| U-91 | DN TMA chấp nhận yêu cầu của nhóm UIT AI Lab FinTech thì báo "Sinh viên Nghiêm Thúy Hoài đang tham gia một kết nối khác": báo sớm khi gửi (hướng 1) và trước khi chấp nhận (hướng 2) | Nguyên nhân: không phải lỗi hiển thị. Chấp nhận kết nối nhóm thêm **mọi** thành viên đang hoạt động vào `ConnectionParticipant`; Hoài đang ở kết nối của Nhóm NestTech nên `tg_participant_check` chặn (luật 13, NGHIEP-VU mục 14). Luật chỉ kiểm tra lúc chấp nhận nên nhóm vẫn gửi được và DN không tự xử lý được. Nay: (1) trigger `trg_cr_busy_check` chặn SV / trưởng nhóm gửi yêu cầu (`team_to_company`) khi chính mình / một thành viên đang bận (`23514`, câu nêu tên); popup **Tạo kết nối bài toán** ghi "Đang tham gia kết nối khác" cạnh người đó, khung đỏ nêu lý do, khóa nút gửi. (2) RPC `list_busy_members` (theo kết nối: hai bên của kết nối; theo nhóm: thành viên nhóm; không tham số: chính mình; chỉ trả tên, không trả kết nối đang làm); popup **Chi tiết kết nối** đang chờ mình phản hồi có khung đỏ nêu tên người đang bận, khóa **Chấp nhận** (DN) / **Đồng ý** (SV với lời mời của DN); popup **Đồng ý lời mời kết nối** (mở từ chi tiết kết nối hoặc trang bài toán) cũng báo và khóa nút gửi. Lời mời của DN không chặn lúc gửi (DN không biết thành viên nhóm đang làm gì; SV thấy cảnh báo khi phản hồi). Dữ liệu mẫu kiểm tra giống database | migration `20261211000004_busy_members.sql`, `src/api/connections.ts` (`listBusyMembers`), `reads.ts` (`busyMembers`), `connect-problem-modal.tsx`, `connection-detail-modal.tsx`, `respond-invitation-modals.tsx`, `connection-helpers.tsx` (`BusyNotice`) |
+
+Kiểm thử: `test:db` 449/449, `test:backend` 23/23 (`SEED=none`), `typecheck`, `build`. Migration chạy thật trên Supabase local. Chưa bấm thử trên trình duyệt, chưa có ảnh chụp.
+
 ## 21. Chưa sửa và tồn đọng
 
 **Tạm hoãn / còn làm dở (từ FLAW)**
