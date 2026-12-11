@@ -30,6 +30,22 @@ export interface Account {
   createdAt?: string
 }
 
+/** U-88: trang Bảo mật và riêng tư (chỉ chính chủ đọc được) */
+export interface SecurityInfo {
+  /** Email đăng nhập */
+  email: string
+  /** Email mới đang chờ xác nhận (liên kết gửi tới cả email cũ và email mới) */
+  pendingEmail?: string
+  /** Cách đăng nhập: 'email' (email + mật khẩu), 'google', 'apple' */
+  providers: string[]
+  /** Có mật khẩu (đăng ký bằng email); tài khoản chỉ dùng Google / Apple thì đặt mật khẩu qua email khôi phục */
+  hasPassword: boolean
+  /** Phiên bản Điều khoản / Chính sách quyền riêng tư đã đồng ý và thời điểm đồng ý (ISO) */
+  termsVersion?: string
+  privacyVersion?: string
+  consentedAt?: string
+}
+
 /** L-13: một dòng của trang Quản trị tài khoản */
 export interface AdminAccount {
   id: string

@@ -1,17 +1,21 @@
-import type { Session } from '@/types'
+import type { SecurityInfo, Session } from '@/types'
 import { getInitials } from '@/components/ui/avatar/avatar'
 import { readSessionCookie } from '@/lib/session'
 import { delay, newId, read, write } from './mock/db'
 import { ApiError } from './errors'
 import { facultyOfMajor } from '@/constants/options'
+import { isEmail } from '@/lib/validate'
 import { BACKEND } from './backend/config'
 import { act, call } from './backend/client'
 import {
+  changeEmailAction,
+  changePasswordAction,
   completeSignupAction,
   registerAction,
   requestPasswordResetAction,
   signInAction,
   signOutAction,
+  signOutEverywhereAction,
   startOAuthAction,
   updatePasswordAction,
   type OAuthProvider,
@@ -235,6 +239,74 @@ export async function updatePassword(password: string, confirm: string, email?: 
     const a = db.accounts.find((x) => x.id === acc.id)
     if (a) a.password = password
   })
+  return true as const
+}
+
+// ---------------------------------------------------------------- U-88: Bảo mật và riêng tư (/settings/security)
+
+/** Tài khoản đang đăng nhập (chế độ dữ liệu mẫu) */
+async function mockMe() {
+  const session = readSessionCookie()
+  const acc = session ? read().accounts.find((a) => a.id === session.userId) : undefined
+  if (!acc) throw new ApiError('Vui lòng đăng nhập để tiếp tục')
+  return acc
+}
+
+/** Email đăng nhập, cách đăng nhập, điều khoản đã đồng ý của chính người dùng */
+export async function getSecurityInfo(): Promise<SecurityInfo> {
+  if (BACKEND) return call('securityInfo')
+  const acc = await delay(await mockMe(), 150)
+  return {
+    email: acc.email,
+    providers: acc.provider ? [acc.provider] : ['email'],
+    hasPassword: !acc.provider,
+    consentedAt: acc.createdAt,
+  }
+}
+
+/** Đổi mật khẩu: nhập mật khẩu hiện tại; đổi xong các thiết bị khác bị đăng xuất (chế độ Supabase) */
+export async function changePassword(current: string, password: string, confirm: string) {
+  if (BACKEND) return act(changePasswordAction(current, password, confirm), { refresh: false })
+  const acc = await delay(await mockMe(), 300)
+  if (!current) throw new ApiError('Vui lòng nhập mật khẩu hiện tại', 'current')
+  if (password.length < 8) throw new ApiError('Mật khẩu tối thiểu 8 ký tự', 'password')
+  if (password.length > 72) throw new ApiError('Mật khẩu tối đa 72 ký tự', 'password')
+  if (password !== confirm) throw new ApiError('Mật khẩu nhập lại không khớp', 'confirm')
+  if (acc.provider) throw new ApiError('Tài khoản đăng nhập bằng Google / Apple chưa có mật khẩu.')
+  if (acc.password !== current) throw new ApiError('Mật khẩu hiện tại không đúng', 'current')
+  if (password === current) throw new ApiError('Mật khẩu mới phải khác mật khẩu hiện tại', 'password')
+  write((db) => {
+    const a = db.accounts.find((x) => x.id === acc.id)
+    if (a) a.password = password
+  })
+  return true as const
+}
+
+/**
+ * Đổi email đăng nhập. Chế độ Supabase: gửi liên kết xác nhận tới email cũ và email mới (`pending: true`), mở đủ hai
+ * liên kết mới đổi. Chế độ dữ liệu mẫu không có email: đổi ngay (`pending: false`).
+ */
+export async function changeEmail(email: string, current: string): Promise<{ pending: boolean; email: string }> {
+  if (BACKEND) return act(changeEmailAction(email, current), { refresh: false })
+  const acc = await delay(await mockMe(), 300)
+  const next = email.trim().toLowerCase()
+  if (!isEmail(next)) throw new ApiError('Email mới không hợp lệ', 'email')
+  if (next === acc.email.toLowerCase()) throw new ApiError('Email mới trùng email đang dùng', 'email')
+  if (!acc.provider && acc.password !== current) {
+    throw new ApiError(current ? 'Mật khẩu hiện tại không đúng' : 'Vui lòng nhập mật khẩu hiện tại', 'current')
+  }
+  ensureEmailFree(next)
+  write((db) => {
+    const a = db.accounts.find((x) => x.id === acc.id)
+    if (a) a.email = next
+  })
+  return { pending: false, email: next }
+}
+
+/** Đăng xuất khỏi mọi thiết bị, kể cả thiết bị đang dùng (người gọi chuyển về trang đăng nhập) */
+export async function signOutEverywhere() {
+  if (BACKEND) return act(signOutEverywhereAction(), { refresh: false })
+  await delay(null, 200)
   return true as const
 }
 

@@ -1,7 +1,7 @@
 import 'server-only'
 import type {
-  AdminAccount, AdminAccountFilter, AppNotification, Company, Connection, Group, HomeScale, Lecturer, Problem, Product, Session,
-  Student,
+  AdminAccount, AdminAccountFilter, AppNotification, Company, Connection, Group, HomeScale, Lecturer, Problem, Product,
+  SecurityInfo, Session, Student,
 } from '@/types'
 import * as q from '@/lib/queries/frontend'
 import { getConnectionTtlOptions, getAttachmentLimits } from '@/lib/queries/catalog'
@@ -10,7 +10,7 @@ import { toCompany, toGroup, toLecturer, toStudent } from '@/lib/mappers/people'
 import { toPostRow, toProblem, toProduct } from '@/lib/mappers/posts'
 import { toHomeOverview, toScale, type HomeOverview } from '@/lib/mappers/home'
 import type { DB } from '@/lib/db'
-import { BridgeError, requireUser, sessionOf, type Viewer } from './context'
+import { BridgeError, loginProviders, requireUser, sessionOf, type Viewer } from './context'
 
 // Các hàm ĐỌC của lớp nối frontend <-> backend. Gọi qua POST /api/bridge (src/app/api/bridge/route.ts) để chạy song
 // song (Server Action bị Next.js xếp hàng tuần tự nên chỉ dùng cho thao tác ghi, xem ./actions.ts).
@@ -133,6 +133,28 @@ export const reads = {
   // S-07: phiên hiện tại của trình duyệt (cookie dùng chung mọi tab): tab đang mở đối chiếu với phiên lúc tải trang
   async session(v: Viewer): Promise<Session | null> {
     return sessionOf(v)
+  },
+
+  // U-88: trang Bảo mật và riêng tư. Email đăng nhập chỉ nằm ở auth.users: đọc bằng phiên của chính người dùng
+  // (getUser hỏi lại máy chủ Auth, không tin cookie), không bao giờ trả email của người khác.
+  async securityInfo(v: Viewer): Promise<SecurityInfo> {
+    const me = requireUser(v)
+    const [{ data, error }, profile] = await Promise.all([
+      v.db.auth.getUser(),
+      v.db.from('Profile').select('terms_version_accepted, privacy_version_accepted, consented_at').eq('id', me.id).single(),
+    ])
+    if (error || !data.user) throw new BridgeError('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại')
+    if (profile.error) throw profile.error
+    const providers = loginProviders(data.user)
+    return {
+      email: data.user.email ?? '',
+      pendingEmail: data.user.new_email || undefined,
+      providers,
+      hasPassword: providers.includes('email'),
+      termsVersion: profile.data.terms_version_accepted ?? undefined,
+      privacyVersion: profile.data.privacy_version_accepted ?? undefined,
+      consentedAt: profile.data.consented_at ?? undefined,
+    }
   },
 
   async entities(v: Viewer, refs: EntityRefs): Promise<Entities> {

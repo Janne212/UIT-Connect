@@ -11,7 +11,7 @@ import * as accounts from '@/lib/services/accounts'
 import * as conn from '@/lib/services/connections'
 import * as posts from '@/lib/services/posts'
 import {
-  attachmentRecordSchema, companySchema, completeSignupSchema, connectionIdeaSchema, connectionMailSchema, createConnectionSchema,
+  attachmentRecordSchema, changeEmailSchema, changePasswordSchema, companySchema, completeSignupSchema, connectionIdeaSchema, connectionMailSchema, createConnectionSchema,
   endConnectionSchema, forgotPasswordSchema, joinCodeSchema, loginSchema, portfolioItemSchema, problemSchema,
   proposalDecisionSchema, registerSchema, resetPasswordSchema, respondConnectionSchema, reviewSchema, spamResolveSchema,
   studentProfileSchema, teamSchema, updateConnectionRequestSchema,
@@ -24,7 +24,7 @@ import { safeInternalPath } from '@/lib/utils'
 import { FACULTY_DB_NAME } from '@/constants/options'
 import type { DB } from '@/lib/db'
 import type { ZodError } from 'zod'
-import { BridgeError, getViewer, requireUser, toFrontendRole, type Viewer } from './context'
+import { BridgeError, getViewer, loginProviders, requireUser, toFrontendRole, type Viewer } from './context'
 import { FIELD_ALIAS, type BridgeResult } from './types'
 
 // Các thao tác GHI của lớp nối frontend <-> backend (Server Action). Mỗi hàm: kiểm tra đăng nhập / vai trò -> Zod ->
@@ -182,6 +182,88 @@ export async function updatePasswordAction(password: string, confirm: string): P
   if (error) return { ok: false, error: error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu cũ' : 'Không đổi được mật khẩu, hãy thử lại', field: 'password' }
   await supabase.auth.signOut()
   return { ok: true, data: true }
+}
+
+// ---------------------------------------------------------------- Bảo mật và riêng tư (U-88, /settings/security)
+// Đổi mật khẩu / email phải nhập lại mật khẩu hiện tại: người khác cầm máy đang đăng nhập sẵn không đổi được. Kiểm tra
+// bằng cách đăng nhập lại chính tài khoản này (Supabase Auth không có hàm "kiểm tra mật khẩu"); đúng thì phiên mới
+// thay phiên cũ trong cookie, sai thì phiên cũ giữ nguyên.
+async function currentAuthUser(db: DB) {
+  const { data, error } = await db.auth.getUser()
+  if (error || !data.user?.email) throw new BridgeError('Phiên đăng nhập đã hết hạn, hãy đăng nhập lại')
+  return data.user
+}
+
+async function checkCurrentPassword(db: DB, email: string, password: string) {
+  const { error } = await db.auth.signInWithPassword({ email, password })
+  if (!error) return
+  if (error.code === 'over_request_rate_limit') throw new BridgeError('Bạn thử quá nhiều lần, hãy đợi một lúc rồi thử lại', 'current')
+  throw new BridgeError('Mật khẩu hiện tại không đúng', 'current')
+}
+
+export async function changePasswordAction(current: string, password: string, confirm: string): Promise<BridgeResult<true>> {
+  return run(async (v) => {
+    requireUser(v)
+    const parsed = changePasswordSchema.safeParse({ current, password, confirm })
+    if (!parsed.success) return zodFail(parsed.error)
+    const user = await currentAuthUser(v.db)
+    if (!loginProviders(user).includes('email')) {
+      throw new BridgeError('Tài khoản đăng nhập bằng Google / Apple chưa có mật khẩu. Hãy dùng "Gửi email đặt mật khẩu".')
+    }
+    await checkCurrentPassword(v.db, user.email!, parsed.data.current)
+    const { error } = await v.db.auth.updateUser({ password: parsed.data.password })
+    if (error) {
+      const msg = error.code === 'same_password' ? 'Mật khẩu mới phải khác mật khẩu hiện tại'
+        : error.code === 'weak_password' ? 'Mật khẩu quá yếu' : 'Không đổi được mật khẩu, hãy thử lại'
+      return { ok: false, error: msg, field: 'password' }
+    }
+    // Đổi mật khẩu xong: đăng xuất mọi thiết bị khác, giữ phiên đang dùng
+    await v.db.auth.signOut({ scope: 'others' })
+    return { ok: true, data: true }
+  })
+}
+
+/**
+ * Đổi email đăng nhập. Supabase gửi liên kết xác nhận tới CẢ email cũ và email mới (double_confirm_changes); mở đủ
+ * hai liên kết thì email mới có hiệu lực. Trả `pending: true` (chờ xác nhận). Email liên hệ công khai trên hồ sơ
+ * (`contact_email`) và MSSV không đổi theo.
+ */
+export async function changeEmailAction(email: string, current: string): Promise<BridgeResult<{ pending: boolean; email: string }>> {
+  return run(async (v) => {
+    requireUser(v)
+    const parsed = changeEmailSchema.safeParse({ email, current })
+    if (!parsed.success) return zodFail(parsed.error)
+    const user = await currentAuthUser(v.db)
+    const next = parsed.data.email.toLowerCase()
+    if (next === user.email!.toLowerCase()) return { ok: false, error: 'Email mới trùng email đang dùng', field: 'email' }
+    // Tài khoản chỉ dùng Google / Apple không có mật khẩu: liên kết gửi tới email cũ đủ để xác nhận chính chủ
+    if (loginProviders(user).includes('email')) {
+      if (!parsed.data.current) return { ok: false, error: 'Vui lòng nhập mật khẩu hiện tại', field: 'current' }
+      await checkCurrentPassword(v.db, user.email!, parsed.data.current)
+    }
+    const { error } = await v.db.auth.updateUser(
+      { email: next },
+      { emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL}/auth/confirm?next=${encodeURIComponent('/settings/security?email=done')}` },
+    )
+    if (error) {
+      if (error.code === 'email_exists') return { ok: false, error: 'Email này đã được đăng ký.', field: 'email' }
+      if (error.code === 'email_address_invalid') return { ok: false, error: 'Email mới không hợp lệ', field: 'email' }
+      if (error.code === 'over_email_send_rate_limit') return { ok: false, error: 'Bạn vừa gửi yêu cầu, hãy đợi một lúc rồi thử lại' }
+      console.error('[changeEmail]', error.code, error.message)
+      return { ok: false, error: 'Không gửi được email xác nhận, hãy thử lại' }
+    }
+    return { ok: true, data: { pending: true, email: next } }
+  })
+}
+
+/** Đăng xuất khỏi mọi thiết bị (mọi phiên của tài khoản, kể cả phiên đang dùng) */
+export async function signOutEverywhereAction(): Promise<BridgeResult<true>> {
+  return run(async (v) => {
+    requireUser(v)
+    const { error } = await v.db.auth.signOut({ scope: 'global' })
+    if (error) return { ok: false, error: 'Không đăng xuất được, hãy thử lại' }
+    return { ok: true, data: true }
+  })
 }
 
 // ---------------------------------------------------------------- Đăng nhập bằng Google / Apple (L-14)

@@ -86,27 +86,34 @@ export interface AccountMenuItem {
   badge?: AccountMenuBadge
 }
 
+/** U-88: trang Bảo mật và riêng tư (đổi email, mật khẩu, đăng xuất mọi thiết bị), mọi vai trò */
+export const SECURITY_SETTINGS_PATH = '/settings/security'
+
 export const ACCOUNT_MENU: Record<Role, AccountMenuItem[]> = {
   student: [
     { key: 'profile', label: 'Hồ sơ', href: '/profiles/student' },
     { key: 'notifications', label: 'Thông báo', href: '/notifications', badge: 'unreadNotifications' },
     { key: 'posts', label: 'Quản lý bài đăng', href: '/manage/student-posts', badge: 'myPosts' },
     { key: 'groups', label: 'Nhóm tham gia', href: '/groups', badge: 'myGroups' },
+    { key: 'security', label: 'Bảo mật và riêng tư', href: SECURITY_SETTINGS_PATH },
   ],
   company: [
     { key: 'profile', label: 'Hồ sơ', href: '/profiles/company' },
     { key: 'notifications', label: 'Thông báo', href: '/notifications', badge: 'unreadNotifications' },
     { key: 'posts', label: 'Quản lý bài đăng', href: '/manage/company-posts', badge: 'myPosts' },
+    { key: 'security', label: 'Bảo mật và riêng tư', href: SECURITY_SETTINGS_PATH },
   ],
   // Figma chưa có popup cho GV: làm cùng kiểu, chỉ giữ các mục GV dùng được
   lecturer: [
     { key: 'notifications', label: 'Thông báo', href: '/notifications', badge: 'unreadNotifications' },
     { key: 'review', label: 'Duyệt bài đăng', href: '/review', badge: 'pendingReviews' },
+    { key: 'security', label: 'Bảo mật và riêng tư', href: SECURITY_SETTINGS_PATH },
   ],
   admin: [
     { key: 'admin', label: 'Quản trị tài khoản', href: '/admin' },
     { key: 'notifications', label: 'Thông báo', href: '/notifications', badge: 'unreadNotifications' },
     { key: 'review', label: 'Duyệt bài đăng', href: '/review', badge: 'pendingReviews' },
+    { key: 'security', label: 'Bảo mật và riêng tư', href: SECURITY_SETTINGS_PATH },
   ],
 }
 
@@ -183,6 +190,7 @@ export const PROTECTED_ROUTES: RouteRule[] = [
   { prefix: '/manage/company-posts', roles: ['company'] },
   { prefix: '/settings/student', roles: ['student'] },
   { prefix: '/settings/company', roles: ['company'] },
+  { prefix: SECURITY_SETTINGS_PATH, roles: ['student', 'company', 'lecturer', 'admin'] },
   { prefix: '/connections', roles: ['student', 'company'] },
   { prefix: '/review', roles: ['lecturer', 'admin'] },
   { prefix: '/notifications', roles: ['student', 'company', 'lecturer', 'admin'] },
