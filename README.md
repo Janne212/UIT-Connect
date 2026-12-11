@@ -6,16 +6,16 @@ Công nghệ: Next.js 16, React 19, TypeScript, Tailwind CSS v4, Supabase.
 
 ## Link production
 
--
+[UIT Connect](https://uit-connect.vercel.app/).
 
-## Tài khoản demo
-
-| Vai trò | Email | Mật khẩu |
-| --- | --- | --- |
-| Sinh viên | | |
-| Doanh nghiệp | | |
-| Giảng viên | | |
-| Quản trị viên | | |
+## Nhóm sinh viên thực hiện
+| STT | Họ và Tên | MSSV | Gmail |
+|---|---|---|---|
+| 1 | Phan Thị Thùy Trang | 24521820 | 24521820@gm.uit.edu.vn |
+| 2 | Nguyễn Phi Nhung | 24521282 | 24521282@gm.uit.edu.vn |
+| 3 | Võ Kiều Oanh | 24521286 | 24521282@gm.uit.edu.vn |
+| 4 | Đặng Ngọc Khánh Vân | 24521975 | 24521975@gm.uit.edu.vn |
+| 5 | Nguyễn Ngọc Tường Vân | 24521981 | 24521981@gm.uit.edu.vn |
 
 ## Cài đặt và chạy
 
