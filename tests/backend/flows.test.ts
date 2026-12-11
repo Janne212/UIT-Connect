@@ -268,7 +268,7 @@ describe('Bài đăng và duyệt bài', () => {
     const detail = await reads.getProblem(guest(), ctx.p1);
     assert.equal(detail?.problem.title, `Bài toán tối ưu kho ${RUN}`);
     assert.equal(detail?.problem.collaboration, 'Hợp tác nghiên cứu, không kinh phí', 'L-10');
-    assert.equal(detail?.problem.teamSize, '2 – 4 sinh viên');
+    assert.equal(detail?.problem.teamSize, '2 - 4 sinh viên', 'U-57: gạch thường');
     assert.ok(detail?.companies.some((c) => c.id === IDS.C));
     const found = await reads.searchProblems(guest(), { query: `bai toan toi uu kho ${RUN}`, field: FIELD }, 1, 6);
     assert.ok(found.items.some((p) => p.id === ctx.p1), 'tìm không dấu + lọc lĩnh vực');
@@ -568,6 +568,21 @@ describe('Thông báo, spam và dữ liệu khởi động', () => {
     assert.equal(await reads.bootstrap(guest()), null);
     const admin = await reads.bootstrap(as('Q'));
     assert.equal(admin?.session.role, 'admin', 'L-13: admin có vai trò riêng ở frontend');
+  });
+
+  test('U-41: trang chủ theo lượng dữ liệu: khách đọc được mức dữ liệu và số liệu', async () => {
+    const home = await reads.homeOverview(guest());
+    assert.ok(['empty', 'few', 'many'].includes(home.scale));
+    assert.equal(await reads.platformScale(guest()), home.scale, 'trang Bài toán / Sản phẩm dùng cùng mức với trang chủ');
+    assert.notEqual(home.scale, 'empty', 'test đã tạo bài');
+    assert.deepEqual(await reads.homeOverview(as('A')), home, 'mọi người xem nhận cùng số liệu');
+    assert.ok(home.stats.connections > 0, 'có kết nối đã chấp nhận');
+    assert.ok(home.showcase.some((s) => s.description === 'Giảm 20% tồn kho' && s.weeks >= 1),
+      'kết nối hoàn thành được chấm 5 sao là dự án tiêu biểu');
+    assert.ok(home.partners.length > 0 && home.partners.length <= 24);
+    home.partners.slice(1).forEach((p, i) => assert.ok(home.partners[i].connections >= p.connections, 'nhiều kết nối đứng trước'));
+    assert.ok(home.partners.every((p) => p.name && p.shortName && p.connections >= p.completed));
+    assert.ok(!JSON.stringify(home).includes('@'), 'không kèm email');
   });
 });
 

@@ -1,4 +1,5 @@
 import type { IconName } from '@/components/ui/icon/icon'
+import type { HomeData } from '@/types'
 
 /** Nội dung tĩnh của trang chủ (Figma: 1. Trang giới thiệu) */
 
@@ -10,13 +11,10 @@ export const HERO = {
 }
 
 /**
- * 4 con số ở phần đầu trang. U-41: chế độ dữ liệu mẫu tính trực tiếp từ dữ liệu (src/api/home.ts); các số dưới đây
- * chỉ dùng ở chế độ BACKEND cho tới khi có phần đọc số liệu thật (docs/TRANG-THAI.md mục 21).
+ * U-41: nhãn của 4 con số ở phần đầu trang, theo thứ tự hiển thị; nhãn dài gần bằng nhau để các cột xuống dòng như
+ * nhau. Con số tính từ dữ liệu ở cả hai chế độ (src/api/home.ts; chế độ Supabase: RPC home_overview).
  */
-export const PLATFORM_STATS = { problems: 128, products: 340, connections: 96, faculties: 6 }
-
-/** U-41: nhãn của 4 con số, theo thứ tự hiển thị; nhãn dài gần bằng nhau để các cột xuống dòng như nhau */
-export const PLATFORM_STAT_LABELS: { key: keyof typeof PLATFORM_STATS; label: string }[] = [
+export const PLATFORM_STAT_LABELS: { key: keyof HomeData['stats']; label: string }[] = [
   { key: 'problems', label: 'Bài toán doanh nghiệp đang mở' },
   { key: 'products', label: 'Sản phẩm sinh viên đã được duyệt' },
   { key: 'connections', label: 'Kết nối đã và đang thực hiện' },
@@ -24,7 +22,7 @@ export const PLATFORM_STAT_LABELS: { key: keyof typeof PLATFORM_STATS; label: st
   { key: 'faculties', label: 'Khoa có sản phẩm trên nền tảng' },
 ]
 
-/** U-41: nền tảng còn ít dữ liệu (dưới 10 bài đã duyệt) thì phần đầu trang nêu cam kết thay cho 4 con số */
+/** U-41: nền tảng mới lập / còn ít dữ liệu (bảng Post dưới 20 dòng) thì phần đầu trang nêu cam kết thay cho 4 con số */
 export const PLATFORM_PROMISES: { icon: IconName; title: string; description: string }[] = [
   {
     icon: 'graduation-cap',
@@ -49,8 +47,8 @@ export const PLATFORM_PROMISES: { icon: IconName; title: string; description: st
  * Chưa có file thì tự hiện chữ viết tắt.
  * U-26: rê chuột (hoặc Tab tới) một logo thì dải dừng lại và hiện khung thông tin: lĩnh vực hợp tác chính (chọn ảnh
  * minh họa), số kết nối, số dự án hoàn thành, một thành tựu tiêu biểu. Số liệu là nội dung mẫu của trang giới thiệu.
- * U-41: chế độ dữ liệu mẫu lấy danh sách doanh nghiệp và số liệu từ dữ liệu (src/api/home.ts), chỉ dùng logo, chữ viết
- * tắt, thành tựu ở đây theo tên doanh nghiệp; danh sách dưới đây chỉ hiện nguyên ở chế độ BACKEND.
+ * U-41: danh sách doanh nghiệp và số liệu lấy từ dữ liệu ở cả hai chế độ (src/api/home.ts), chỉ dùng logo, chữ viết
+ * tắt, lĩnh vực, thành tựu ở đây theo tên doanh nghiệp để bù chỗ dữ liệu còn thiếu.
  */
 export const PARTNERS = [
   {
@@ -144,67 +142,9 @@ export const HERO_SLIDES = [
   { src: '/images/hero/slide-5.svg', alt: 'Theo dõi tiến độ dự án theo từng mốc' },
 ]
 
-/** U-41: chỉ dùng ở chế độ BACKEND; chế độ dữ liệu mẫu lấy từ các kết nối đã hoàn thành được chấm 5 sao */
-export const SHOWCASE_PROJECTS = [
-  {
-    company: 'TMA Solutions',
-    companyInitials: 'TMA',
-    duration: '10 tuần',
-    title: 'Ứng dụng quản lý kho thông minh',
-    description:
-      'Nhóm sinh viên số hóa quy trình kiểm kê bằng mã QR, bàn giao kèm tài liệu vận hành cho đội kho.',
-  },
-  {
-    company: 'MB Bank',
-    companyInitials: 'MBB',
-    duration: '12 tuần',
-    title: 'Chấm điểm rủi ro giao dịch ví điện tử',
-    description: 'Mô hình gắn cờ giao dịch bất thường, giảm đáng kể số cảnh báo sai cho đội vận hành rủi ro.',
-  },
-  {
-    company: 'FPT Software',
-    companyInitials: 'FPT',
-    duration: '8 tuần',
-    title: 'Trích xuất thông tin từ hóa đơn scan',
-    description:
-      'Pipeline OCR kết hợp hậu xử lý, được công ty tiếp nhận thử nghiệm trên quy trình kế toán nội bộ.',
-  },
-  {
-    company: 'VNG Corporation',
-    companyInitials: 'VNG',
-    duration: '9 tuần',
-    title: 'Dự báo tải máy chủ game theo giờ',
-    description:
-      'Mô hình chuỗi thời gian giúp đội vận hành chủ động tăng giảm tài nguyên trước giờ cao điểm.',
-  },
-  {
-    company: 'KMS Technology',
-    companyInitials: 'KMS',
-    duration: '6 tuần',
-    title: 'Sinh kịch bản kiểm thử tự động từ yêu cầu',
-    description: 'Công cụ đọc user story và đề xuất test case, rút ngắn thời gian chuẩn bị kiểm thử hồi quy.',
-  },
-  {
-    company: 'MoMo',
-    companyInitials: 'MoMo',
-    duration: '11 tuần',
-    title: 'Phân nhóm khách hàng theo hành vi thanh toán',
-    description:
-      'Phân tích hành vi giao dịch để gợi ý ưu đãi đúng nhóm, được đội marketing dùng cho chiến dịch thử.',
-  },
-  {
-    company: 'Viettel',
-    companyInitials: 'VT',
-    duration: '10 tuần',
-    title: 'Giám sát chất lượng mạng bằng dữ liệu trạm',
-    description:
-      'Dashboard phát hiện trạm phát sóng suy giảm chất lượng sớm, cảnh báo cho đội kỹ thuật khu vực.',
-  },
-]
-
 /**
- * U-41: cảm nhận và thành tích chưa có bảng dữ liệu (nội dung nhà trường cập nhật). Chế độ dữ liệu mẫu chọn theo bộ dữ
- * liệu (src/api/home.ts): Nhiều = tất cả, Ít = một vài, Mới lập = không có (khối bị ẩn).
+ * U-41: cảm nhận và thành tích chưa có giao diện quản lý (nội dung nhà trường cập nhật). Cả hai chế độ chọn theo mức
+ * dữ liệu của nền tảng (src/api/home.ts): nhiều = tất cả, ít = một vài, mới lập = không có (khối bị ẩn).
  */
 export const TESTIMONIALS = [
   {
@@ -327,18 +267,17 @@ export const ACHIEVEMENTS = [
 /**
  * U-28: 6 khoa của trường, logo và website chính thức (đối chiếu ngày 08/12/2026: ce.uit.edu.vn chuyển sang
  * fce.uit.edu.vn, fit.uit.edu.vn chuyển sang ise.uit.edu.vn). Logo tải từ website của từng khoa, lưu ở
- * public/images/faculties/. Tổng số sản phẩm = 340 (ô "340+").
+ * public/images/faculties/.
  * U-53: chỉ giữ logo của khoa, mọi logo trên nền trắng như nhau: NC, ISE bỏ phần logo trường dính kèm (NC: logo trường
  * bên trái; ISE: chữ "20" kỷ niệm có logo trường), IS đổi logo trắng sang xanh đậm (trước đặt riêng trên nền xanh).
  * U-59: SE, CE chỉ giữ biểu tượng (bỏ tên khoa dài kèm theo): SE dùng Logo_CNPM.png 500×500 của se.uit.edu.vn thu nhỏ,
  * CE cắt phần biểu tượng chữ E bên trái của logo FCE.
- * U-41: productCount chỉ dùng ở chế độ BACKEND; chế độ dữ liệu mẫu đếm sản phẩm đã duyệt theo khoa.
+ * U-41: số sản phẩm của từng khoa đếm từ dữ liệu ở cả hai chế độ (src/api/home.ts), không ghi ở đây.
  */
 export const FACULTIES: {
   code: string
   name: string
   description: string
-  productCount: number
   logo: string
   website: string
 }[] = [
@@ -346,7 +285,6 @@ export const FACULTIES: {
     code: 'CS',
     name: 'Khoa học Máy tính',
     description: 'Trí tuệ nhân tạo, học máy, thị giác máy tính',
-    productCount: 86,
     logo: '/images/faculties/cs.png',
     website: 'https://cs.uit.edu.vn',
   },
@@ -354,7 +292,6 @@ export const FACULTIES: {
     code: 'SE',
     name: 'Công nghệ Phần mềm',
     description: 'Quy trình phát triển, kiểm thử, ứng dụng web và di động',
-    productCount: 74,
     logo: '/images/faculties/se.png',
     website: 'https://se.uit.edu.vn',
   },
@@ -362,7 +299,6 @@ export const FACULTIES: {
     code: 'IS',
     name: 'Hệ thống Thông tin',
     description: 'Phân tích dữ liệu, hệ thống doanh nghiệp, thương mại điện tử',
-    productCount: 56,
     logo: '/images/faculties/is.png',
     website: 'https://httt.uit.edu.vn',
   },
@@ -370,7 +306,6 @@ export const FACULTIES: {
     code: 'NC',
     name: 'Mạng máy tính & Truyền thông',
     description: 'An toàn thông tin, hạ tầng mạng, điện toán đám mây',
-    productCount: 52,
     logo: '/images/faculties/nc.png',
     website: 'https://nc.uit.edu.vn',
   },
@@ -378,7 +313,6 @@ export const FACULTIES: {
     code: 'CE',
     name: 'Kỹ thuật Máy tính',
     description: 'Hệ nhúng, IoT, vi mạch và robot',
-    productCount: 41,
     logo: '/images/faculties/ce.png',
     website: 'https://fce.uit.edu.vn',
   },
@@ -386,7 +320,6 @@ export const FACULTIES: {
     code: 'ISE',
     name: 'Khoa học và Kỹ thuật Thông tin',
     description: 'Khoa học dữ liệu, công nghệ thông tin, ứng dụng liên ngành',
-    productCount: 31,
     logo: '/images/faculties/ise.png',
     website: 'https://ise.uit.edu.vn',
   },

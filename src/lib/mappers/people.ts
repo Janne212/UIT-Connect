@@ -4,7 +4,7 @@ import { dateVN } from '@/lib/time'
 import { paragraphs } from './posts'
 import type { CompanyRow, ProfileRow, TeamRow } from './rows'
 
-const initials = (name: string) =>
+export const initials = (name: string) =>
   name.split(/\s+/).filter(Boolean).map((w) => w[0]).slice(-2).join('').toUpperCase()
 
 /** "06/2026 – 09/2026" hoặc "09/2025 – NAY" (đúng định dạng dữ liệu mẫu) */
