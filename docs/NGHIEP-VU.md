@@ -176,6 +176,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 - Trưởng nhóm phải chuyển quyền trước khi rời, trừ khi chỉ còn một mình: khi đó rời được và **nhóm giải tán** (xóa mềm, tắt mã tham gia, thu hồi lời mời đang chờ). Chặn giải tán khi nhóm còn yêu cầu đang chờ hoặc kết nối đang triển khai (T-07).
 - Chỉ mời được tài khoản SV; lời mời hết hạn sau `team_invite_ttl_days`. Danh sách lời mời của frontend chỉ hiện lời mời đang chờ, chưa hết hạn (L-31; database giữ dòng `declined` để lưu lịch sử và mời lại).
 - Liên kết mời `/groups/join?code=…` tạo theo địa chỉ trang đang chạy (T-08).
+- Nhóm tối đa **10 thành viên** (U-50): mời khi thành viên đang hoạt động + lời mời đang chờ < 10; nhận lời mời, vào bằng mã khi thành viên < 10. Hiện chỉ kiểm ở giao diện và `src/api/groups.ts` (`GROUP_MAX_MEMBERS`); database chưa chặn, việc còn lại ở `docs/TRANG-THAI.md` mục 21 "U-50 (Supabase)".
 
 ### 13.5 Mốc tiến độ
 
@@ -215,7 +216,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 18 | Tổng giải ngân các mốc ≤ kinh phí bài toán | `tg_milestone_before` |
 | 19 | Hủy kết nối đang triển khai phải có `Attachment` loại `termination_agreement` | `tg_cr_before_update` (L-16) |
 | 20 | Tệp: MIME thuộc `post_attachment_allowed_mime` (tệp bài đăng, L-11) hoặc `attachment_allowed_mime` (tệp kết nối); dung lượng ≤ hạn mức theo loại; thuộc đúng 1 bài hoặc 1 kết nối; là tệp **hoặc** liên kết; đường dẫn nằm trong thư mục của đúng bài / kết nối | `tg_attachment_before`, `ck_att_*`, service |
-| 21 | Thời hạn phản hồi kết nối thuộc `connection_ttl_options_days` (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
+| 21 | Thời hạn phản hồi kết nối: 7 ngày kể từ ngày gửi (`connection_default_ttl_days`), người gửi không chọn (U-54; lớp nối luôn gửi giá trị mặc định). Database còn nhận mọi giá trị thuộc `connection_ttl_options_days` (service kiểm danh sách; trigger chặn ngoài khoảng (bây giờ, lựa chọn lớn nhất + 1 giờ]) | service `createConnectionRequest`, `tg_cr_before_insert` |
 | 22 | Đánh giá kết nối chỉ khi đã hoàn thành, mỗi bên 1 lần; phía DN bắt buộc (qua `complete_connection`), phía SV tùy chọn | `tg_review_conn_before`, `uq_review_side` |
 | 23 | Người dùng chỉ đổi được `read_at` của thông báo | `tg_notification_guard` |
 | 24 | Tên nhóm không trùng (không phân biệt hoa thường, có / không dấu) | `uq_team_name_active` |
@@ -382,15 +383,16 @@ Views (`security_invoker`, theo RLS của người xem): `"ModerationQueue"` (t�
   - **Ô mô tả:** tự tóm tắt khi rời ô mô tả mà ô tóm tắt còn trống; nút **UCAI tóm tắt** / **Tóm tắt lại**.
   - **Tệp PDF đính kèm** (tệp chọn từ máy ở form): nút **Từ tệp PDF** (nhiều tệp: "Từ n tệp PDF", nối chữ các tệp theo thứ tự); ô tóm tắt còn trống mà người dùng thêm tệp PDF thì tự tóm tắt từ tệp. Trình duyệt rút chữ (`src/lib/ucai/pdf-text.ts`, thư viện `unpdf` = PDF.js chạy không cần worker, chỉ tải khi dùng tới; tối đa 30 trang đầu mỗi tệp, 60.000 ký tự) rồi gửi chữ như mô tả: tệp không rời máy người dùng, API giữ nguyên hợp đồng.
   - Chưa đọc được: ảnh JPG / PNG và PDF bản scan (không có lớp chữ) → "Không tìm thấy chữ trong tệp PDF (có thể là bản scan)…"; PDF có mật khẩu; tệp đã lưu của bài đang sửa (chỉ còn `id`, không còn tệp trong trình duyệt). Đọc ảnh cần OCR (tesseract.js) hoặc mô hình đọc được ảnh: để sau.
+- U-54: rút gọn **Mô tả cơ bản nội dung proposal** ở form tạo kết nối của SV (`kind: "proposal"`, 2-3 câu, tối đa khoảng 400 ký tự; tóm tắt chính nội dung ô, chưa đọc tệp proposal; `connect-problem-modal.tsx`).
 - Giao diện: `src/features/management/components/ucai-summary-field.tsx` (lớp mờ "UCAI đang đọc tệp" / "UCAI đang tóm tắt", xóa nội dung cũ, chữ chạy ra dần). Lần tóm tắt không dùng mô hình (header `local` / `fallback`, 18.2) thì dòng gợi ý dưới ô ghi "Tóm tắt nhanh: câu tiêu biểu nhất của nội dung (chưa dùng mô hình AI), hãy xem lại."
 - API: `src/app/api/ai/summarize/route.ts`, giữ trong Next.js.
 
 ### 18.2 Hợp đồng API
 
-- **Hợp đồng (giữ nguyên để frontend không phải sửa):** `POST /api/ai/summarize`, JSON `{ "text": "<mô tả đầy đủ hoặc chữ của tệp>", "kind": "problem" | "product" }`. Server nhận tối đa 60.000 ký tự; dài hơn 6.000 ký tự thì **rút gọn bằng trích câu** (giữ các câu tiêu biểu nhất theo thứ tự gốc, `condense`) rồi mới gửi mô hình, thay vì cắt phần đầu (phần đầu tệp PDF thường là trang bìa, mục lục).
+- **Hợp đồng (giữ nguyên để frontend không phải sửa):** `POST /api/ai/summarize`, JSON `{ "text": "<mô tả đầy đủ hoặc chữ của tệp>", "kind": "problem" | "product" | "proposal" }`. Server nhận tối đa 60.000 ký tự; dài hơn 6.000 ký tự thì **rút gọn bằng trích câu** (giữ các câu tiêu biểu nhất theo thứ tự gốc, `condense`) rồi mới gửi mô hình, thay vì cắt phần đầu (phần đầu tệp PDF thường là trang bìa, mục lục).
   - Thành công: `200`, `text/plain; charset=utf-8`, **stream** từng đoạn chữ (không bọc JSON, không SSE). Header `X-UCAI-Mode`: `ai` (mô hình viết), `local` (chưa cấu hình mô hình → trích câu), `fallback` (mô hình lỗi, quá tải, quá `AI_TIMEOUT_MS` hoặc không trả chữ nào → trích câu).
   - `400` dữ liệu sai hoặc `text` < 20 ký tự; `401` chưa đăng nhập; `403` không phải SV / DN; `429` vượt giới hạn gọi của UCAI (18.4); `500` thiếu `AI_MODEL`. Lỗi của mô hình **không** còn trả `429` / `502` cho người dùng: chuyển sang trích câu và ghi log `[UCAI]` ở server. Lỗi luôn là JSON `{ "error": "<câu tiếng Việt ngắn>" }`, frontend hiện nguyên câu.
-- Nội dung: 1 câu tiếng Việt, tối đa khoảng 160 ký tự, không xuống dòng, không dấu ngoặc kép (`SYSTEM_PROMPT` trong `route.ts`). Server bỏ phần `<think>…</think>` của mô hình có "suy nghĩ" (Qwen3, DeepSeek-R1) và dừng khi câu trả lời quá 320 ký tự (mô hình nhỏ hay viết lan man).
+- Nội dung: 1 câu tiếng Việt, tối đa khoảng 160 ký tự (`proposal`: 2-3 câu, tối đa khoảng 400 ký tự; bản trích câu lấy 2 câu), không xuống dòng, không dấu ngoặc kép (`SYSTEM_PROMPT` trong `route.ts`). Server bỏ phần `<think>…</think>` của mô hình có "suy nghĩ" (Qwen3, DeepSeek-R1) và dừng khi câu trả lời dài quá gấp đôi độ dài tối đa (320 ký tự; `proposal` 800) (mô hình nhỏ hay viết lan man).
 
 ### 18.3 Nguồn tóm tắt và cấu hình (miễn phí hoàn toàn)
 

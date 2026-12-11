@@ -2,7 +2,9 @@
  * UCAI - tóm tắt mô tả bài toán / sản phẩm, hoặc chữ rút từ tệp PDF đính kèm (trình duyệt rút chữ, xem
  * src/lib/ucai/pdf-text.ts). Xem docs/NGHIEP-VU.md mục 18.
  *
- * POST /api/ai/summarize   body: { text: string, kind: 'problem' | 'product' }
+ * U-54: tóm tắt mô tả proposal ở form tạo kết nối (kind 'proposal', 2-3 câu, tối đa 400 ký tự).
+ *
+ * POST /api/ai/summarize   body: { text: string, kind: 'problem' | 'product' | 'proposal' }
  * Trả về chữ thuần, gửi dần từng phần (streaming) để giao diện hiện chữ chạy ra như Copilot.
  * Header X-UCAI-Mode: ai (mô hình viết) | local (chưa cấu hình mô hình) | fallback (mô hình lỗi, quá tải, quá giờ).
  *
@@ -27,15 +29,20 @@ export const runtime = 'nodejs'
 const MAX_SOURCE = 60_000
 /** Tối đa gửi mô hình; dài hơn thì giữ các câu tiêu biểu nhất (condense) thay vì cắt phần đầu */
 const MAX_INPUT = 6000
-const SUMMARY_MAX = 160
-/** Chặn mô hình nhỏ viết lan man: quá số ký tự này thì dừng */
-const OUTPUT_HARD_MAX = 320
+/** Độ dài tối đa (ký tự) của bản tóm tắt theo loại; bản trích câu của proposal lấy 2 câu */
+const SUMMARY_MAX = { problem: 160, product: 160, proposal: 400 } as const
+const EXTRACT_SENTENCES = { problem: 1, product: 1, proposal: 2 } as const
+type Kind = keyof typeof SUMMARY_MAX
+/** Chặn mô hình nhỏ viết lan man: quá gấp đôi độ dài tối đa của loại thì dừng */
+const outputHardMax = (kind: Kind) => SUMMARY_MAX[kind] * 2
 
 const SYSTEM_PROMPT = {
   problem:
     'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả bài toán của doanh nghiệp (có thể là chữ rút từ tệp đính kèm) thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu rõ cần giải quyết điều gì. Không mở đầu bằng "Bài toán này", không dùng dấu ngoặc kép, không xuống dòng.',
   product:
     'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả sản phẩm của nhóm sinh viên (có thể là chữ rút từ tệp đính kèm) thành 1 câu tiếng Việt, tối đa 160 ký tự, nêu sản phẩm làm gì và điểm nổi bật. Không mở đầu bằng "Sản phẩm này", không dùng dấu ngoặc kép, không xuống dòng.',
+  proposal:
+    'Bạn là UCAI, trợ lý của nền tảng UIT Connect. Tóm tắt mô tả proposal sinh viên gửi doanh nghiệp thành 2-3 câu tiếng Việt, tối đa 400 ký tự: hướng giải quyết, công nghệ dự kiến, kế hoạch và kết quả mong đợi. Giữ ngôi xưng của người viết, không bịa thêm thông tin, không dùng dấu ngoặc kép, không xuống dòng.',
 }
 
 const encoder = new TextEncoder()
@@ -120,7 +127,7 @@ async function* textDeltas(body: ReadableStream<Uint8Array>): AsyncGenerator<str
 }
 
 /** Gửi tiếp câu trả lời của mô hình, bắt đầu từ đoạn chữ đầu tiên đã đọc */
-function relay(first: string, rest: AsyncGenerator<string>) {
+function relay(first: string, rest: AsyncGenerator<string>, hardMax: number) {
   let sent = first.length
   return new ReadableStream<Uint8Array>({
     start(controller) {
@@ -129,7 +136,7 @@ function relay(first: string, rest: AsyncGenerator<string>) {
     async pull(controller) {
       try {
         const next = await rest.next()
-        if (next.done || sent >= OUTPUT_HARD_MAX) {
+        if (next.done || sent >= hardMax) {
           await rest.return(undefined)
           controller.close()
           return
@@ -204,16 +211,22 @@ export async function POST(request: Request) {
     return Response.json({ error: 'Dữ liệu gửi lên không hợp lệ.' }, { status: 400 })
   }
   const text = typeof body.text === 'string' ? body.text.slice(0, MAX_SOURCE).normalize('NFC').trim() : ''
-  const kind = body.kind === 'product' ? 'product' : 'problem'
+  const kind: Kind = body.kind === 'product' || body.kind === 'proposal' ? body.kind : 'problem'
   if (text.length < 20) {
     return Response.json({ error: 'Mô tả quá ngắn để tóm tắt (cần ít nhất 20 ký tự).' }, { status: 400 })
   }
 
   const headers = { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' }
   const extractive = (mode: 'local' | 'fallback') =>
-    new Response(streamText(summarizeExtractive(text, SUMMARY_MAX) || text.slice(0, SUMMARY_MAX)), {
-      headers: { ...headers, 'X-UCAI-Mode': mode },
-    })
+    new Response(
+      streamText(
+        summarizeExtractive(text, SUMMARY_MAX[kind], EXTRACT_SENTENCES[kind]) ||
+          text.slice(0, SUMMARY_MAX[kind]),
+      ),
+      {
+        headers: { ...headers, 'X-UCAI-Mode': mode },
+      },
+    )
 
   const ai = aiConfig()
   if (!ai) return extractive('local')
@@ -232,7 +245,7 @@ export async function POST(request: Request) {
         model: ai.model,
         stream: true,
         temperature: 0.3,
-        ...providerOptions(ai.baseUrl), // Gemini: giảm phần "suy nghĩ", nới max_tokens
+        ...providerOptions(ai.baseUrl, kind), // Gemini: giảm phần "suy nghĩ", nới max_tokens
         messages: [
           { role: 'system', content: SYSTEM_PROMPT[kind] },
           { role: 'user', content: condense(text, MAX_INPUT) },
@@ -252,7 +265,7 @@ export async function POST(request: Request) {
       console.error('[UCAI] Mô hình không trả chữ nào, dùng tóm tắt trích câu.')
       return extractive('fallback')
     }
-    return new Response(relay(first.value.trimStart(), deltas), {
+    return new Response(relay(first.value.trimStart(), deltas, outputHardMax(kind)), {
       headers: { ...headers, 'X-UCAI-Mode': 'ai' },
     })
   } catch (e) {

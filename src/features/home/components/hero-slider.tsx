@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Icon from '@/components/ui/icon/icon'
 import { HERO_SLIDES } from '@/constants/home'
+import { useSwipe } from '@/hooks/use-drag'
 import { checkImage } from '@/lib/image'
 
 const INTERVAL = 4000
@@ -12,6 +13,7 @@ const INTERVAL = 4000
  * U-25: 5 ảnh; nút mũi tên trong khung tròn ở hai bên để xem ảnh trước / sau (vòng tròn: trước ảnh đầu là ảnh cuối).
  * Bấm tay thì đếm lại thời gian tự chạy từ đầu. Rê chuột / Tab vào khung thì tạm dừng để xem kỹ.
  * U-32: mũi tên nhỏ và nhẹ hơn (32 px, nền trong mờ, bóng mảnh); rê chuột vào khung thì mới rõ hẳn.
+ * U-48: vuốt hoặc giữ chuột kéo ngang để xem ảnh trước / sau (như bấm mũi tên).
  */
 export default function HeroSlider() {
   const [index, setIndex] = useState(0)
@@ -19,6 +21,7 @@ export default function HeroSlider() {
   // Đổi mỗi lần bấm tay để đặt lại bộ đếm tự chạy
   const [manual, setManual] = useState(0)
   const count = HERO_SLIDES.length
+  const frame = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (paused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
@@ -30,6 +33,7 @@ export default function HeroSlider() {
     setIndex(((next % count) + count) % count)
     setManual((n) => n + 1)
   }
+  useSwipe(frame, (dir) => go(index + dir))
 
   const arrow = (dir: 1 | -1) => (
     <button
@@ -46,7 +50,8 @@ export default function HeroSlider() {
 
   return (
     <div
-      className="group relative h-full min-h-[240px] overflow-hidden rounded-card border border-brand/40 bg-brand-softer"
+      ref={frame}
+      className="group relative h-full min-h-[240px] cursor-grab touch-pan-y overflow-hidden rounded-card border border-brand/40 bg-brand-softer select-none data-dragging:cursor-grabbing"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}

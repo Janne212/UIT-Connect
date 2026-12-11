@@ -8,8 +8,12 @@
  */
 export const GEMINI_BASE_URL = 'https://generativelanguage.googleapis.com/v1beta/openai/'
 
-export function providerOptions(baseUrl: string): { max_tokens: number; reasoning_effort?: 'minimal' } {
+export function providerOptions(
+  baseUrl: string,
+  kind: 'problem' | 'product' | 'proposal' = 'problem',
+): { max_tokens: number; reasoning_effort?: 'minimal' } {
   if (baseUrl.includes('generativelanguage.googleapis.com'))
     return { max_tokens: 2048, reasoning_effort: 'minimal' }
-  return { max_tokens: 300 }
+  // proposal (U-54) dài tới 400 ký tự, cần nhiều token hơn câu tóm tắt 160 ký tự
+  return { max_tokens: kind === 'proposal' ? 600 : 300 }
 }

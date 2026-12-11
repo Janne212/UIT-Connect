@@ -133,12 +133,26 @@ export function shorten(sentence: string, max: number): string {
   return (space > 0 ? cut.slice(0, space) : cut).replace(/[\s,;:–-]+$/, '') + '…'
 }
 
-/** Tóm tắt thành 1 câu, tối đa `max` ký tự: câu tiêu biểu nhất của văn bản */
-export function summarizeExtractive(text: string, max = 160): string {
+/**
+ * Tóm tắt trích câu, tối đa `max` ký tự: `count` câu tiêu biểu nhất (mặc định 1), giữ thứ tự gốc.
+ * Proposal (U-54) lấy 2 câu; câu thứ hai chỉ thêm khi còn đủ chỗ.
+ */
+export function summarizeExtractive(text: string, max = 160, count = 1): string {
   const ranked = rankSentences(text)
   if (!ranked.length) return ''
-  const best = ranked.reduce((a, b) => (b.score > a.score ? b : a))
-  return shorten(best.text, max)
+  const top = [...ranked].sort((a, b) => b.score - a.score)
+  const picked = [{ ...top[0], text: shorten(top[0].text, max) }]
+  let used = picked[0].text.length
+  for (const s of top.slice(1)) {
+    if (picked.length >= count) break
+    if (used + 1 + s.text.length > max) continue
+    picked.push(s)
+    used += 1 + s.text.length
+  }
+  return picked
+    .sort((a, b) => a.index - b.index)
+    .map((s) => s.text)
+    .join(' ')
 }
 
 /**

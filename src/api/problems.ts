@@ -30,6 +30,15 @@ export function getProblemState(p: Problem): ProblemState {
   return connected ? 'connected' : 'open'
 }
 
+/**
+ * U-55: bài toán đã giải quyết (có kết nối hoàn thành). Chế độ Supabase theo BusinessProblem.solve_status (ai cũng đọc
+ * được); dữ liệu mẫu theo kết nối hoàn thành.
+ */
+export function isProblemSolved(p: Problem): boolean {
+  if (BACKEND && p.solveStatus) return p.solveStatus === 'solved'
+  return read().connections.some((c) => c.problemId === p.id && c.status === 'completed')
+}
+
 export interface ProblemFilters {
   query?: string
   field?: string

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import FormField from '@/components/ui/formfield/formfield'
 import Icon from '@/components/ui/icon/icon'
 import Textarea from '@/components/ui/input/textarea'
@@ -10,11 +10,13 @@ import type { Attachment } from '@/types'
 type UcaiState = 'idle' | 'reading' | 'thinking' | 'erasing' | 'writing' | 'error'
 /** Nguồn tóm tắt: ô mô tả hoặc các tệp PDF chọn từ máy */
 type UcaiSource = 'description' | 'files'
+/** U-54: proposal = mô tả proposal ở form tạo kết nối (tóm tắt chính nội dung ô, 2-3 câu) */
+type UcaiKind = 'problem' | 'product' | 'proposal'
 
 /** Gọi /api/ai/summarize và nhận chữ trả về dần. Trả về cách server tóm tắt (header X-UCAI-Mode) */
 async function streamSummary(
   text: string,
-  kind: 'problem' | 'product',
+  kind: UcaiKind,
   signal: AbortSignal,
   onChunk: (s: string) => void,
 ) {
@@ -45,12 +47,17 @@ export interface UcaiSummaryFieldProps {
   onChange: (v: string) => void
   /** Mô tả gốc để tóm tắt */
   source: string
-  kind: 'problem' | 'product'
+  kind: UcaiKind
   /** Tăng số này để tự tóm tắt (ví dụ khi rời ô mô tả mà ô tóm tắt còn trống) */
   trigger: number
   /** Tệp đính kèm của form: có tệp PDF chọn từ máy thì tóm tắt được từ nội dung tệp */
   attachments?: Attachment[]
   error?: string
+  /** U-54: thay dòng gợi ý mặc định (khi không có lỗi) */
+  hint?: ReactNode
+  rows?: number
+  maxLength?: number
+  placeholder?: string
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -72,6 +79,10 @@ export default function UcaiSummaryField({
   trigger,
   attachments = [],
   error,
+  hint,
+  rows = 2,
+  maxLength,
+  placeholder,
 }: UcaiSummaryFieldProps) {
   const [state, setState] = useState<UcaiState>('idle')
   const [message, setMessage] = useState('')
@@ -216,9 +227,11 @@ export default function UcaiSummaryField({
           <span className="text-danger">{message}</span>
         ) : quick && state === 'idle' ? (
           <span className="inline-flex items-center gap-1 text-text-3">
-            <Icon name="sparkles" size={11} className="text-brand" /> Tóm tắt nhanh: câu tiêu biểu nhất của
+            <Icon name="sparkles" size={11} className="text-brand" /> Tóm tắt nhanh: trích câu tiêu biểu của
             nội dung (chưa dùng mô hình AI), hãy xem lại.
           </span>
+        ) : hint ? (
+          hint
         ) : (
           <span className="inline-flex items-center gap-1 text-text-3">
             <Icon name="sparkles" size={11} className="text-brand" /> UCAI tự tóm tắt khi bạn nhập xong mô tả
@@ -230,7 +243,9 @@ export default function UcaiSummaryField({
       <div className="relative">
         <Textarea
           id={id}
-          rows={2}
+          rows={rows}
+          maxLength={maxLength}
+          placeholder={placeholder}
           value={value}
           readOnly={busy}
           onChange={(e) => {

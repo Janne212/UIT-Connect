@@ -10,7 +10,8 @@ import { THEME_INIT_SCRIPT } from '@/lib/theme'
 import { SITE } from '@/constants/site'
 
 export const metadata: Metadata = {
-  title: { default: SITE.name, template: `%s · ${SITE.name}` },
+  // U-66: tab trình duyệt chỉ hiện tên trang (vd "Thông báo"), không kèm " · UIT Connect"; trang chủ vẫn là "UIT Connect"
+  title: { default: SITE.name, template: '%s' },
   description: SITE.description,
   icons: { icon: '/logo-icon.svg' },
 }

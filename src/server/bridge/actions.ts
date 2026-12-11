@@ -64,7 +64,7 @@ async function reasonId(db: DB, context: ReasonContext, label: string, note: str
   if (exact) return { reasonOptionId: exact.id, reasonNote: note }
   const other = data.find((r) => r.is_other)
   if (!other) throw new BridgeError('Không tìm thấy lý do phù hợp')
-  return { reasonOptionId: other.id, reasonNote: [label, note].filter(Boolean).join(' — ') }
+  return { reasonOptionId: other.id, reasonNote: [label, note].filter(Boolean).join(' - ') }
 }
 
 const COLLAB_BY_LABEL = Object.fromEntries(Object.entries(COLLABORATION_TYPE_LABEL).map(([k, v]) => [v, k])) as Record<string, CollaborationType>
@@ -170,7 +170,7 @@ export async function requestPasswordResetAction(email: string): Promise<BridgeR
   return { ok: true, data: true } // luôn thành công: không lộ email nào đã đăng ký
 }
 
-// D-01: chuyển từ lớp cũ src/server/actions/auth.ts (đã xóa). Dùng cho trang /reset-password (L-12, chưa có giao diện):
+// D-01: chuyển từ lớp cũ src/server/actions/auth.ts (đã xóa). Dùng cho trang /reset-password (L-12, `updatePassword`):
 // liên kết khôi phục mở phiên tạm qua /auth/confirm, đổi mật khẩu xong thì đăng xuất để đăng nhập lại.
 export async function updatePasswordAction(password: string, confirm: string): Promise<BridgeResult<true>> {
   const parsed = resetPasswordSchema.safeParse({ password, confirm })
@@ -604,7 +604,7 @@ export async function sendConnectionRequestAction(input: {
         technicalProposal: idea.data.idea,
       }
     }
-    const parsed = createConnectionSchema.safeParse({ ...payload, ttlDays: ttl.defaultDays })
+    const parsed = createConnectionSchema.safeParse({ ...payload, ttlDays: ttl.defaultDays }) // U-54: cố định 7 ngày kể từ ngày gửi
     if (!parsed.success) return zodFail(parsed.error)
     const res = await conn.createConnectionRequest(v.db, { id: me.id, role: me.role }, parsed.data, ttl.options)
     if (!res?.ok || !res.id) return { ok: false, error: res?.error ?? 'Có lỗi xảy ra, vui lòng thử lại' }
@@ -740,7 +740,7 @@ export async function updateStudentAction(patch: Partial<Student>): Promise<Brid
     }
     const experiences = patch.experiences?.map((e) => {
       const d = periodDates(e.period)
-      if (!d) throw new BridgeError(`Thời gian "${e.period}" chưa đúng dạng MM/YYYY – MM/YYYY (hoặc NAY)`, 'experiences')
+      if (!d) throw new BridgeError(`Thời gian "${e.period}" chưa đúng dạng MM/YYYY - MM/YYYY (hoặc NAY)`, 'experiences')
       return { id: e.id, title: e.title, organization: e.organization, description: e.description, ...d }
     })
     const input = {
@@ -753,7 +753,7 @@ export async function updateStudentAction(patch: Partial<Student>): Promise<Brid
       skills: patch.skills && [
         ...patch.skills.languages.map((name) => ({ group: 'languages', name })),
         ...patch.skills.tools.map((name) => ({ group: 'tools', name })),
-        ...patch.skills.foreign.map((f) => { const [name, level] = f.split(/\s+—\s+/); return { group: 'foreign', name, level } }),
+        ...patch.skills.foreign.map((f) => { const [name, level] = f.split(/\s+[—–-]\s+/); return { group: 'foreign', name, level } }),
       ],
       experiences,
       achievements: patch.achievements?.map((a) => ({ id: a.id, title: a.title, year: a.year })),
@@ -818,7 +818,7 @@ export async function adminUpdateAccountAction(id: string, patch: AdminAccountPa
     if (patch.active !== undefined) p.is_active = patch.active
     if (patch.studentCode !== undefined) {
       const code = patch.studentCode.trim()
-      if (code && !/^[0-9]{6,12}$/.test(code)) throw new BridgeError('MSSV gồm 6–12 chữ số', 'studentCode')
+      if (code && !/^[0-9]{6,12}$/.test(code)) throw new BridgeError('MSSV gồm 6-12 chữ số', 'studentCode')
       p.student_code = code
     }
     if (!Object.keys(p).length) return { ok: true, data: true }

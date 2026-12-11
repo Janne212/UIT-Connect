@@ -277,7 +277,7 @@ export const ACHIEVEMENTS = [
   {
     title: 'Giải Nhì ICPC Asia Pacific vòng quốc gia',
     description:
-      'Đội tuyển lập trình của trường vào vòng khu vực châu Á – Thái Bình Dương, xếp trong nhóm dẫn đầu các trường kỹ thuật phía Nam.',
+      'Đội tuyển lập trình của trường vào vòng khu vực châu Á - Thái Bình Dương, xếp trong nhóm dẫn đầu các trường kỹ thuật phía Nam.',
     meta: 'Đội tuyển ICPC UIT · 2025',
   },
   {
@@ -327,7 +327,11 @@ export const ACHIEVEMENTS = [
 /**
  * U-28: 6 khoa của trường, logo và website chính thức (đối chiếu ngày 08/12/2026: ce.uit.edu.vn chuyển sang
  * fce.uit.edu.vn, fit.uit.edu.vn chuyển sang ise.uit.edu.vn). Logo tải từ website của từng khoa, lưu ở
- * public/images/faculties/. Logo màu trắng (darkLogo) đặt trên nền xanh đậm. Tổng số sản phẩm = 340 (ô "340+").
+ * public/images/faculties/. Tổng số sản phẩm = 340 (ô "340+").
+ * U-53: chỉ giữ logo của khoa, mọi logo trên nền trắng như nhau: NC, ISE bỏ phần logo trường dính kèm (NC: logo trường
+ * bên trái; ISE: chữ "20" kỷ niệm có logo trường), IS đổi logo trắng sang xanh đậm (trước đặt riêng trên nền xanh).
+ * U-59: SE, CE chỉ giữ biểu tượng (bỏ tên khoa dài kèm theo): SE dùng Logo_CNPM.png 500×500 của se.uit.edu.vn thu nhỏ,
+ * CE cắt phần biểu tượng chữ E bên trái của logo FCE.
  * U-41: productCount chỉ dùng ở chế độ BACKEND; chế độ dữ liệu mẫu đếm sản phẩm đã duyệt theo khoa.
  */
 export const FACULTIES: {
@@ -337,7 +341,6 @@ export const FACULTIES: {
   productCount: number
   logo: string
   website: string
-  darkLogo?: boolean
 }[] = [
   {
     code: 'CS',
@@ -362,7 +365,6 @@ export const FACULTIES: {
     productCount: 56,
     logo: '/images/faculties/is.png',
     website: 'https://httt.uit.edu.vn',
-    darkLogo: true,
   },
   {
     code: 'NC',

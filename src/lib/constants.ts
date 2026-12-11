@@ -103,4 +103,14 @@ export const CONNECTION_BUCKET = 'connection-attachments';
 // L-11: tệp bài đăng theo frontend (JPG, PNG, PDF ≤ 10 MB); tệp kết nối 20 MB cho đề xuất PDF / DOCX / PPTX (C-05)
 export const DEFAULT_POST_MAX_MB = 10;
 export const DEFAULT_CONNECTION_MAX_MB = 20;
+// U-54: hồ sơ proposal ở form tạo kết nối tối đa 10 MB (như tệp bài đăng). Database vẫn cho tệp kết nối 20 MB
+// (connection_attachment_max_mb, dùng chung với biên bản hủy): hạ riêng cho proposal ở docs/TRANG-THAI.md mục 21
+export const PROPOSAL_MAX_MB = 10;
 export const PAGE_SIZE = 12;
+// U-50: nhóm có tối đa 10 thành viên. Hiện chỉ kiểm ở giao diện + src/api (chế độ dữ liệu mẫu chặn hẳn); database chưa
+// có ràng buộc (docs/TRANG-THAI.md mục 21): khi thêm SystemSetting `team_max_members` thì đọc từ đó, giá trị này là dự phòng
+export const GROUP_MAX_MEMBERS = 10;
+// U-51: lựa chọn thời hạn phản hồi yêu cầu kết nối, dự phòng khi chưa đọc được SystemSetting
+// (connection_ttl_options_days, connection_default_ttl_days); chế độ Supabase lấy giá trị thật lúc tải dữ liệu của tôi
+export const CONNECTION_TTL_OPTIONS_DAYS = [3, 7, 14, 30];
+export const CONNECTION_TTL_DEFAULT_DAYS = 7;

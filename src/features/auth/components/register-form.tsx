@@ -23,9 +23,9 @@ import { COHORT_OPTIONS, MAJOR_OPTIONS, facultyOfMajor } from '@/constants/optio
 import { useAction } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, isPhone, isUrl, type Errors } from '@/lib/validate'
-import PostGateNotice from './post-gate-notice'
 
-type Field = 'name' | 'representative' | 'email' | 'major' | 'cohort' | 'phone' | 'website' | 'password' | 'agree'
+type Field =
+  'name' | 'representative' | 'email' | 'major' | 'cohort' | 'phone' | 'website' | 'password' | 'agree'
 
 const noSubscribe = () => () => {}
 const readNext = () => new URLSearchParams(window.location.search).get('next')
@@ -36,12 +36,14 @@ const readNext = () => new URLSearchParams(window.location.search).get('next')
  * L-14: `complete` = hoàn tất đăng ký sau khi đăng nhập lần đầu bằng Google / Apple (không có ô email, mật khẩu).
  */
 export default function RegisterForm({
-  type,
+  type: initialType,
   complete,
 }: {
   type: AccountType
   complete?: { email: string; name: string; oauth?: OAuthProfile; switchHref: (type: AccountType) => string }
 }) {
+  // U-71: đổi Sinh viên / Doanh nghiệp ngay trong form (không tải trang khác): công tắc trượt liền, chữ đã nhập giữ nguyên
+  const [type, setType] = useState<AccountType>(initialType)
   const isStudent = type === 'student'
   const { signIn } = useSession()
   // U-42: trang đích sau khi đăng ký (khách bấm "Tạo tài khoản" ở popup "Đăng nhập để xem chi tiết"). Đọc sau khi
@@ -130,7 +132,8 @@ export default function RegisterForm({
           ? 'Vui lòng nhập họ và tên.'
           : 'Vui lòng nhập tên doanh nghiệp.'
         : undefined,
-      representative: !isStudent && !form.representative.trim() ? 'Vui lòng nhập họ tên người đại diện.' : undefined,
+      representative:
+        !isStudent && !form.representative.trim() ? 'Vui lòng nhập họ tên người đại diện.' : undefined,
       email: complete
         ? undefined
         : !form.email.trim()
@@ -160,12 +163,32 @@ export default function RegisterForm({
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      {!complete && (
-        <PostGateNotice next={nextPath}>
-          Tạo tài khoản để xem chi tiết bài đăng, xong sẽ quay lại bài này.
-        </PostGateNotice>
-      )}
-      <AccountTypeSelector value={type} next={nextPath} hrefFor={complete?.switchHref} />
+      {/* U-70: bỏ dòng báo "Đăng nhập / Tạo tài khoản để xem chi tiết bài đăng" (popup ở trang bài đã báo lý do) */}
+      <AccountTypeSelector
+        value={type}
+        next={nextPath}
+        hrefFor={complete?.switchHref}
+        onSelect={(t, href) => {
+          setType(t)
+          setErrors({})
+          action.setError(null)
+          // Google / Apple: họ tên điền sẵn vào ô họ tên (SV) / người đại diện (DN) nếu ô đó còn trống
+          if (complete)
+            setForm((f) =>
+              t === 'company'
+                ? {
+                    ...f,
+                    // ô Tên doanh nghiệp không giữ họ tên cá nhân điền sẵn
+                    name: f.name === complete.name ? '' : f.name,
+                    representative: f.representative || complete.name,
+                  }
+                : { ...f, name: f.name || complete.name },
+            )
+          // đổi địa chỉ, tiêu đề tab theo loại (tải lại trang vẫn đúng form); Next đồng bộ history với router
+          window.history.replaceState(null, '', href)
+          if (!complete) document.title = t === 'student' ? 'Đăng ký sinh viên' : 'Đăng ký doanh nghiệp'
+        }}
+      />
       <FormField
         label={isStudent ? 'Họ và tên' : 'Tên doanh nghiệp'}
         htmlFor="name"
@@ -181,8 +204,10 @@ export default function RegisterForm({
           placeholder={isStudent ? 'Nguyễn Thị Vân' : 'Công ty TNHH FPT Software'}
         />
       </FormField>
+      {/* U-78: ô riêng của từng loại hiện dần khi đổi công tắc (không bật ra cứng) */}
       {!isStudent && (
         <FormField
+          className="animate-fade-in"
           label="Họ tên người đại diện"
           htmlFor="representative"
           required
@@ -217,7 +242,7 @@ export default function RegisterForm({
         />
       </FormField>
       {isStudent && (
-        <div className="grid gap-4 sm:grid-cols-[1.3fr_1fr]">
+        <div className="grid animate-fade-in gap-4 sm:grid-cols-[1.3fr_1fr]">
           <FormField
             label="Ngành"
             htmlFor="major"
@@ -261,7 +286,7 @@ export default function RegisterForm({
         />
       </FormField>
       {!isStudent && (
-        <FormField label="Website" htmlFor="website" error={err('website')}>
+        <FormField className="animate-fade-in" label="Website" htmlFor="website" error={err('website')}>
           <TextInput
             id="website"
             value={form.website}
@@ -301,8 +326,8 @@ export default function RegisterForm({
               và{' '}
               <Link href="/privacy" target="_blank" className="font-semibold text-brand hover:underline">
                 chính sách dữ liệu
-              </Link>{' '}
-              của UIT Connect.
+              </Link>
+              .
             </>
           }
         />

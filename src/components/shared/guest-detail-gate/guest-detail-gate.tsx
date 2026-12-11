@@ -57,7 +57,7 @@ export default function GuestDetailGate() {
           Đăng nhập xong bạn sẽ quay lại đúng bài này.
         </p>
         <div className="mt-5 flex w-full flex-col gap-2">
-          <LinkButton href={`/login${next}`} fullWidth onClick={close}>
+          <LinkButton href={`/login${next}`} variant="accent" fullWidth onClick={close}>
             Đăng nhập
           </LinkButton>
           {/* bài toán thường do sinh viên tìm, sản phẩm do doanh nghiệp tìm; ở form đăng ký vẫn đổi loại được */}

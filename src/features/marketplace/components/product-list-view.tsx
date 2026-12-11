@@ -21,12 +21,19 @@ import { useApi } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import CardGridSkeleton from './card-grid-skeleton'
 import ProductCardItem from './product-card-item'
+import MarketplaceCta, { hasMarketplaceCta, isFewPosts } from './marketplace-cta'
 import ResultsBar, { useListLayout } from './results-bar'
 import { useMarketplaceFilters } from './use-marketplace-filters'
 
 const SELECTS = [
   // U-19: Lĩnh vực và Kỹ năng chọn được nhiều giá trị
-  { key: 'fields', label: 'Lĩnh vực', options: FIELD_OPTIONS, placeholder: 'Tất cả lĩnh vực', multiple: true },
+  {
+    key: 'fields',
+    label: 'Lĩnh vực',
+    options: FIELD_OPTIONS,
+    placeholder: 'Tất cả lĩnh vực',
+    multiple: true,
+  },
   { key: 'skills', label: 'Kỹ năng', options: SKILL_OPTIONS, placeholder: 'Tất cả kỹ năng', multiple: true },
   { key: 'kind', label: 'Phân loại', options: PRODUCT_KIND_OPTIONS, placeholder: 'Tất cả phân loại' },
   { key: 'sort', label: 'Sắp xếp', options: SORT_OPTIONS, placeholder: 'Mới nhất' },
@@ -84,6 +91,13 @@ export default function ProductListView() {
       label: SORT_OPTIONS.find((o) => o.value === f.applied.sort)?.label ?? '',
     },
   ].filter(Boolean) as AppliedFilter[]
+  // U-64: nền tảng mới lập / ít bài (không lọc gì): khung mời đăng bài / đăng ký như ở trang chủ
+  const showCta =
+    isFewPosts(
+      data?.total,
+      appliedLabels.some((l) => l.key !== 'sort'),
+    ) && hasMarketplaceCta(session?.role)
+  const cta = <MarketplaceCta kind="products" role={session?.role} total={total} />
 
   return (
     <PageContainer className="flex flex-col gap-6">
@@ -123,6 +137,8 @@ export default function ProductListView() {
       ) : loading && !data ? (
         // U-39: khung chờ đúng dạng đang chọn (thẻ / danh sách)
         <CardGridSkeleton count={layout === 'list' ? 4 : 6} layout={layout} />
+      ) : total === 0 && showCta ? (
+        cta
       ) : total === 0 ? (
         <EmptyState
           variant="card"
@@ -142,13 +158,18 @@ export default function ProductListView() {
           >
             {(data?.items ?? []).map((p, i) => (
               // U-35: thẻ hiện lần lượt (tải xong, đổi trang / bộ lọc / dạng hiển thị); `grid` để thẻ cao bằng ô
-              <div key={p.id} className="grid animate-rise-in" style={{ animationDelay: `${Math.min(i, 8) * 55}ms` }}>
+              <div
+                key={p.id}
+                className="grid animate-rise-in"
+                style={{ animationDelay: `${Math.min(i, 8) * 55}ms` }}
+              >
                 <ProductCardItem product={p} layout={layout} />
               </div>
             ))}
           </div>
           {/* U-16: dòng "Hiển thị…" đã chuyển lên dưới ô tìm kiếm; ở đây chỉ còn các nút trang */}
           <Pagination page={f.page} totalPages={totalPages} onPageChange={f.setPage} />
+          {showCta && cta}
         </>
       )}
     </PageContainer>

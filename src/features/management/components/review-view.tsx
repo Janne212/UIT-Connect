@@ -106,7 +106,7 @@ export default function ReviewView() {
     {
       key: 'deadline',
       header: 'Hạn nhận',
-      render: (r) => (r.deadline && r.status !== 'rejected' ? formatDate(r.deadline) : '—'),
+      render: (r) => (r.deadline && r.status !== 'rejected' ? formatDate(r.deadline) : '-'),
     },
     {
       key: 'more',

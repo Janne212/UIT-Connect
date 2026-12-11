@@ -275,7 +275,7 @@ export default function ConnectionsView() {
             description={empty.description}
             action={
               tab === 'pending' && !query ? (
-                <LinkButton href={isCompany ? '/products' : '/problems'}>
+                <LinkButton href={isCompany ? '/products' : '/problems'} variant="accent">
                   {isCompany ? 'Khám phá sản phẩm' : 'Khám phá bài toán'}
                 </LinkButton>
               ) : undefined

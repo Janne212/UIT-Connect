@@ -13,6 +13,7 @@ import {
   signInAction,
   signOutAction,
   startOAuthAction,
+  updatePasswordAction,
   type OAuthProvider,
 } from '@/server/bridge/actions'
 
@@ -215,6 +216,26 @@ export async function requestPasswordReset(email: string) {
   const exists = read().accounts.some((a) => a.email.toLowerCase() === email.trim().toLowerCase())
   if (!exists) throw new ApiError('Không tìm thấy tài khoản với email này.', 'email')
   return true
+}
+
+/**
+ * L-12: đặt mật khẩu mới từ liên kết trong email khôi phục (trang /reset-password).
+ * Chế độ Supabase: liên kết mở phiên tạm qua /auth/confirm; đổi xong server đăng xuất để đăng nhập lại bằng mật khẩu
+ * mới. Chế độ dữ liệu mẫu không có email: trang "Đã gửi email khôi phục" mở thẳng /reset-password?email=… (`email`).
+ */
+export async function updatePassword(password: string, confirm: string, email?: string | null) {
+  if (BACKEND) return act(updatePasswordAction(password, confirm), { refresh: false })
+  await delay(null, 300)
+  if (password.length < 8) throw new ApiError('Mật khẩu tối thiểu 8 ký tự.', 'password')
+  if (password !== confirm) throw new ApiError('Mật khẩu nhập lại không khớp.', 'confirm')
+  const acc = email ? read().accounts.find((a) => a.email.toLowerCase() === email.trim().toLowerCase()) : undefined
+  if (!acc) throw new ApiError('Liên kết đặt lại mật khẩu không hợp lệ hoặc đã hết hạn. Hãy yêu cầu lại.')
+  if (acc.password === password) throw new ApiError('Mật khẩu mới phải khác mật khẩu cũ.', 'password')
+  write((db) => {
+    const a = db.accounts.find((x) => x.id === acc.id)
+    if (a) a.password = password
+  })
+  return true as const
 }
 
 /** Danh sách tài khoản test (chỉ dùng cho thanh đổi vai trò khi chạy dev) */

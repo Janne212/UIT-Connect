@@ -3,7 +3,7 @@ import { dateVN, daysLeftVN, formatVN } from './time'
 
 /** 2026-10-05 -> 05/10/2026. Thời điểm có múi giờ (từ backend) đổi sang ngày theo giờ Việt Nam trước. */
 export function formatDate(iso?: string): string {
-  if (!iso) return '—'
+  if (!iso) return '-'
   const [y, m, d] = (hasZone(iso) ? dateVN(iso) : iso.slice(0, 10)).split('-')
   return `${d}/${m}/${y}`
 }

@@ -103,7 +103,7 @@ export default function AdminAccountsView() {
     e.preventDefault()
     if (!editing) return
     const code = draft.studentCode.trim()
-    if (draft.role === 'student' && code && !/^[0-9]{6,12}$/.test(code)) return setDraftError('MSSV gồm 6–12 chữ số.')
+    if (draft.role === 'student' && code && !/^[0-9]{6,12}$/.test(code)) return setDraftError('MSSV gồm 6-12 chữ số.')
     const patch: AdminAccountPatch = {}
     if (draft.role !== editing.role) patch.role = draft.role
     if (draft.role === 'student' && code !== editing.studentCode) patch.studentCode = code
@@ -134,7 +134,7 @@ export default function AdminAccountsView() {
       header: 'Thông tin',
       render: (a) => (
         <div>
-          <p>{a.detail || '—'}</p>
+          <p>{a.detail || '-'}</p>
           {a.role === 'student' && (
             <p className="mt-0.5 text-caption text-text-3">MSSV: {a.studentCode || 'chưa có'}</p>
           )}
@@ -157,7 +157,7 @@ export default function AdminAccountsView() {
       className: 'w-16 text-center',
       render: (a) =>
         isMe(a) ? (
-          <span className="text-caption text-text-3">—</span>
+          <span className="text-caption text-text-3">-</span>
         ) : (
           <div className="flex justify-center">
             <TableRowActions
@@ -310,7 +310,7 @@ export default function AdminAccountsView() {
             <FormField
               label="MSSV"
               htmlFor="admin-code"
-              hint="6–12 chữ số; để trống nếu chưa có."
+              hint="6-12 chữ số; để trống nếu chưa có."
               error={draftError || undefined}
             >
               <TextInput

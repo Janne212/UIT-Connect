@@ -16,7 +16,6 @@ import { COMPLETE_SIGNUP_PATH } from '@/constants/roles'
 import { useAction } from '@/hooks/use-api'
 import { useSession } from '@/hooks/use-session'
 import { hasErrors, isEmail, type Errors } from '@/lib/validate'
-import PostGateNotice from './post-gate-notice'
 
 type Field = 'email' | 'password'
 
@@ -100,7 +99,7 @@ export default function LoginForm() {
 
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4">
-      <PostGateNotice next={nextPath}>Đăng nhập để xem chi tiết bài đăng.</PostGateNotice>
+      {/* U-70: bỏ dòng báo "Đăng nhập / Tạo tài khoản để xem chi tiết bài đăng" (popup ở trang bài đã báo lý do) */}
       <FormField label="Email" htmlFor="email" required error={fieldError('email')}>
         <TextInput
           id="email"

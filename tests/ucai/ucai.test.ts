@@ -226,6 +226,19 @@ data: [DONE]
     assert.equal(r.body, 'Dự báo nhu cầu.')
   })
 
+  test('U-54 proposal: trích câu lấy 2 câu (≤ 400 ký tự), mô hình được nhận prompt proposal và max_tokens lớn hơn', async () => {
+    const local = await call(DESC, 'proposal')
+    assert.equal(local.mode, 'local')
+    assert.equal(local.body, summarizeExtractive(DESC, 400, 2))
+    assert.ok(local.body.length <= 400)
+    assert.ok(local.body.split(/(?<=\.)\s/).length >= 2, local.body)
+    useFakeModel((_req, res) => sse(res, ['Nhóm đề xuất mô hình dự báo.']))
+    await call(DESC, 'proposal')
+    const body = seen.body as unknown as { max_tokens: number; messages: { role: string; content: string }[] }
+    assert.match(body.messages[0].content, /proposal/)
+    assert.equal(body.max_tokens, 600)
+  })
+
   test('có AI_BASE_URL mà thiếu AI_MODEL -> 500 báo lỗi cấu hình', async () => {
     process.env.AI_BASE_URL = 'http://127.0.0.1:1/v1'
     const r = await call(DESC)

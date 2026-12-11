@@ -7,12 +7,13 @@ import type {
   Session,
 } from '@/types'
 import { daysLeft, matches } from '@/lib/format'
+import { CONNECTION_TTL_DEFAULT_DAYS, CONNECTION_TTL_OPTIONS_DAYS } from '@/lib/constants'
 import { ApiError } from './errors'
 import { delay, newId, nowISO, prime, read, todayISO, write, type MockDB } from './mock/db'
 import { storeMockFiles } from './mock/files'
 import { pushNotification } from './notifications'
 import { BACKEND } from './backend/config'
-import { act, call, ensure, refresh, remember } from './backend/client'
+import { act, bootstrap, call, ensure, meta, refresh, remember } from './backend/client'
 import { attachProposal, uploadAttachments } from './backend/upload'
 import {
   acceptConnectionAction,
@@ -118,6 +119,30 @@ export async function listMyConnections(session: Session, tab: ConnectionTab = '
     ),
   )
   return delay(items)
+}
+
+/**
+ * U-52: kết nối đã hoàn thành cho tab "Kết nối đã hoàn thành" ở hồ sơ sinh viên (kết nối cá nhân + kết nối của các nhóm
+ * sinh viên đang tham gia) và hồ sơ nhóm. Mới nhất trước.
+ * Chế độ Supabase: lớp nối chưa có hàm đọc riêng. RLS của ConnectionRequest chỉ cho hai bên của kết nối (và giảng viên)
+ * đọc, nên tạm lọc trong các kết nối của người đang xem: chủ hồ sơ / thành viên nhóm thấy đủ, người khác chỉ thấy kết
+ * nối mình tham gia. Việc của backend: RPC đọc thông tin công khai của kết nối đã hoàn thành (docs/TRANG-THAI.md mục 21).
+ */
+export async function listCompletedConnections(target: { studentId?: string; groupId?: string }) {
+  if (BACKEND && !meta.ready) await bootstrap()
+  const db = read()
+  const groupIds = target.groupId
+    ? [target.groupId]
+    : db.groups.filter((g) => g.members.some((m) => m.studentId === target.studentId)).map((g) => g.id)
+  const items = db.connections
+    .filter(
+      (c) =>
+        c.status === 'completed' &&
+        ((!!target.studentId && c.student.studentId === target.studentId) ||
+          (!!c.student.groupId && groupIds.includes(c.student.groupId))),
+    )
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return BACKEND ? items : delay(items)
 }
 
 export async function getConnection(id: string) {
@@ -345,6 +370,21 @@ export interface ConnectionSendResult {
   mail: ConnectionMailDelivery
 }
 
+/**
+ * U-51: thời hạn phản hồi (ngày) của yêu cầu kết nối. Chế độ Supabase đọc SystemSetting (connection_ttl_options_days,
+ * connection_default_ttl_days) lúc tải dữ liệu của tôi. U-54: form tạo kết nối dùng cố định defaultDays (7 ngày kể từ
+ * ngày gửi), người gửi không chọn.
+ */
+export function connectionTtlOptions(): { options: number[]; defaultDays: number } {
+  if (BACKEND) return meta.ttl
+  return { options: CONNECTION_TTL_OPTIONS_DAYS, defaultDays: CONNECTION_TTL_DEFAULT_DAYS }
+}
+
+/** Chế độ dữ liệu mẫu: thời điểm hết hạn phản hồi = lúc gửi + thời hạn mặc định (U-54) */
+function mockExpiry() {
+  return new Date(Date.now() + connectionTtlOptions().defaultDays * 86_400_000).toISOString()
+}
+
 export interface ProblemRequestInput extends ProblemConnectionInput {
   /** Mô tả cơ bản ý tưởng triển khai (lưu vào Đề xuất kỹ thuật) */
   idea: string
@@ -435,6 +475,7 @@ export async function sendProblemConnection(
       (party.groupId ? c.student.groupId === party.groupId : c.student.studentId === party.studentId),
   )
   if (duplicated) throw new ApiError('Bạn (hoặc nhóm) đã gửi yêu cầu kết nối tới bài toán này.')
+  const expiresAt = mockExpiry()
   const [attachment] = await storeMockFiles([input.proposal])
 
   const id = newId('cn')
@@ -457,6 +498,7 @@ export async function sendProblemConnection(
       progress: 0,
       createdAt: todayISO(),
       updatedAt: nowISO(),
+      expiresAt,
       message: input.message.trim() || undefined,
       mails: input.mail ? [mockMail('request', session.userId, input.mail)] : [],
     }
@@ -468,6 +510,22 @@ export async function sendProblemConnection(
       'Yêu cầu kết nối mới',
       `${studentPartyName(c, d)} gửi đề xuất cho bài toán “${problem.title}”.`,
     )
+    // U-54: thành viên nhóm còn trong danh sách người nhận của form được báo trên nền tảng (bỏ khỏi danh sách = không
+    // báo, không nhận email). Chế độ Supabase database chưa báo cho thành viên (docs/TRANG-THAI.md mục 21)
+    const group = party.groupId ? d.groups.find((g) => g.id === party.groupId) : undefined
+    const sender = d.students.find((x) => x.id === session.userId)?.name ?? 'Trưởng nhóm'
+    new Set(input.mail?.recipientIds ?? []).forEach((userId) => {
+      if (!group || userId === session.userId || !group.members.some((m) => m.studentId === userId)) return
+      pushNotification(d, {
+        userId,
+        category: 'connection',
+        badge: 'KN',
+        tone: 'info',
+        title: 'Nhóm đã gửi yêu cầu kết nối',
+        body: `${sender} gửi đề xuất cho bài toán “${problem.title}” thay mặt nhóm ${group.name}.`,
+        href: `/connections?open=${id}`,
+      })
+    })
   })
   return delay({ id, mail: input.mail ? 'sent' : 'none' }, 300)
 }
@@ -482,7 +540,10 @@ export async function inviteProductToProblem(
   input: { problemId: string; mail: ConnectionMailDraft },
 ): Promise<ConnectionSendResult> {
   if (!input.problemId) throw new ApiError('Hãy chọn bài toán muốn mời kết nối.', 'problemId')
-  if (BACKEND) return act(sendConnectionRequestAction({ problemId: input.problemId, productId, mail: input.mail }))
+  if (BACKEND)
+    return act(
+      sendConnectionRequestAction({ problemId: input.problemId, productId, mail: input.mail }),
+    )
   const db = read()
   const product = db.products.find((p) => p.id === productId)
   if (!product) throw new ApiError('Sản phẩm không tồn tại.')
@@ -503,6 +564,7 @@ export async function inviteProductToProblem(
       (party.groupId ? c.student.groupId === party.groupId : c.student.studentId === party.studentId),
   )
   if (duplicated) throw new ApiError('Bên sở hữu sản phẩm đã có yêu cầu đang chờ phản hồi cho bài toán này.')
+  const expiresAt = mockExpiry()
   const company = db.companies.find((c) => c.id === session.userId)
 
   const id = newId('cn')
@@ -525,6 +587,7 @@ export async function inviteProductToProblem(
       progress: 0,
       createdAt: todayISO(),
       updatedAt: nowISO(),
+      expiresAt,
       message: input.mail.body.trim(),
       mails: [mockMail('request', session.userId, input.mail)],
     }
@@ -638,6 +701,11 @@ export async function updateConnectionRequest(
       .split('\n')
       .map((l) => l.trim())
       .filter(Boolean)
+    // U-51: gửi lại thì gia hạn phản hồi thêm đúng thời hạn ban đầu, như RPC update_connection_request
+    if (c.expiresAt) {
+      const ttl = Math.max(86_400_000, Date.parse(c.expiresAt) - Date.parse(c.createdAt))
+      c.expiresAt = new Date(Date.now() + ttl).toISOString()
+    }
   })
   return delay(true)
 }
@@ -722,19 +790,40 @@ export async function reportProgress(id: string, session: Session) {
   return delay(true)
 }
 
-/** Luồng 7: Hoàn thành kết nối (doanh nghiệp đánh giá & kết thúc) */
+/**
+ * U-55: kết nối đã hoàn thành của một bài toán (nhóm / sinh viên thực hiện, sản phẩm hoàn thiện, mô tả kết quả) cho
+ * trang bài toán đã giải quyết. Chế độ Supabase chỉ có khi người xem là một bên của kết nối (RLS; docs/TRANG-THAI.md
+ * mục 21, U-55 (Supabase)), người khác chỉ thấy nhãn "Đã giải quyết".
+ */
+export function findProblemSolutionSync(problemId: string): Connection | undefined {
+  return read()
+    .connections.filter((c) => c.problemId === problemId && c.status === 'completed')
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))[0]
+}
+
+/**
+ * Luồng 7: Hoàn thành kết nối (doanh nghiệp đánh giá & kết thúc). U-55: kèm tệp sản phẩm hoàn thiện (không bắt buộc).
+ * Supabase: tải tệp lên trước khi hoàn thành (lúc kết nối còn đang triển khai, doanh nghiệp là một bên nên ghi được
+ * Attachment); tải lỗi thì chưa hoàn thành, báo để gửi lại.
+ */
 export async function completeConnection(
   id: string,
   session: Session,
   completion: NonNullable<Connection['completion']>,
 ) {
-  if (BACKEND) return act(completeConnectionAction(id, completion))
+  const { deliverableFile, ...rest } = completion
+  const deliverable = rest.deliverable.trim() || deliverableFile?.name.replace(/\.[^.]+$/, '') || ''
+  if (BACKEND) {
+    if (deliverableFile) await uploadAttachments('connection', id, [deliverableFile], 'deliverable')
+    return act(completeConnectionAction(id, { ...rest, deliverable }))
+  }
+  const [file] = deliverableFile ? await storeMockFiles([deliverableFile]) : []
   mutate(id, session, (c, db) => {
     if (c.status !== 'in_progress') return
     c.status = 'completed'
     c.stage = 3
     c.progress = 100
-    c.completion = completion
+    c.completion = { ...rest, deliverable, deliverableFile: file }
     notifyOtherSide(
       db,
       c,
