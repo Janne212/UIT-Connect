@@ -383,6 +383,14 @@ Kiểm thử: `typecheck`, `build`; `test:db` 438/438 (thêm 11 kiểm tra U-41:
 
 Kiểm thử: `typecheck`, `build`; `test:backend` 23/23 (`SEED=none`, thêm kiểm tra lọc theo slug và công nghệ chưa có nhãn); so `tagSlug` với `app.slugify` trên database local: 77/77 tên giống nhau (danh mục + tên thử như "C#", ".NET", "Đồ họa"). Chưa bấm thử trên trình duyệt.
 
+**Bài đăng đã kết nối (yêu cầu 11/12/2026, nhánh `fix/bai-dang-da-ket-noi`)**
+
+| Mã | Yêu cầu | Đã làm | Vị trí chính |
+|---|---|---|---|
+| U-85 | Bài toán / sản phẩm đã tạo kết nối: nút "Tạo kết nối bài toán / sản phẩm" thay bằng "Xem tiến trình kết nối", khác màu cam | Có kết nối đang chờ / đang triển khai của người xem (`findOpenConnectionSync`): nút xanh (`primary`) **Xem tiến trình kết nối** mở thẳng popup kết nối (đang triển khai: tab Tiến trình; đang chờ: tab Mô tả), phía trên một dòng trạng thái. Trước: bài toán là ô xanh nhạt "Đang triển khai / Đã gửi kết nối · Xem tiến trình"; sản phẩm vẫn để nút cam và chỉ có link nhỏ bên dưới. Sản phẩm giữ link **Mời vào bài toán khác** vì DN mời một sản phẩm vào nhiều bài toán được (C-05). Kết nối đã kết thúc (từ chối, rút, hủy, hết hạn, hoàn thành) thì nút tạo kết nối hiện lại như cũ | `problem-detail-view.tsx`, `product-detail-view.tsx` |
+
+Kiểm thử: `typecheck`, `build`. Chưa bấm thử trên trình duyệt, chưa có ảnh chụp.
+
 ## 21. Chưa sửa và tồn đọng
 
 **Tạm hoãn / còn làm dở (từ FLAW)**

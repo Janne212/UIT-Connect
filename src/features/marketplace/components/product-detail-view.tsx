@@ -130,27 +130,38 @@ export default function ProductDetailView({ id }: { id: string }) {
     )
   } else if (can(session.role, 'connectToProduct')) {
     // UC2 (C-05): doanh nghiệp mời chủ sản phẩm vào một bài toán của mình; mời được nhiều bài toán khác nhau
-    action = (
+    action = existing ? (
+      // U-85: đã tạo kết nối với sản phẩm (đang chờ / đang triển khai) thì nút "Tạo kết nối sản phẩm" (cam) thay bằng
+      // "Xem tiến trình kết nối" (xanh), mở thẳng popup kết nối (đang triển khai: tab Tiến trình). Vẫn mời được sản phẩm vào bài toán
+      // khác (C-05) qua liên kết nhỏ bên dưới.
       <div className="flex flex-col gap-2">
-        {product.status === 'approved' ? (
-          <Button variant="accent" fullWidth onClick={() => setConnectOpen(true)}>
-            Tạo kết nối sản phẩm
-          </Button>
-        ) : (
-          // U-38: bên của một kết nối cũ xem được bài đã ẩn / chưa duyệt nhưng không gửi kết nối mới được
-          <Button fullWidth disabled>
-            Sản phẩm chưa công khai
-          </Button>
-        )}
-        {existing && (
-          <Link
-            href={`/connections?open=${existing.id}`}
+        <p className="text-center text-caption text-text-2">
+          {existing.status === 'in_progress'
+            ? 'Kết nối với sản phẩm này đang triển khai.'
+            : 'Đã gửi kết nối tới sản phẩm này, đang chờ phản hồi.'}
+        </p>
+        <LinkButton href={`/connections?open=${existing.id}`} variant="primary" fullWidth>
+          Xem tiến trình kết nối
+        </LinkButton>
+        {product.status === 'approved' && (
+          <button
+            type="button"
+            onClick={() => setConnectOpen(true)}
             className="text-center text-caption font-semibold text-brand hover:underline"
           >
-            Đã có kết nối với sản phẩm này · Xem tiến trình
-          </Link>
+            Mời vào bài toán khác
+          </button>
         )}
       </div>
+    ) : product.status === 'approved' ? (
+      <Button variant="accent" fullWidth onClick={() => setConnectOpen(true)}>
+        Tạo kết nối sản phẩm
+      </Button>
+    ) : (
+      // U-38: bên của một kết nối cũ xem được bài đã ẩn / chưa duyệt nhưng không gửi kết nối mới được
+      <Button fullWidth disabled>
+        Sản phẩm chưa công khai
+      </Button>
     )
   } else {
     action = (

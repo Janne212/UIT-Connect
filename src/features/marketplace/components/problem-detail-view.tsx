@@ -165,12 +165,16 @@ export default function ProblemDetailView({ id }: { id: string }) {
         </Link>
       </div>
     ) : existing ? (
-      <Link
-        href={`/connections?open=${existing.id}`}
-        className="flex h-11 w-full items-center justify-center rounded-control bg-brand-soft text-body font-semibold text-brand"
-      >
-        {existing.status === 'in_progress' ? 'Đang triển khai' : 'Đã gửi kết nối'} · Xem tiến trình
-      </Link>
+      // U-85: đã tạo kết nối (đang chờ / đang triển khai) thì nút "Tạo kết nối bài toán" (cam) thay bằng
+      // "Xem tiến trình kết nối" (xanh), mở thẳng popup kết nối (đang triển khai: tab Tiến trình)
+      <div className="flex flex-col gap-2">
+        <p className="text-center text-caption text-text-2">
+          {existing.status === 'in_progress' ? 'Kết nối đang triển khai.' : 'Đã gửi kết nối, đang chờ phản hồi.'}
+        </p>
+        <LinkButton href={`/connections?open=${existing.id}`} variant="primary" fullWidth>
+          Xem tiến trình kết nối
+        </LinkButton>
+      </div>
     ) : problem.status !== 'approved' ? (
       // U-38: bên của một kết nối cũ xem được bài đã ẩn / chưa duyệt nhưng không gửi kết nối mới được
       <Button fullWidth disabled>
