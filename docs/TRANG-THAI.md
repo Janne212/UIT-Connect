@@ -410,6 +410,14 @@ Kiểm thử: `typecheck`, `build`; `test:backend` 23/23 (`SEED=none`, thêm ki�
 
 Kiểm thử: `typecheck`, `build`. Chưa bấm thử trên trình duyệt, chưa có ảnh chụp.
 
+**Dữ liệu mock theo danh mục U-86 (yêu cầu 11/12/2026, nhánh `fix/mock-large-linh-vuc-cong-nghe`)**
+
+| Mã | Yêu cầu | Đã làm | Vị trí chính |
+|---|---|---|---|
+| U-90 | Sửa dữ liệu mock large ở hai thuộc tính của bài đăng: Lĩnh vực và Công nghệ sử dụng (danh sách đã đổi ở U-86) | Bộ small / large chỉ sinh bài cho 6 lĩnh vực, công nghệ dùng nhãn cũ ngoài danh mục ("NLP", "LLM", "Security", "Edge", "Power BI"…). Thêm 6 lĩnh vực còn thiếu (Khoa học máy tính, Phát triển phần mềm, Xử lý ngôn ngữ tự nhiên, Robotics & Tự động hóa, Điện toán đám mây & DevOps, Blockchain & Fintech: mẫu tiêu đề, mô tả, yêu cầu, kết quả bàn giao, bài báo riêng), chia lại lĩnh vực theo ngành doanh nghiệp; công nghệ của cả 12 lĩnh vực chỉ lấy trong `SKILL_GROUPS` (bảng `seed_bulk.skill`), kể cả kỹ năng hồ sơ sinh viên. Nạp dữ liệu dừng nếu lĩnh vực / công nghệ ngoài danh mục (`prepare_tags`, `verify`). Bộ large: 12 lĩnh vực, mỗi lĩnh vực khoảng 4.200–5.300 bài. Bộ demo (81 bài, `src/api/mock/seed.ts`) chưa đổi | `supabase/seed/02_bulk_lib.sql` |
+
+Kiểm thử: `test:db` 442/442 và `test:backend` 23/23 với `SEED=large`. Không đổi code TypeScript nên không chạy `typecheck` / `build`.
+
 ## 21. Chưa sửa và tồn đọng
 
 **Tạm hoãn / còn làm dở (từ FLAW)**
