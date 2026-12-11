@@ -377,18 +377,101 @@ Views (`security_invoker`, theo RLS của người xem): `"ModerationQueue"` (t�
 
 ## 18. UCAI
 
-- Trợ lý AI viết **Mô tả tóm tắt** trong form đăng bài toán và đăng sản phẩm; U-54: rút gọn **Mô tả cơ bản nội dung proposal** ở form tạo kết nối của SV (`kind: "proposal"`, tóm tắt chính nội dung ô, chưa đọc tệp proposal). Giao diện: `src/features/management/components/ucai-summary-field.tsx` (lớp mờ "UCAI đang tóm tắt", xóa nội dung cũ, chữ chạy ra dần, nút "Tóm tắt lại"). API: `src/app/api/ai/summarize/route.ts`, giữ trong Next.js.
-- **Hợp đồng (giữ nguyên để frontend không phải sửa):** `POST /api/ai/summarize`, JSON `{ "text": "<mô tả đầy đủ>", "kind": "problem" | "product" | "proposal" }`.
-  - Thành công: `200`, `text/plain; charset=utf-8`, **stream** từng đoạn chữ (không bọc JSON, không SSE).
-  - `400` dữ liệu sai hoặc `text` < 20 ký tự; `401` chưa đăng nhập; `403` không phải SV / DN; `429` vượt giới hạn gọi hoặc nhà cung cấp quá tải; `5xx` lỗi khác. Lỗi luôn là JSON `{ "error": "<câu tiếng Việt ngắn>" }`, frontend hiện nguyên câu.
-- Nội dung: 1 câu tiếng Việt, tối đa khoảng 160 ký tự (`proposal`: 2–3 câu, tối đa khoảng 400 ký tự), không xuống dòng, không dấu ngoặc kép (`SYSTEM_PROMPT` trong `route.ts`).
-- Nhà cung cấp: chuẩn OpenAI-compatible chat completions; `AI_BASE_URL` mặc định trỏ tới Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`); có `AI_API_KEY` thì bắt buộc `AI_MODEL`. Chưa có `AI_API_KEY` → chạy giả lập (câu đầu của mô tả). Header `X-UCAI-Mode: mock` (giả lập) hoặc `ai`.
-- **Bảo vệ (T-06):** có Supabase thì bắt buộc phiên SV / DN (chế độ dữ liệu mẫu không kiểm tra); tối đa 20 lần / 10 phút mỗi người; đầu vào cắt ở 6000 ký tự; gọi nhà cung cấp tối đa 20 giây; khóa chỉ nằm ở server. Bộ đếm nằm trong bộ nhớ một tiến trình (D-07).
-- Thử nhanh (chế độ dữ liệu mẫu; có Supabase thì cần cookie phiên SV / DN):
+### 18.1 Chức năng
+
+- Trợ lý AI viết **Mô tả tóm tắt** (1 câu, tối đa khoảng 160 ký tự) trong form đăng bài toán và đăng sản phẩm, từ một trong hai nguồn:
+  - **Ô mô tả:** tự tóm tắt khi rời ô mô tả mà ô tóm tắt còn trống; nút **UCAI tóm tắt** / **Tóm tắt lại**.
+  - **Tệp PDF đính kèm** (tệp chọn từ máy ở form): nút **Từ tệp PDF** (nhiều tệp: "Từ n tệp PDF", nối chữ các tệp theo thứ tự); ô tóm tắt còn trống mà người dùng thêm tệp PDF thì tự tóm tắt từ tệp. Trình duyệt rút chữ (`src/lib/ucai/pdf-text.ts`, thư viện `unpdf` = PDF.js chạy không cần worker, chỉ tải khi dùng tới; tối đa 30 trang đầu mỗi tệp, 60.000 ký tự) rồi gửi chữ như mô tả: tệp không rời máy người dùng, API giữ nguyên hợp đồng.
+  - Chưa đọc được: ảnh JPG / PNG và PDF bản scan (không có lớp chữ) → "Không tìm thấy chữ trong tệp PDF (có thể là bản scan)…"; PDF có mật khẩu; tệp đã lưu của bài đang sửa (chỉ còn `id`, không còn tệp trong trình duyệt). Đọc ảnh cần OCR (tesseract.js) hoặc mô hình đọc được ảnh: để sau.
+- U-54: rút gọn **Mô tả cơ bản nội dung proposal** ở form tạo kết nối của SV (`kind: "proposal"`, 2-3 câu, tối đa khoảng 400 ký tự; tóm tắt chính nội dung ô, chưa đọc tệp proposal; `connect-problem-modal.tsx`).
+- Giao diện: `src/features/management/components/ucai-summary-field.tsx` (lớp mờ "UCAI đang đọc tệp" / "UCAI đang tóm tắt", xóa nội dung cũ, chữ chạy ra dần). Lần tóm tắt không dùng mô hình (header `local` / `fallback`, 18.2) thì dòng gợi ý dưới ô ghi "Tóm tắt nhanh: câu tiêu biểu nhất của nội dung (chưa dùng mô hình AI), hãy xem lại."
+- API: `src/app/api/ai/summarize/route.ts`, giữ trong Next.js.
+
+### 18.2 Hợp đồng API
+
+- **Hợp đồng (giữ nguyên để frontend không phải sửa):** `POST /api/ai/summarize`, JSON `{ "text": "<mô tả đầy đủ hoặc chữ của tệp>", "kind": "problem" | "product" | "proposal" }`. Server nhận tối đa 60.000 ký tự; dài hơn 6.000 ký tự thì **rút gọn bằng trích câu** (giữ các câu tiêu biểu nhất theo thứ tự gốc, `condense`) rồi mới gửi mô hình, thay vì cắt phần đầu (phần đầu tệp PDF thường là trang bìa, mục lục).
+  - Thành công: `200`, `text/plain; charset=utf-8`, **stream** từng đoạn chữ (không bọc JSON, không SSE). Header `X-UCAI-Mode`: `ai` (mô hình viết), `local` (chưa cấu hình mô hình → trích câu), `fallback` (mô hình lỗi, quá tải, quá `AI_TIMEOUT_MS` hoặc không trả chữ nào → trích câu).
+  - `400` dữ liệu sai hoặc `text` < 20 ký tự; `401` chưa đăng nhập; `403` không phải SV / DN; `429` vượt giới hạn gọi của UCAI (18.4); `500` thiếu `AI_MODEL`. Lỗi của mô hình **không** còn trả `429` / `502` cho người dùng: chuyển sang trích câu và ghi log `[UCAI]` ở server. Lỗi luôn là JSON `{ "error": "<câu tiếng Việt ngắn>" }`, frontend hiện nguyên câu.
+- Nội dung: 1 câu tiếng Việt, tối đa khoảng 160 ký tự (`proposal`: 2-3 câu, tối đa khoảng 400 ký tự; bản trích câu lấy 2 câu), không xuống dòng, không dấu ngoặc kép (`SYSTEM_PROMPT` trong `route.ts`). Server bỏ phần `<think>…</think>` của mô hình có "suy nghĩ" (Qwen3, DeepSeek-R1) và dừng khi câu trả lời dài quá gấp đôi độ dài tối đa (320 ký tự; `proposal` 800) (mô hình nhỏ hay viết lan man).
+
+### 18.3 Nguồn tóm tắt và cấu hình (miễn phí hoàn toàn)
+
+Ba tầng; tầng trích câu luôn có, nên UCAI không ngừng hoạt động khi mô hình hết hạn mức hay tắt máy. Lý do chọn: 18.5.
+
+| Tầng | Cấu hình `.env.local` | Ghi chú |
+|---|---|---|
+| Mô hình mã nguồn mở tự chạy (**khuyên dùng**, cách 1b) | `AI_BASE_URL=http://127.0.0.1:11434/v1/` (Ollama), `AI_MODEL=qwen2.5:7b` (máy yếu: `qwen2.5:3b`, `gemma3:4b`), **để trống** `AI_API_KEY` | Không khóa, không hạn mức, dữ liệu không rời máy chủ. Cài Ollama (https://ollama.com) → `ollama pull qwen2.5:7b`. Đặt biến môi trường `OLLAMA_CONTEXT_LENGTH=8192` cho Ollama để mô hình đọc đủ 6.000 ký tự. Máy chỉ có CPU: tăng `AI_TIMEOUT_MS` (vd `60000`). Dùng được cả llama.cpp (`llama-server`), LM Studio |
+| Gói miễn phí của dịch vụ đám mây (cách 1a) | `AI_API_KEY` + `AI_MODEL` (Gemini: `gemini-3.5-flash-lite` hoặc `gemini-3.8-flash`; `gemini-2.5-flash` đã ngừng, tự chuyển sang `gemini-3.5-flash-lite`); `AI_BASE_URL` trống = Gemini (`https://generativelanguage.googleapis.com/v1beta/openai/`), hoặc Groq (`https://api.groq.com/openai/v1/`), OpenRouter (`https://openrouter.ai/api/v1/`, mô hình có đuôi `:free`) | Có hạn mức theo phút / ngày; nội dung gửi đi có thể được nhà cung cấp dùng để cải thiện dịch vụ (18.5) |
+| Trích câu (luôn có, không cần cấu hình) | — | `src/lib/ucai/extractive.ts`: tách câu (nối dòng bị ngắt giữa câu của PDF, không tách sau "TP.", "ThS."…), chấm câu theo TF-IDF của âm tiết và cặp âm tiết so với phần còn lại của văn bản, cộng điểm câu đứng đầu và câu nêu nhu cầu ("cần", "mục tiêu", "xây dựng"…), phạt tiêu đề; rút câu tốt nhất về ≤ 160 ký tự (cắt ở dấu phẩy nếu giữ được quá nửa câu) |
+
+- Có `AI_BASE_URL` hoặc `AI_API_KEY` thì bắt buộc `AI_MODEL` (thiếu → `500`, để lỗi cấu hình lộ ra ngay thay vì âm thầm dùng trích câu). `AI_BASE_URL` không kèm khóa thì không gửi header `Authorization`.
+- `AI_TIMEOUT_MS` (mặc định `20000`): thời gian tối đa của một lần gọi mô hình, tính cả lúc chữ đang chạy ra. Hết giờ trước khi có chữ đầu tiên → trích câu; hết giờ giữa chừng → dừng ở chữ đã có.
+- **Gemini** (`src/lib/ucai/provider.ts`): Gemini 2.5 trở lên "suy nghĩ" trước khi trả lời, phần suy nghĩ có thể dùng hết giới hạn token đầu ra nên câu trả lời rỗng hoặc bị cắt. Gọi Gemini thì gửi thêm `reasoning_effort: "minimal"` (Gemini 3 / 4 không tắt hẳn được suy nghĩ) và `max_tokens: 2048`; câu trả lời vẫn bị chặn ở 320 ký tự. Nhà cung cấp khác giữ `max_tokens: 300`, không gửi `reasoning_effort`.
+- **Hết hạn mức / hết token:** Gemini trả `429 RESOURCE_EXHAUSTED` (theo phút, theo ngày, theo token) → server tóm tắt trích câu ngay (`fallback`); khóa sai (`400` / `403`), sai tên mô hình (`404`), lỗi trong luồng trước khi có chữ, bị chặn vì an toàn (không có chữ) cũng vậy. Chữ đã chạy ra một phần mà luồng lỗi thì giữ phần đã có. Mỗi lần gọi sau vẫn thử Gemini trước (lỗi `429` trả về ngay nên không chậm thêm đáng kể).
+- Mô hình tự fine-tune (cách 2, 18.6) phục vụ qua Ollama nên chỉ đổi `AI_MODEL`, không sửa code.
+
+### 18.4 Bảo vệ và kiểm thử
+
+- **Bảo vệ (T-06):** có Supabase thì bắt buộc phiên SV / DN (chế độ dữ liệu mẫu không kiểm tra); tối đa 20 lần / 10 phút mỗi người; nhận tối đa 60.000 ký tự, gửi mô hình tối đa 6.000; gọi mô hình tối đa `AI_TIMEOUT_MS`; khóa chỉ nằm ở server. Bộ đếm nằm trong bộ nhớ một tiến trình (D-07).
+- **Kiểm thử:** `npm run test:ucai` (`tests/ucai/ucai.test.ts`: trích câu; route với một mô hình giả nói chuẩn OpenAI: không khóa, có khóa, `<think>`, lỗi `429`, quá giờ, không trả chữ, viết lan man, rút gọn đầu vào; rút chữ PDF: nhiều trang / nhiều tệp, PDF không có chữ, tệp hỏng). Không cần mạng, khóa hay Supabase. Phần quyền (TC-AI-02, 03) cần phiên Supabase, thử tay.
+- Thử nhanh (chế độ dữ liệu mẫu; có Supabase thì cần cookie phiên SV / DN), xem header `X-UCAI-Mode` bằng `-i`:
 
 ```bash
-curl -k -N -X POST https://localhost:3000/api/ai/summarize -H "Content-Type: application/json" \
+curl -k -N -i -X POST https://localhost:3000/api/ai/summarize -H "Content-Type: application/json" \
   -d '{"text":"Doanh nghiệp cần một hệ thống gợi ý sản phẩm dựa trên lịch sử mua hàng và hành vi xem.","kind":"problem"}'
 ```
 
-- Tùy chọn sau này: ghi log số lần gọi / chi phí. Nếu chuyển sang API riêng của backend (cách 1 trong tài liệu UCAI cũ): làm endpoint đúng hợp đồng trên, đổi đường dẫn trong `streamSummary()` của `ucai-summary-field.tsx` (khác domain thì bật CORS và gửi kèm phiên), rồi xóa `route.ts` và 3 biến `AI_*` khỏi `.env.example`.
+- Tùy chọn sau này: ghi log số lần gọi theo tầng (`ai` / `fallback`) để biết khi nào mô hình hay lỗi. Nếu chuyển sang API riêng của backend: làm endpoint đúng hợp đồng 18.2, đổi đường dẫn trong `streamSummary()` của `ucai-summary-field.tsx` (khác domain thì bật CORS và gửi kèm phiên), rồi xóa `route.ts` và các biến `AI_*` khỏi `.env.example`.
+
+### 18.5 Phân tích khả thi: tóm tắt miễn phí theo hai cách
+
+Viết ngày 10/12/2026. Hạn mức của dịch vụ đám mây đổi thường xuyên và phần lớn không công bố thành bảng cố định: xem lại trang của nhà cung cấp (Google AI Studio, Groq Console, OpenRouter) trước khi dùng. Thời gian chạy trong mục này là ước tính, chưa đo trên máy của nhóm.
+
+**Yêu cầu của UIT Connect.** Đầu vào tiếng Việt: mô tả 200–6.000 ký tự hoặc tài liệu PDF vài trang (đã rút gọn còn ≤ 6.000 ký tự); đầu ra 1 câu ≤ 160 ký tự; lưu lượng nhỏ (mỗi bài 1–3 lần gọi, 50 bài / ngày ≈ 150 lần gọi / ngày); chờ được khoảng 5 giây; chi phí 0 đồng. Đây là việc tóm tắt **rất hẹp** (một câu, một miền nội dung), mô hình đa năng cỡ vừa làm tốt mà không cần huấn luyện thêm.
+
+**Cách 1: dùng mô hình AI miễn phí có sẵn**
+
+*1a. Gói miễn phí của dịch vụ đám mây (Gemini, Groq, OpenRouter)*
+- Chất lượng tiếng Việt tốt nhất trong các phương án; không cần phần cứng; code gọi theo chuẩn OpenAI nên chỉ điền 3 biến.
+- Hạn mức tham khảo (12/2026, số do cộng đồng ghi lại, không phải bảng chính thức): Gemini Flash khoảng 10 lần / phút, 250 lần / ngày (số ghi cho 2.5 Flash; xem hạn mức thật của mô hình đang dùng trong AI Studio); Groq khoảng 1.000 lần / ngày cho mỗi mô hình; OpenRouter mô hình `:free` 50 lần / ngày khi chưa nạp tiền. Đủ cho demo và đồ án (~150 lần / ngày), nhưng nhà cung cấp có thể giảm hoặc bỏ gói miễn phí bất kỳ lúc nào.
+- Rủi ro: nội dung bài đăng (kể cả bài chưa duyệt) gửi ra ngoài; điều khoản gói không trả phí của Gemini API cho phép Google dùng nội dung gửi lên và câu trả lời để cải thiện sản phẩm; phụ thuộc mạng. Rủi ro hết hạn mức đã được tầng trích câu che (`fallback`).
+- **Khả thi ngay**, 0 đồng ở quy mô đồ án; không nên là nguồn duy nhất khi chạy thật.
+
+*1b. Mô hình mã nguồn mở tự chạy (Ollama, llama.cpp, LM Studio)*
+- Mô hình đa ngôn ngữ có tiếng Việt: Qwen2.5 / Qwen3 (3B, 7B), Gemma 3 (4B, 12B); Llama 3.2 3B yếu tiếng Việt hơn. Bản lượng tử 4 bit: mô hình 3–4B cần khoảng 2,5–3,5 GB RAM / VRAM, 7–8B khoảng 5–6 GB.
+- Máy của nhóm (GPU RTX 4060 Laptop 8 GB) chạy được 7–8B trên GPU, mỗi câu tóm tắt vài giây. Máy chỉ có CPU chạy được 3B nhưng đọc tài liệu 6.000 ký tự có thể mất hàng chục giây (tăng `AI_TIMEOUT_MS`).
+- 0 đồng thật, không hạn mức, không cần khóa, dữ liệu không rời máy chủ. Bản 7B đủ tốt cho câu tóm tắt một câu; bản 3B đôi khi lan man (server chặn ở 320 ký tự, người dùng sửa lại được).
+- Hạn chế: cần một máy chạy liên tục. Dịch vụ host miễn phí phổ biến cho web (Vercel, Render) không có GPU hay RAM đủ cho mô hình. Phương án 0 đồng khi chạy công khai: máy của nhóm / phòng lab, Oracle Cloud Always Free (CPU ARM, tới 24 GB RAM, cần thẻ để đăng ký), Hugging Face Spaces bản CPU miễn phí (2 vCPU, 16 GB RAM, tự ngủ khi lâu không dùng); chạy CPU thì chỉ nên dùng mô hình 1,5–3B.
+- **Khả thi**: demo được ngay trên máy nhóm; chạy công khai cần một máy chủ ≥ 8 GB RAM bật liên tục.
+
+**Cách 2: tự xây dựng mô hình nhỏ chuyên tóm tắt (fine-tune)**
+
+- Mô hình nền: ViT5-base (VietAI, khoảng 310 triệu tham số, kiểu encoder–decoder; bản tóm tắt báo `VietAI/vit5-base-vietnews-summarization` đạt ROUGE-1 khoảng 62,8 trên VietNews theo bài báo ViT5), BARTpho (VinAI); hoặc Qwen2.5-0.5B / 1.5B-Instruct huấn luyện thêm bằng LoRA.
+- **Dữ liệu là phần khó nhất.** Cần khoảng 1.000–5.000 cặp (mô tả / tài liệu → câu tóm tắt ≤ 160 ký tự đúng giọng UIT Connect). Repo chỉ có vài chục mô tả viết tay (`src/api/mock/seed.ts`); bộ `large` sinh theo khuôn, lặp mẫu, không dùng để huấn luyện được. Nguồn có thể: tự viết tay (khoảng 2–3 phút một cặp, 1.000 cặp ≈ 35–50 giờ công); bộ công khai VietNews, WikiLingua (khác miền, tóm tắt 2–3 câu); sinh nhãn bằng mô hình lớn rồi người duyệt (chưng cất). Điều khoản Gemini API cấm dùng dịch vụ để phát triển mô hình cạnh tranh, nên nếu chưng cất thì sinh nhãn bằng mô hình mở giấy phép Apache-2.0 (Qwen2.5) chạy ở cách 1b.
+- Huấn luyện miễn phí được: Google Colab (GPU T4 16 GB, phiên bị giới hạn, không đảm bảo có GPU), Kaggle Notebooks (khoảng 30 giờ GPU / tuần), hoặc RTX 4060 8 GB của nhóm (LoRA cho mô hình 0,5–1,5B; ViT5-base với batch nhỏ). Vài nghìn cặp: ước tính vài chục phút tới 1–2 giờ.
+- Phục vụ: Qwen + LoRA → gộp trọng số → GGUF → Ollama, **dùng lại nguyên kênh 1b** (chỉ đổi `AI_MODEL`). ViT5 / BARTpho không chạy trên Ollama: cần một dịch vụ Python riêng (FastAPI + transformers, hoặc ONNX / CTranslate2 trên CPU) trả đúng hợp đồng 18.2, tức thêm một dịch vụ phải vận hành.
+- Đánh giá: tập kiểm tra 100–200 cặp, ROUGE-L / BERTScore và chấm tay; phải thắng cả tầng trích câu lẫn `qwen2.5:7b` mới đáng dùng (với tóm tắt tin tức, cách trích câu đơn giản như lấy 3 câu đầu vốn là mốc khó vượt).
+- Rủi ro: ít dữ liệu thì mô hình học thuộc, bịa số liệu; ViT5 chỉ nhận đầu vào khoảng 1.024 token nên tài liệu dài vẫn cần bước rút gọn `condense`; đổi yêu cầu (vd tóm tắt 2 câu, thêm tiếng Anh) là phải gán nhãn và huấn luyện lại.
+- **Khả thi về kỹ thuật, chưa hiệu quả ở giai đoạn này**: tiền 0 đồng nhưng công sức lớn nhất (dữ liệu), chất lượng chưa chắc hơn 1b.
+
+**So sánh**
+
+| Tiêu chí | 1a. Gói miễn phí đám mây | 1b. Mô hình mở tự chạy | 2. Tự fine-tune mô hình nhỏ |
+|---|---|---|---|
+| Tiền | 0 đồng trong hạn mức | 0 đồng (máy sẵn có) | 0 đồng (Colab / Kaggle / máy nhóm) |
+| Công sức | Điền 3 biến | Cài Ollama, tải mô hình, điền 2 biến | Gán nhãn 1.000+ cặp, huấn luyện, đánh giá, đóng gói, vận hành |
+| Chất lượng tiếng Việt | Cao | Khá (7B) / trung bình (3B) | Phụ thuộc dữ liệu; giữ đúng khuôn 1 câu nếu đủ dữ liệu |
+| Độ trễ (ước tính) | 1–3 giây + mạng | GPU vài giây; CPU hàng chục giây | ViT5 trên CPU 1–2 giây |
+| Hạn mức, phụ thuộc | Có, đổi bất kỳ lúc | Không; máy phải bật | Không; máy phải bật |
+| Riêng tư | Dữ liệu ra ngoài | Không rời máy chủ | Không rời máy chủ |
+| Tích hợp vào code | Đã có | Đã có (không cần khóa) | Qwen + LoRA qua Ollama: đã có; ViT5: thêm dịch vụ |
+| Kết luận | Khả thi ngay, dùng cho demo | Khả thi, nguồn chính | Để sau, khi có dữ liệu thật |
+
+**Kết luận.** Triển khai theo tầng (18.3): mô hình mở tự chạy làm nguồn chính (máy nhóm khi demo, máy chủ ≥ 8 GB RAM khi chạy thật), gói miễn phí đám mây dùng khi không có máy, trích câu luôn sẵn sàng làm dự phòng. Tổng chi phí 0 đồng và UCAI vẫn trả kết quả khi mô hình lỗi. Cách 2 làm khi web đã chạy một thời gian: mỗi bài được duyệt là một cặp (mô tả, mô tả tóm tắt mà người đăng đã xem và sửa lại), tức nhãn thật và miễn phí; có khoảng 1.000 cặp thì fine-tune theo 18.6 và so với cách 1b.
+
+### 18.6 Quy trình fine-tune (khi làm cách 2)
+
+1. **Dữ liệu:** chỉ lấy bài đã công khai: `select post_type, description, summary from "Post" where review_status = 'approved' and deleted_at is null` (Supabase thật, không lấy bộ mock). Bỏ cặp có tóm tắt > 160 ký tự hoặc trùng nguyên một câu của mô tả (người đăng giữ nguyên bản trích câu, không phải nhãn tốt). Chia 80 / 10 / 10 theo bài.
+2. **Huấn luyện:** Qwen2.5-0.5B hoặc 1.5B-Instruct + LoRA (PEFT hoặc Unsloth) trên Kaggle / Colab / RTX 4060; mỗi mẫu là một hội thoại giống lúc chạy thật (system = `SYSTEM_PROMPT[kind]` của `route.ts`, user = mô tả, assistant = tóm tắt); 2–3 epoch.
+3. **Đánh giá** trên tập kiểm tra: ROUGE-L, BERTScore, chấm tay 50 câu; so với `summarizeExtractive` và `qwen2.5:7b`. Thua thì dừng ở cách 1b.
+4. **Đóng gói:** gộp LoRA vào trọng số → GGUF (`convert_hf_to_gguf.py` của llama.cpp, lượng tử `q4_k_m`) → `Modelfile` (`FROM ./ucai-tom-tat.gguf`) → `ollama create ucai-tom-tat -f Modelfile` → `.env.local`: `AI_MODEL=ucai-tom-tat`. Không sửa code.

@@ -304,7 +304,7 @@ export const STUDENT_GUIDE: DocSection[] = [
           ['Tải tệp đính kèm', 'Kéo thả hoặc chọn tệp JPG, PNG, PDF (tối đa 10 MB mỗi tệp).'],
           [
             'Điền thông tin chung',
-            'Nhập Tiêu đề, Mô tả sản phẩm và Kết quả nổi bật. Khi bạn nhập xong mô tả, trợ lý UCAI tự viết Mô tả tóm tắt; xem lại và chỉnh sửa nếu cần.',
+            'Nhập Tiêu đề, Mô tả sản phẩm và Kết quả nổi bật. Khi bạn nhập xong mô tả hoặc đính kèm tệp PDF, trợ lý UCAI tự viết Mô tả tóm tắt; xem lại và chỉnh sửa nếu cần.',
           ],
           [
             'Điền phân loại',
@@ -409,7 +409,7 @@ export const COMPANY_GUIDE: DocSection[] = [
           ['Tải tệp đính kèm', 'Kéo thả hoặc chọn tệp JPG, PNG, PDF (tối đa 10 MB mỗi tệp).'],
           [
             'Điền thông tin chung',
-            'Nhập Tiêu đề bài toán và Mô tả yêu cầu bài toán. Khi bạn nhập xong mô tả, trợ lý UCAI tự viết Mô tả tóm tắt; xem lại và chỉnh sửa nếu cần.',
+            'Nhập Tiêu đề bài toán và Mô tả yêu cầu bài toán. Khi bạn nhập xong mô tả hoặc đính kèm tệp PDF, trợ lý UCAI tự viết Mô tả tóm tắt; xem lại và chỉnh sửa nếu cần.',
           ],
           [
             'Điền phân loại và yêu cầu',

@@ -31,25 +31,19 @@ Font Inter và Plus Jakarta Sans được cài qua npm (`@fontsource-variable/..
 
 ### UCAI – tóm tắt bằng AI (tuỳ chọn)
 
-Ô **Mô tả tóm tắt** trong form đăng bài toán / sản phẩm được UCAI viết tự động sau khi nhập xong phần mô tả.
-Không cấu hình gì thì UCAI chạy **chế độ thử**: tự rút gọn câu đầu của mô tả, không gọi AI thật.
+Ô **Mô tả tóm tắt** trong form đăng bài toán / sản phẩm được UCAI viết tự động sau khi nhập xong phần mô tả, hoặc từ **tệp PDF đính kèm** (nút **Từ tệp PDF**; trình duyệt rút chữ của tệp, tệp không gửi đi đâu).
+Mọi cách chạy đều **miễn phí**. Không cấu hình gì thì UCAI **tóm tắt trích câu** ngay trên server (chọn câu tiêu biểu nhất, không gọi mô hình AI); mô hình lỗi hay hết hạn mức cũng tự quay về cách này.
 
-Muốn dùng AI thật (mặc định Google Gemini, có gói miễn phí):
+Muốn dùng mô hình AI, chép `.env.example` thành `.env.local` (`copy .env.example .env.local` trên PowerShell) rồi chọn một trong hai:
 
-```bash
-cp .env.example .env.local   # Windows PowerShell: copy .env.example .env.local
-```
+| Cách | Điền vào `.env.local` |
+| --- | --- |
+| Mô hình mã nguồn mở chạy trên máy (khuyên dùng, không cần khóa, không giới hạn) | Cài [Ollama](https://ollama.com), chạy `ollama pull qwen2.5:7b` (máy yếu: `qwen2.5:3b`); điền `AI_BASE_URL=http://127.0.0.1:11434/v1/`, `AI_MODEL=qwen2.5:7b`, để trống `AI_API_KEY` |
+| Gói miễn phí của dịch vụ đám mây (có giới hạn số lần gọi) | `AI_API_KEY` lấy tại https://aistudio.google.com/apikey, `AI_MODEL` là model đang có trên AI Studio (ví dụ `gemini-3.5-flash-lite`; `gemini-2.5-flash` đã ngừng), để trống `AI_BASE_URL` (mặc định Gemini). Groq, OpenRouter: đổi `AI_BASE_URL` |
 
-Mở `.env.local`, điền:
-
-| Biến          | Ý nghĩa                                                     |
-| ------------- | ----------------------------------------------------------- |
-| `AI_BASE_URL` | Địa chỉ API dạng OpenAI-compatible (để sẵn Gemini)          |
-| `AI_API_KEY`  | Khoá API, lấy tại https://aistudio.google.com/apikey        |
-| `AI_MODEL`    | Tên model đang có trên AI Studio (ví dụ `gemini-2.5-flash`) |
-
+`AI_TIMEOUT_MS` (tùy chọn, mặc định 20000): tăng lên (vd 60000) nếu mô hình chạy bằng CPU.
 Chạy lại `npm run dev`. Khoá chỉ nằm phía server (`src/app/api/ai/summarize/route.ts`), trình duyệt không thấy.
-**Không commit `.env.local`** (đã có trong `.gitignore`). Đổi sang nhà cung cấp khác (OpenAI, Groq, OpenRouter…) chỉ cần đổi 3 biến trên.
+**Không commit `.env.local`** (đã có trong `.gitignore`). Kiểm thử UCAI: `npm run test:ucai`. Phân tích khả thi hai cách (mô hình miễn phí / tự fine-tune mô hình nhỏ): [docs/NGHIEP-VU.md](docs/NGHIEP-VU.md) mục 18.5.
 
 > **Nhóm backend:** API AI hiện là bản tạm. Hợp đồng API và các việc cần làm khi ghép backend: **[docs/NGHIEP-VU.md](docs/NGHIEP-VU.md) mục 18**.
 

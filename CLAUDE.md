@@ -39,7 +39,7 @@ Số mục đánh liên tục qua các file, nên "mục 13.3" luôn chỉ đún
 | `npm run build` | Build production, bắt buộc trước khi mở PR |
 | `npm run typecheck`, `npm run lint` | Cả hai đều là `tsc --noEmit` (repo chưa có ESLint) |
 | `npm run format` | Prettier cho `src/**/*.{ts,tsx,css}` |
-| `npm run test:db`, `npm run test:backend` | Kiểm thử database / end-to-end (mục 5) |
+| `npm run test:db`, `npm run test:backend`, `npm run test:ucai` | Kiểm thử database / end-to-end / UCAI (mục 5) |
 | `npm run seed:gen`, `npm run seed:check` | Sinh lại / kiểm tra `supabase/seed/01_demo.sql` khớp `src/api/mock/seed.ts` |
 | `npm run mock:small`, `mock:large`, `mock:demo`, `mock:status` | Reset database **local** rồi nạp bộ mock (mục 6) |
 
@@ -97,7 +97,7 @@ Nguồn: `HUONG-DAN-GITHUB.md`, file này **chỉ có trên nhánh `main`** (đ�
 | `NEXT_PUBLIC_SITE_URL` | server | Ghép link trong email (`/auth/confirm`). Local: `https://localhost:3000`, **không có `/` ở cuối** (code ghép `${URL}/auth/confirm`) |
 | `SUPABASE_SECRET_KEY` | chỉ server | Bỏ qua RLS, dành cho `src/lib/supabase/admin.ts` (hiện chỉ bộ gửi email kết nối dùng, C-06). **Không bao giờ** có tiền tố `NEXT_PUBLIC_` |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `SMTP_SECURE`, `MAIL_FROM` | chỉ server | Email kết nối (C-06, `src/lib/mail/`). Local: Mailpit `127.0.0.1:54325`. Để trống thì email giữ "Chờ gửi" |
-| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL` | chỉ server | UCAI (mục 18) |
+| `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`, `AI_TIMEOUT_MS` | chỉ server | UCAI (mục 18.3): trống = tóm tắt trích câu; không khóa = mô hình tự chạy (Ollama) |
 | `PGURL`, `POSTGREST_BIN`, `TEST_JWT_SECRET`, `SEED`, `PSQL_DOCKER`, `POSTGREST_DOCKER`, `POSTGREST_DB_HOST`, `REUSE_DB` | khi test | Mục 5 |
 
 - Giá trị thật chỉ ghi vào `.env.local` (thư mục gốc repo, cạnh `package.json`, đã bỏ qua khi commit); sửa xong thì khởi động lại `npm run dev`. `.env.example` chỉ có tên biến, **giá trị để trống**.
@@ -107,7 +107,7 @@ Nguồn: `HUONG-DAN-GITHUB.md`, file này **chỉ có trên nhánh `main`** (đ�
 
 ## 5. Kiểm thử
 
-- Mọi thay đổi: `npm run typecheck`, `npm run build`. Đổi database hay lớp nối thì thêm `npm run test:db` (migration, trigger, RLS, RPC, hook; cần PostgreSQL 15+ và `PGURL`) và `npm run test:backend` (kịch bản end-to-end theo FLOW qua PostgREST 12 với RLS thật, đúng đường frontend gọi).
+- Mọi thay đổi: `npm run typecheck`, `npm run build`. Đổi database hay lớp nối thì thêm `npm run test:db` (migration, trigger, RLS, RPC, hook; cần PostgreSQL 15+ và `PGURL`) và `npm run test:backend` (kịch bản end-to-end theo FLOW qua PostgREST 12 với RLS thật, đúng đường frontend gọi). Đổi UCAI (`src/lib/ucai/`, `/api/ai/summarize`) thì chạy `npm run test:ucai`.
 - `SEED=none|demo|small|large` nạp bộ mock trước khi test; `REUSE_DB=1` dùng lại database của lần chạy trước.
 - Database test tạo mới mỗi lần với file giả lập `supabase/tests/local/00_supabase_stub.sql`: **không chạy file này trên Supabase thật**. Stub không có Auth / Storage / Realtime thật nên migration mới phải thử thêm trên Supabase local.
 - Chạy trên Windows bằng Docker (container `uitc-pg`), kết quả gần nhất, tài khoản thử, cách viết test SQL: `docs/MOI-TRUONG.md` mục 5.
