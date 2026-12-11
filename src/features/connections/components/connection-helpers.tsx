@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Icon from '@/components/ui/icon/icon'
 import type { Connection } from '@/types'
 import { read } from '@/api/mock/db'
 import { studentPartyName } from '@/api/connections'
@@ -41,4 +42,27 @@ export function infoRows(c: Connection, variant: 'cancel' | 'reject' | 'complete
     { label: 'Doanh nghiệp', value: company },
     { label: 'Nhóm thực hiện', value: partyText },
   ]
+}
+
+/** "A", "A và B", "A, B và C" */
+export function joinNames(names: string[]) {
+  return names.length < 2
+    ? (names[0] ?? '')
+    : `${names.slice(0, -1).join(', ')} và ${names[names.length - 1]}`
+}
+
+/**
+ * U-91: khung báo thành viên đang tham gia kết nối khác (mỗi sinh viên chỉ tham gia 1 kết nối đang triển khai), hiện
+ * ở popup tạo kết nối và ở chi tiết kết nối đang chờ bên nhận phản hồi.
+ */
+export function BusyNotice({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return (
+    <div
+      role="status"
+      className={`flex gap-2 rounded-control border border-danger/30 bg-danger-soft px-3 py-2.5 text-small text-danger ${className}`}
+    >
+      <Icon name="alert-circle" size={18} className="mt-0.5 shrink-0" />
+      <div>{children}</div>
+    </div>
+  )
 }

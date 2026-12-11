@@ -26,6 +26,7 @@ import {
   completeConnection,
   getDirection,
   isCompanySide,
+  listBusyMembers,
   rejectConnection,
   reportProgress,
   resendConnectionMails,
@@ -36,12 +37,12 @@ import {
 import { attachmentHref, downloadAttachment } from '@/api/attachments'
 import { read } from '@/api/mock/db'
 import { CONNECTION_CANCEL_REASONS, CONNECTION_REJECT_REASONS, CONNECTION_STATUS } from '@/constants/options'
-import { useDbVersion } from '@/hooks/use-api'
+import { useApi, useDbVersion } from '@/hooks/use-api'
 import { formatDate } from '@/lib/format'
 import type { Attachment, Connection, ConnectionMail, Session } from '@/types'
 import AttachmentList from '@/features/marketplace/components/attachment-list'
 import CompleteConnectionModal from './complete-connection-modal'
-import { infoRows, RichText } from './connection-helpers'
+import { BusyNotice, infoRows, joinNames, RichText } from './connection-helpers'
 import EditRequestModal from './edit-request-modal'
 import { AcceptInvitationModal, RejectInvitationModal } from './respond-invitation-modals'
 
@@ -111,6 +112,15 @@ export default function ConnectionDetailModal({
     setCancelFiles([])
   }, [connectionId, initialTab])
 
+  // U-91: bên sinh viên có người đang tham gia kết nối khác thì chưa chấp nhận / đồng ý được (app.tg_participant_check)
+  const awaitingMe = !!c && c.status === 'pending' && getDirection(c, session) === 'received'
+  const busyApi = useApi(
+    () => (connectionId && awaitingMe ? listBusyMembers(session, { connectionId }) : Promise.resolve([])),
+    [connectionId, awaitingMe, session.userId],
+    { resetOnChange: true },
+  )
+  const busyMembers = awaitingMe ? (busyApi.data ?? []) : []
+
   // Kết nối bị xoá (rút yêu cầu) khi đang mở -> đóng popup
   useEffect(() => {
     if (connectionId && !c) onClose()
@@ -127,6 +137,8 @@ export default function ConnectionDetailModal({
   const canReport = canReportProgress(c, session)
   const canAct = companySide || canActStudent
   const status = CONNECTION_STATUS[c.status]
+  const blocked = busyMembers.length > 0
+  const blockedTitle = blocked ? 'Có thành viên đang tham gia kết nối khác' : undefined
 
   /* ---------- Menu ⋮ ---------- */
   const menu: MenuItem[] = []
@@ -155,7 +167,12 @@ export default function ConnectionDetailModal({
         <Button variant="danger-outline" onClick={() => setDialog('invite-reject')}>
           Từ chối
         </Button>
-        <Button variant="accent" onClick={() => setDialog('invite-accept')}>
+        <Button
+          variant="accent"
+          disabled={blocked}
+          title={blockedTitle}
+          onClick={() => setDialog('invite-accept')}
+        >
           Đồng ý
         </Button>
       </>
@@ -171,7 +188,8 @@ export default function ConnectionDetailModal({
           </Button>
           <Button
             variant="outline"
-            disabled={!!busy}
+            disabled={!!busy || blocked}
+            title={blockedTitle}
             onClick={async () => {
               const ok = await perform(
                 'accept',
@@ -360,6 +378,19 @@ export default function ConnectionDetailModal({
             {menu.length > 0 && <Menu items={menu} />}
           </div>
         </div>
+        {blocked && (
+          <div className="mt-3 px-4 sm:px-5">
+            <BusyNotice>
+              <strong className="font-semibold">{joinNames(busyMembers.map((b) => b.name))}</strong>
+              {c.student.groupId ? ` (thành viên ${partyName})` : ''} đang tham gia một kết nối khác nên chưa{' '}
+              {c.initiator === 'company' ? 'đồng ý được lời mời' : 'chấp nhận được yêu cầu'} này. Mỗi sinh
+              viên chỉ tham gia 1 kết nối đang triển khai.{' '}
+              {companySide
+                ? 'Bạn có thể từ chối, hoặc chờ kết nối kia kết thúc trong hạn phản hồi.'
+                : 'Hãy chờ kết nối kia kết thúc trong hạn phản hồi, hoặc từ chối lời mời.'}
+            </BusyNotice>
+          </div>
+        )}
         <div className="mt-3 border-b border-line px-4 sm:px-5">
           <TabBar
             variant="underline"

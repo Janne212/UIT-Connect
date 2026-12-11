@@ -7,14 +7,15 @@ import Select from '@/components/ui/input/select'
 import Textarea from '@/components/ui/input/textarea'
 import Modal from '@/components/ui/modal/modal'
 import { useToast } from '@/components/ui/toast/toast'
-import { respondToConnection, studentPartyName } from '@/api/connections'
+import { listBusyMembers, respondToConnection, studentPartyName } from '@/api/connections'
 import { getGroupSync } from '@/api/groups'
 import { getCompanySync, getStudentSync } from '@/api/users'
 import { read } from '@/api/mock/db'
 import { CONNECTION_REJECT_REASONS } from '@/constants/options'
-import { useAction } from '@/hooks/use-api'
+import { useAction, useApi } from '@/hooks/use-api'
 import type { Connection, Session } from '@/types'
 import { acceptMailTemplate, rejectMailTemplate, teamInfoTemplate } from '../mail-templates'
+import { BusyNotice, joinNames } from './connection-helpers'
 import { fieldError, generalError, showSendResult } from './mail-result'
 
 export interface RespondInvitationProps {
@@ -71,6 +72,13 @@ export function AcceptInvitationModal({ open, onClose, connection: c, session, o
   const [body, setBody] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const action = useAction(respondToConnection)
+  // U-91: có người phía mình đang tham gia kết nối khác thì chưa đồng ý được (mở từ trang bài toán hay chi tiết kết nối)
+  const busyApi = useApi(
+    () => (open ? listBusyMembers(session, { connectionId: c.id }) : Promise.resolve([])),
+    [open, c.id, session.userId],
+    { resetOnChange: true },
+  )
+  const busy = busyApi.data ?? []
 
   const members = info.group
     ? info.group.members.map((m) => ({ student: getStudentSync(m.studentId), leader: m.role === 'leader' }))
@@ -86,6 +94,7 @@ export function AcceptInvitationModal({ open, onClose, connection: c, session, o
   }
 
   const submit = async () => {
+    if (busy.length) return
     const found: Record<string, string> = {}
     if (teamText.trim().length < 10) found.teamInfo = 'Hãy điền thông tin nhóm (tối thiểu 10 ký tự).'
     if (mailBody.trim().length < 10) found.mailBody = 'Nội dung email cần tối thiểu 10 ký tự.'
@@ -121,13 +130,21 @@ export function AcceptInvitationModal({ open, onClose, connection: c, session, o
           <Button variant="secondary" onClick={close} disabled={action.pending} className="min-w-[90px]">
             Hủy
           </Button>
-          <Button variant="accent" onClick={submit} disabled={action.pending}>
+          <Button variant="accent" onClick={submit} disabled={action.pending || busy.length > 0}>
             {action.pending ? 'Đang gửi…' : 'Đồng ý kết nối'}
           </Button>
         </>
       }
     >
       <Invitation c={c} companyName={info.companyName} party={info.party} />
+      {busy.length > 0 && (
+        <BusyNotice className="mb-4">
+          <strong className="font-semibold">{joinNames(busy.map((b) => b.name))}</strong> đang tham gia một
+          kết nối khác nên chưa đồng ý được lời mời này. Mỗi sinh viên chỉ tham gia 1 kết nối đang triển khai;
+          đồng ý thì {info.group ? 'cả nhóm cùng vào kết nối' : 'bạn vào kết nối'}. Hãy chờ kết nối kia kết
+          thúc trong hạn phản hồi, hoặc từ chối lời mời.
+        </BusyNotice>
+      )}
       <div className="flex flex-col gap-4">
         <FormField
           label={info.group ? 'Thông tin nhóm' : 'Thông tin của bạn'}

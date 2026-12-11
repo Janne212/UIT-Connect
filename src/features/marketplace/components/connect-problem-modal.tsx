@@ -9,15 +9,16 @@ import ConfirmDialog from '@/components/ui/modal/confirm-dialog'
 import Modal from '@/components/ui/modal/modal'
 import RadioCard from '@/components/ui/radio-card/radio-card'
 import { useToast } from '@/components/ui/toast/toast'
-import { sendProblemConnection } from '@/api/connections'
+import { listBusyMembers, sendProblemConnection } from '@/api/connections'
 import { isLeader, listMyGroupsSync } from '@/api/groups'
 import { getCompanySync, getStudentSync } from '@/api/users'
+import { BusyNotice, joinNames } from '@/features/connections/components/connection-helpers'
 import MailPersonRow from '@/features/connections/components/mail-person-row'
 import { fieldError, generalError, showSendResult } from '@/features/connections/components/mail-result'
 import ResponseDeadlineField from '@/features/connections/components/response-deadline-field'
 import { requestMailTemplate } from '@/features/connections/mail-templates'
 import UcaiSummaryField from '@/features/management/components/ucai-summary-field'
-import { useAction } from '@/hooks/use-api'
+import { useAction, useApi } from '@/hooks/use-api'
 import { PROPOSAL_MAX_MB } from '@/lib/constants'
 import type { Attachment, Problem, Session } from '@/types'
 
@@ -59,6 +60,17 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
   const [confirmExit, setConfirmExit] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const action = useAction(sendProblemConnection)
+  // U-91: người gửi (cá nhân: chính mình; nhóm: thành viên) đang tham gia kết nối khác thì chưa gửi được (database chặn)
+  const busyApi = useApi(
+    () =>
+      !open || (mode === 'group' && !groupId)
+        ? Promise.resolve([])
+        : listBusyMembers(session, mode === 'group' ? { groupId } : {}),
+    [open, mode, groupId, session.userId],
+    { resetOnChange: true },
+  )
+  const busy = busyApi.data ?? []
+  const busyIds = new Set(busy.map((b) => b.id))
 
   const company = getCompanySync(problem.companyId)
   const companyName = company?.name ?? 'doanh nghiệp'
@@ -120,6 +132,7 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
   const submit = async () => {
     const found: Record<string, string> = {}
     if (mode === 'group' && !groupId) found.groupId = 'Vui lòng chọn một nhóm bạn là Trưởng nhóm.'
+    if (busy.length) return
     if (!files.length) found.proposal = 'Hãy đính kèm hồ sơ proposal.'
     if (idea.trim().length < 20) found.idea = 'Mô tả nội dung proposal cần tối thiểu 20 ký tự.'
     if (mailBody.trim().length < 10) found.mailBody = 'Nội dung email cần tối thiểu 10 ký tự.'
@@ -158,7 +171,7 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
             <Button variant="secondary" onClick={close} disabled={action.pending} className="min-w-[90px]">
               Hủy
             </Button>
-            <Button variant="accent" onClick={submit} disabled={action.pending}>
+            <Button variant="accent" onClick={submit} disabled={action.pending || busy.length > 0}>
               {action.pending ? 'Đang gửi…' : 'Tạo yêu cầu kết nối'}
             </Button>
           </>
@@ -252,6 +265,7 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
                       note={[
                         m.id === session.userId ? 'Bạn' : '',
                         m.leader ? 'Trưởng nhóm' : '',
+                        busyIds.has(m.id) ? 'Đang tham gia kết nối khác' : '',
                         off ? 'Không nhận' : '',
                       ]
                         .filter(Boolean)
@@ -274,6 +288,23 @@ export default function ConnectProblemModal({ open, onClose, problem, session }:
                 })}
               </ul>
             </div>
+          )}
+          {busy.length > 0 && (
+            <BusyNotice className="mt-3">
+              {group ? (
+                <>
+                  <strong className="font-semibold">{joinNames(busy.map((b) => b.name))}</strong> đang tham
+                  gia một kết nối khác nên nhóm chưa gửi được yêu cầu. Mỗi sinh viên chỉ tham gia 1 kết nối
+                  đang triển khai; khi doanh nghiệp chấp nhận, cả nhóm cùng vào kết nối. Hãy đợi kết nối đó
+                  hoàn thành, hoặc gửi bằng nhóm khác.
+                </>
+              ) : (
+                <>
+                  Bạn đang tham gia một kết nối khác nên chưa gửi được yêu cầu mới. Mỗi sinh viên chỉ tham gia
+                  1 kết nối đang triển khai.
+                </>
+              )}
+            </BusyNotice>
           )}
         </section>
 
