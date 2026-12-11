@@ -210,7 +210,7 @@ declined | revoked | expired | left ─trưởng nhóm mời lại─► invited
 | 10 | **Không** giới hạn số đề xuất đang chờ (đã bỏ `max_pending_applications`); thay bằng quét spam: ≥ `spam_max_requests` (5) yêu cầu trong `spam_window_minutes` (10) phút → `SpamReport`, báo admin; xác nhận spam = cảnh báo người gửi, không khóa tài khoản | `app.scan_connection_spam` (B-08) |
 | 11 | Mỗi nhóm / mỗi SV chỉ 1 yêu cầu đang chờ cho cùng bài toán | `uq_cr_one_pending_per_team`, `uq_cr_one_pending_per_person` |
 | 12 | Mỗi bài toán chỉ 1 kết nối đang thực hiện | `uq_cr_one_active_per_problem` |
-| 13 | Mỗi SV chỉ tham gia 1 kết nối đang thực hiện | `tg_participant_check` |
+| 13 | Mỗi SV chỉ tham gia 1 kết nối đang thực hiện. Kết nối nhóm được chấp nhận thì **mọi** thành viên đang hoạt động vào kết nối, nên một thành viên đang bận làm cả nhóm không nhận được kết nối mới. U-91: SV / trưởng nhóm gửi yêu cầu (`team_to_company`) bị chặn ngay khi gửi nếu chính mình / một thành viên đang bận; lời mời của DN không chặn lúc gửi. Giao diện hỏi `list_busy_members` (theo kết nối, theo nhóm mình thuộc, hoặc chính mình; chỉ trả tên) để cảnh báo trước khi gửi và khóa nút Chấp nhận / Đồng ý | `tg_participant_check`, `trg_cr_busy_check`, `app.busy_students` |
 | 14 | Sản phẩm giới thiệu kèm đề xuất của SV phải là sản phẩm của nhóm mình hoặc sản phẩm cá nhân của chính mình (không áp cho lời mời của DN, C-05) | `tg_cr_before_insert` |
 | 15 | DN gửi phải có thư ngỏ ≥ 10 ký tự (UC2: nội dung email mời làm thư ngỏ, có sẵn mẫu, DN sửa được) | `ck_cr_message` |
 | 16 | Từ chối yêu cầu / từ chối proposal / hủy kết nối / từ chối bài bắt buộc lý do đúng ngữ cảnh (`ReasonOption.reason_context`) + ghi chú | `ck_cr_reason`, `ck_review_reject`, trigger |

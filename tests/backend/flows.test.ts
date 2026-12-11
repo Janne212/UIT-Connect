@@ -440,6 +440,13 @@ describe('Kết nối', () => {
     assert.ok(r2?.ok, r2?.error);
     ctx.cr2 = r2!.id!;
     assert.ok((await respondConnection(db('C'), { id: ctx.cr2, decision: 'accept' }))?.ok);
+    // U-91: đang tham gia kết nối thì thấy mình đang bận và không gửi được yêu cầu mới; chính kết nối đang xét không tính
+    assert.deepEqual((await reads.busyMembers(as('D'), {})).map((b) => b.id), [IDS.D], 'U-91: sinh viên thấy mình đang bận');
+    assert.deepEqual(await reads.busyMembers(as('C'), { connectionId: ctx.cr2 }), [], 'U-91: không tính chính kết nối đang xét');
+    const busyReq = await createConnectionRequest(db('D'), user('D'), createConnectionSchema.parse({
+      problemId: ctx.p3, applicantType: 'individual', contextGoal: 'Gửi khi đang tham gia kết nối khác.', ttlDays: ttlDefault,
+    }), ttl);
+    assert.match(busyReq?.error ?? '', /đang tham gia một kết nối khác/, 'U-91: chặn gửi yêu cầu khi đang bận');
     const cancel = endConnectionSchema.parse({
       id: ctx.cr2, outcome: 'cancelled', reasonOptionId: firstReason('connection_cancellation'), reasonNote: 'Hai bên thống nhất dừng',
     });

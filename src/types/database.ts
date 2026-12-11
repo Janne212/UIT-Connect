@@ -1980,6 +1980,10 @@ export type Database = {
       home_overview: { Args: Record<PropertyKey, never>; Returns: Json }
       increment_post_view: { Args: { p_post: string }; Returns: undefined }
       join_team_by_code: { Args: { p_code: string }; Returns: string }
+      list_busy_members: {
+        Args: { p_connection?: string; p_team?: string }
+        Returns: { full_name: string; profile_id: string }[]
+      }
       list_spam_reports: {
         Args: { p_status?: Database['public']['Enums']['SpamReportStatus'] }
         Returns: {

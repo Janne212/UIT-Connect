@@ -291,11 +291,12 @@ export async function createProblemAction(input: ProblemIn): Promise<BridgeResul
 | `20261210000001_connection_mail.sql` | UC1–UC3 (C-05, C-06): bảng `ConnectionMail` (email kèm thao tác kết nối), `ConnectionRequest.team_info`, lời mời của DN gắn bài toán + sản phẩm, `discard_connection_request` |
 | `20261210000002_signup_major_oauth.sql` | L-08: họ tên người đại diện DN; L-09: bảng `Major` (ngành → khoa), `Profile.major`; L-14: Google / Apple, `Profile.signup_pending`, RPC `complete_signup`, claim `signup_pending` |
 | `20261210000003_admin_accounts.sql` | L-13: RPC `admin_list_accounts`, `admin_update_account` (khóa / mở khóa, đổi vai trò, sửa MSSV); `is_staff()`, `is_admin()` đòi tài khoản đang hoạt động |
-| `20261210000004_post_required_attachments.sql` | L-28: mỗi lần gửi duyệt kiểm tra đủ lĩnh vực, công nghệ / kỹ năng, kết quả nổi bật (sản phẩm), quyền lợi + kết quả mong đợi (bài toán); L-11: tệp bài đăng JPG, PNG, PDF ≤ 10 MB (`post_attachment_allowed_mime`) |
+| `20261210000004_post_required_attachments.sql` | L-28: mỗi lần gửi duyệt kiểm tra đủ trường bắt buộc (NGHIEP-VU); L-11: tệp bài đăng JPG, PNG, PDF ≤ 10 MB (`post_attachment_allowed_mime`) |
 | `20261210000005_drop_item_member.sql` | D-09: xóa bảng `ItemMember` (không còn dùng từ L-18) |
-| `20261211000001_platform_scale.sql` | U-41: mức dữ liệu của nền tảng theo số dòng `Post` (`SystemSetting.home_few_posts` = 20), RPC `platform_scale`, `home_overview` (số liệu trang chủ cho cả khách) |
+| `20261211000001_platform_scale.sql` | U-41: mức dữ liệu theo số dòng `Post` (`home_few_posts` = 20), RPC `platform_scale`, `home_overview` (trang chủ) |
 | `20261211000002_field_catalog.sql` | U-83: thêm 12 lĩnh vực (`Tag`) |
 | `20261211000003_field_catalog_v2.sql` | U-86: 12 lĩnh vực (đổi tên, thêm, tắt lĩnh vực cũ) |
+| `20261211000004_busy_members.sql` | U-91: chặn gửi khi thành viên đang bận, RPC `list_busy_members` |
 
 1. Chạy theo thứ tự tên file trên database **trống**; mỗi file là một giao dịch.
 2. `0001`, `0002` là bản chép nguyên văn của nhóm: **không sửa**. Sửa lỗi bằng migration mới thay thế hàm, ghi rõ lỗi, mã FLAW và cách sửa ở đầu file. `supabase/migrations/` là nguồn duy nhất của schema; file gốc ngoài repo không chạy lên database nữa.

@@ -206,6 +206,71 @@ export function findInvitationSync(session: Session, problemId: string) {
 }
 
 /* ------------------------------------------------------------------ */
+/* U-91: thành viên đang tham gia kết nối khác                          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Mỗi sinh viên chỉ là thành viên của 1 kết nối đang triển khai (app.tg_participant_check). Chấp nhận kết nối nhóm thì
+ * cả nhóm vào kết nối, nên một thành viên đang bận làm cả nhóm không nhận được kết nối mới. Giao diện dùng danh sách này
+ * để cảnh báo trước khi gửi (database cũng chặn: trg_cr_busy_check) và khóa nút Chấp nhận / Đồng ý.
+ */
+export interface BusyMember {
+  id: string
+  name: string
+}
+
+function partyIds(db: MockDB, party: Connection['student']) {
+  const g = party.groupId ? db.groups.find((x) => x.id === party.groupId) : null
+  if (g) return g.members.map((m) => m.studentId)
+  return party.studentId ? [party.studentId] : []
+}
+
+/** Chế độ dữ liệu mẫu: giống app.busy_students (trừ kết nối exceptId) */
+function mockBusy(db: MockDB, ids: string[], exceptId?: string): BusyMember[] {
+  const busy = new Set(
+    db.connections
+      .filter((c) => c.status === 'in_progress' && c.id !== exceptId)
+      .flatMap((c) => partyIds(db, c.student)),
+  )
+  return [...new Set(ids)]
+    .filter((id) => busy.has(id))
+    .map((id) => ({ id, name: db.students.find((s) => s.id === id)?.name ?? 'Sinh viên' }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'vi'))
+}
+
+/** Chế độ dữ liệu mẫu: chặn gửi yêu cầu như trg_cr_busy_check */
+function assertMockSenderFree(db: MockDB, party: Connection['student']) {
+  const [first] = mockBusy(db, partyIds(db, party))
+  if (!first) return
+  throw new ApiError(
+    party.groupId
+      ? `Thành viên ${first.name} đang tham gia một kết nối khác. Nhóm chỉ gửi được yêu cầu khi mọi thành viên không còn kết nối đang thực hiện`
+      : 'Bạn đang tham gia một kết nối khác. Hãy hoàn thành kết nối đó trước khi gửi yêu cầu mới',
+  )
+}
+
+/** Chế độ dữ liệu mẫu: chặn chấp nhận như app.tg_participant_check */
+function assertMockPartyFree(db: MockDB, c: Connection) {
+  const [first] = mockBusy(db, partyIds(db, c.student), c.id)
+  if (first) throw new ApiError(`Sinh viên ${first.name} đang tham gia một kết nối khác`)
+}
+
+/**
+ * Người đang bận của: bên sinh viên một kết nối (connectionId), một nhóm mình thuộc (groupId), hoặc chính mình (không
+ * truyền gì). Chỉ có tên, không cho biết kết nối họ đang làm.
+ */
+export async function listBusyMembers(
+  session: Session,
+  target: { connectionId?: string; groupId?: string } = {},
+): Promise<BusyMember[]> {
+  if (BACKEND) return call('busyMembers', target)
+  const db = read()
+  const c = target.connectionId ? db.connections.find((x) => x.id === target.connectionId) : undefined
+  const party = c?.student ?? (target.groupId ? { groupId: target.groupId } : { studentId: session.userId })
+  return delay(mockBusy(db, partyIds(db, party), c?.id))
+}
+
+/* ------------------------------------------------------------------ */
 /* Thông báo cho bên còn lại                                            */
 /* ------------------------------------------------------------------ */
 
@@ -280,6 +345,7 @@ export async function createProblemConnection(
       (party.groupId ? c.student.groupId === party.groupId : c.student.studentId === party.studentId),
   )
   if (duplicated) throw new ApiError('Bạn (hoặc nhóm) đã gửi yêu cầu kết nối tới bài toán này.')
+  assertMockSenderFree(db, party)
 
   const id = newId('cn')
   write((d) => {
@@ -475,6 +541,7 @@ export async function sendProblemConnection(
       (party.groupId ? c.student.groupId === party.groupId : c.student.studentId === party.studentId),
   )
   if (duplicated) throw new ApiError('Bạn (hoặc nhóm) đã gửi yêu cầu kết nối tới bài toán này.')
+  assertMockSenderFree(db, party)
   const expiresAt = mockExpiry()
   const [attachment] = await storeMockFiles([input.proposal])
 
@@ -631,6 +698,7 @@ export async function respondToConnection(
   if (input.decision === 'accept' && input.teamInfo.trim().length > 5000)
     throw new ApiError('Thông tin nhóm tối đa 5000 ký tự', 'teamInfo')
   checkMockMail(input.mail, input.decision === 'reject' ? 2000 : 3000)
+  if (input.decision === 'accept') assertMockPartyFree(read(), c)
   mutate(id, session, (x, db) => {
     if (input.decision === 'accept') {
       x.status = 'in_progress'
@@ -716,6 +784,9 @@ export async function updateConnectionRequest(
 
 export async function acceptConnection(id: string, session: Session) {
   if (BACKEND) return act(acceptConnectionAction(id))
+  const db = read()
+  const pending = db.connections.find((x) => x.id === id)
+  if (pending?.status === 'pending') assertMockPartyFree(db, pending)
   mutate(id, session, (c, db) => {
     if (c.status !== 'pending') return
     c.status = 'in_progress'
